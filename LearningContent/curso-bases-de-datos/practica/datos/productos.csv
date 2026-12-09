@@ -1,0 +1,16 @@
+id_producto,nombre,categoria,precio,stock
+1,Teclado mecanico,Libros,201.29,17
+2,Monitor 24 pulgadas,Juguetes,446.7,96
+3,Lampara LED,Electronica,775.69,19
+4,Cafetera express,Hogar,713.91,54
+5,Novela historica,Juguetes,61.86,48
+6,Manual de Python,Juguetes,896.53,67
+7,Balon profesional,Libros,874.12,110
+8,Raqueta tenis,Electronica,613.85,14
+9,Set bloques,Juguetes,677.04,98
+10,Peluche gigante,Libros,104.84,55
+11,Mouse inalambrico,Hogar,411.08,92
+12,Silla ergonomica,Libros,874.84,97
+13,Mochila escolar,Hogar,459.38,13
+14,Termo acero,Libros,758.29,64
+15,Auriculares BT,Juguetes,183.03,47

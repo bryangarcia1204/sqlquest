@@ -1,0 +1,255 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SQLQuest.Views.MissionView">
+
+    <Grid ColumnDefinitions="280,330,*">
+
+        <!-- ================= Columna 0: explorador de esquemas (IDE) ================= -->
+        <ScrollViewer Grid.Column="0" Margin="0,0,14,0">
+            <StackPanel Spacing="10">
+
+                <TextBlock Classes="h2 accent" Text="BANCOMAX DBA" TextWrapping="Wrap" />
+                <TextBlock Classes="subtitle" Text="Base SQLite real (archivo .db)" />
+
+                <Border Classes="card" Padding="12">
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="subtitle" FontWeight="Bold" Text="ESQUEMA DE LA BASE" />
+                        <ItemsControl ItemsSource="{Binding Esquema}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,4">
+                                        <TextBlock Classes="body accent" FontSize="13" Text="{Binding Titulo}" />
+                                        <TextBlock Classes="mono" FontSize="11" Foreground="#94A3B8"
+                                                   Text="{Binding Columnas}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="card" Padding="12" IsVisible="{Binding EsEmpresa}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="subtitle" FontWeight="Bold" Text="HERRAMIENTAS DE OPERADOR" />
+                        <Button Classes="compacto" Content="📥 Cargar lote CSV del turno"
+                                Command="{Binding CargarLoteCommand}" HorizontalAlignment="Stretch" />
+                        <Button Classes="compacto" Content="💾 Generar backup (.sql)"
+                                Command="{Binding BackupCommand}" HorizontalAlignment="Stretch" />
+                        <Button Classes="compacto" Content="♻ Restaurar base (backup inicial)"
+                                Command="{Binding ReiniciarCommand}" HorizontalAlignment="Stretch" />
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="card" Padding="12" IsVisible="{Binding EsGuiado}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="subtitle" FontWeight="Bold" Text="MODO GUIADO" />
+                        <TextBlock Classes="subtitle" FontSize="12" TextWrapping="Wrap"
+                                   Text="Completa los huecos de cada paso y pulsa EJECUTAR PASO. El borde se pone verde cuando el hueco es correcto. 💡 revela un hueco por 5 monedas." />
+                        <Button Classes="compacto" Content="♻ Reiniciar misión (base nueva)"
+                                Command="{Binding ReiniciarCommand}" HorizontalAlignment="Stretch" />
+                    </StackPanel>
+                </Border>
+
+                <WrapPanel>
+                    <Button Classes="hint" Content="{Binding TextoPista}"
+                            Command="{Binding PistaCommand}" Margin="0,0,8,8" />
+                    <Button Classes="hint" Content="{Binding TextoSolucion}"
+                            Command="{Binding SolucionCommand}" Margin="0,0,8,8" />
+                    <Button Classes="ghost" Content="Salir"
+                            Command="{Binding SalirCommand}" />
+                </WrapPanel>
+
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ================= Columna 1: briefing y objetivos ================= -->
+        <ScrollViewer Grid.Column="1" Margin="0,0,14,0">
+            <StackPanel Spacing="10">
+
+                <TextBlock Classes="h2 accent" Text="{Binding TituloMision}" TextWrapping="Wrap" />
+                <TextBlock Classes="subtitle" Text="{Binding EtiquetaXp}" />
+
+                <Border Classes="card" Padding="14">
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="subtitle" FontWeight="Bold" Text="HISTORIA" />
+                        <TextBlock Classes="body" FontSize="13" Text="{Binding Historia}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="card" Padding="14">
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="subtitle" FontWeight="Bold" Text="TU TAREA" />
+                        <TextBlock Classes="body" FontSize="13" Text="{Binding Briefing}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="card" Padding="14">
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="subtitle" FontWeight="Bold" Text="OBJETIVOS (se marcan solos)" />
+                        <ItemsControl ItemsSource="{Binding Objetivos}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Margin="0,3">
+                                        <TextBlock Text="{Binding Marcador}"
+                                                   Foreground="{Binding Color}"
+                                                   FontWeight="Bold" Margin="0,0,7,0" />
+                                        <TextBlock Text="{Binding Descripcion}"
+                                                   Foreground="{Binding Color}"
+                                                   TextWrapping="Wrap" FontSize="13" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ================= Columna 2: editor + terminal + tablas ================= -->
+        <Grid Grid.Column="2" RowDefinitions="Auto,Auto,Auto,*" >
+
+            <!-- Fila 0: editor SQL libre (empresa) o pasos con huecos (guiado) -->
+            <StackPanel Grid.Row="0">
+
+                <!-- Editor SQL (modo empresa) -->
+                <Border Classes="card" Padding="8" Margin="0,0,0,10" IsVisible="{Binding EsEmpresa}">
+                    <StackPanel>
+                        <TextBlock Classes="subtitle" Text="EDITOR SQL — escribe aquí tu programa" Margin="4,0,0,6" />
+                        <TextBox Classes="editor"
+                                 Text="{Binding SqlJugador}"
+                                 MinHeight="120"
+                                 Height="140"
+                                 Watermark="-- Escribe tu SQL, por ejemplo:&#10;-- SELECT * FROM clientes;" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Pasos con huecos (modo guiado) -->
+                <Border Classes="card" Padding="8" Margin="0,0,0,10" IsVisible="{Binding EsGuiado}">
+                    <StackPanel>
+                        <TextBlock Classes="subtitle" Text="PASOS — completa los huecos y ejecuta cada paso en orden" Margin="4,0,0,6" />
+                        <ScrollViewer MaxHeight="300" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding Pasos}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#0B1220" BorderBrush="#334155" BorderThickness="1"
+                                                CornerRadius="10" Padding="10" Margin="0,0,0,8"
+                                                Opacity="{Binding Opacidad}">
+                                            <StackPanel Spacing="6">
+                                                <TextBlock Classes="body accent" FontSize="14" Text="{Binding Cabecera}" />
+                                                <TextBlock Classes="subtitle" FontSize="12" TextWrapping="Wrap"
+                                                           Text="{Binding Explicacion}" />
+
+                                                <!-- Lineas de la plantilla SQL -->
+                                                <ItemsControl ItemsSource="{Binding Lineas}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <ItemsControl ItemsSource="{Binding Segmentos}">
+                                                                <ItemsControl.ItemsPanel>
+                                                                    <ItemsPanelTemplate>
+                                                                        <StackPanel Orientation="Horizontal" />
+                                                                    </ItemsPanelTemplate>
+                                                                </ItemsControl.ItemsPanel>
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate>
+                                                                        <Grid>
+                                                                            <TextBlock Classes="mono" FontSize="14"
+                                                                                       Foreground="#E2E8F0"
+                                                                                       VerticalAlignment="Center"
+                                                                                       MinHeight="20"
+                                                                                       Margin="{Binding Margen}"
+                                                                                       Text="{Binding TextoVisible}"
+                                                                                       IsVisible="{Binding EsTexto}" />
+                                                                            <TextBox Classes="respuesta"
+                                                                                     IsVisible="{Binding EsHueco}"
+                                                                                     Text="{Binding Respuesta}"
+                                                                                     Watermark="{Binding Marca}"
+                                                                                     BorderBrush="{Binding Borde}"
+                                                                                     BorderThickness="2"
+                                                                                     Width="{Binding Ancho}"
+                                                                                     MinHeight="28"
+                                                                                     Padding="6,2"
+                                                                                     Margin="2,1"
+                                                                                     FontSize="13"
+                                                                                     FontFamily="DejaVu Sans Mono, Consolas, Menlo, Courier New"
+                                                                                     VerticalContentAlignment="Center" />
+                                                                        </Grid>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+
+                                                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+                                                    <Button Classes="primary" FontSize="14" Padding="14,6"
+                                                            Content="{Binding TextoBoton}"
+                                                            Command="{Binding EjecutarCommand}"
+                                                            IsEnabled="{Binding PuedeEjecutar}" />
+                                                    <Button Classes="hint" Padding="10,6"
+                                                            Content="💡 Revelar hueco (5 monedas)"
+                                                            Command="{Binding RevelarCommand}"
+                                                            IsEnabled="{Binding PuedeEjecutar}" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
+                </Border>
+
+            </StackPanel>
+
+            <!-- Botones (modo empresa) y monedas (ambos modos) -->
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="12" Margin="0,0,0,10">
+                <Button Classes="primary" Content="Ejecutar SQL"
+                        Command="{Binding EjecutarCommand}"
+                        IsVisible="{Binding EsEmpresa}"
+                        IsEnabled="{Binding !Finalizada}" />
+                <Button Classes="ghost" Content="✔ Verificar misión"
+                        Command="{Binding VerificarCommand}"
+                        IsVisible="{Binding EsEmpresa}"
+                        IsEnabled="{Binding !Finalizada}" />
+                <TextBlock Classes="subtitle" Text="{Binding MonedasTexto}" VerticalAlignment="Center" />
+            </StackPanel>
+
+            <!-- Terminal de salida -->
+            <Border Grid.Row="2" Classes="card" Padding="8" Margin="0,0,0,10">
+                <StackPanel>
+                    <TextBlock Classes="subtitle" Text="TERMINAL — respuesta de la base de datos" Margin="4,0,0,6" />
+                    <ScrollViewer Height="170">
+                        <ItemsControl ItemsSource="{Binding Log}" Margin="4">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Classes="mono"
+                                               Text="{Binding Texto}"
+                                               Foreground="{Binding Color}"
+                                               TextWrapping="Wrap" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </StackPanel>
+            </Border>
+
+            <!-- Tablas en vivo -->
+            <Border Grid.Row="3" Classes="card" Padding="8">
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding Tablas}" Margin="4">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,4,0,10">
+                                    <TextBlock Classes="mono accent" Text="{Binding Titulo}" Margin="0,0,0,4" />
+                                    <TextBlock Classes="mono" Text="{Binding Contenido}" Foreground="#CBD5E1" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Border>
+
+        </Grid>
+    </Grid>
+</UserControl>

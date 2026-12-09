@@ -1,0 +1,15 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="SQLQuest.Views.MainWindow"
+        Title="SQLQuest: Ascenso en Bancomax"
+        Width="1280" Height="820"
+        MinWidth="1000" MinHeight="700"
+        WindowStartupLocation="CenterScreen"
+        Background="#0F172A">
+
+    <ContentControl Content="{Binding PaginaActual}"
+                    HorizontalContentAlignment="Stretch"
+                    VerticalContentAlignment="Stretch"
+                    Margin="28" />
+
+</Window>

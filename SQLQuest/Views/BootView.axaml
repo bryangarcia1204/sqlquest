@@ -1,0 +1,125 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:svc="using:SQLQuest.Services"
+             x:Class="SQLQuest.Views.BootView">
+  <!-- Pantalla de carga: arranque del entorno virtual como terminal de boot. -->
+  <Grid Background="#05080F" RowDefinitions="*,Auto,Auto,*,Auto">
+
+    <!-- Rejilla decorativa de fondo -->
+    <Border Grid.RowSpan="5" Opacity="0.35">
+      <Border.Background>
+        <VisualBrush TileMode="Tile" DestinationRect="0,0,32,32" SourceRect="0,0,32,32">
+          <VisualBrush.Visual>
+            <Canvas Width="32" Height="32">
+              <Rectangle Width="32" Height="1" Fill="#0E1A2C" />
+              <Rectangle Width="1" Height="32" Fill="#0E1A2C" />
+            </Canvas>
+          </VisualBrush.Visual>
+        </VisualBrush>
+      </Border.Background>
+    </Border>
+
+    <!-- Logo -->
+    <StackPanel Grid.Row="1" HorizontalAlignment="Center" Spacing="2" Margin="0,0,0,18">
+      <TextBlock Classes="neon" Text="SQL_QUEST" FontSize="54" FontWeight="Bold" HorizontalAlignment="Center" LetterSpacing="6" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="0">
+        <TextBlock Text="{Binding Lema}" FontFamily="{StaticResource IdeMono}" FontSize="16" Foreground="#A78BFA" />
+        <TextBlock Text="{Binding Cursor}" FontFamily="{StaticResource IdeMono}" FontSize="16" Foreground="#22D3EE" />
+      </StackPanel>
+      <TextBlock Text="{Binding Version}" FontFamily="{StaticResource IdeMono}" FontSize="11" Foreground="#475569" HorizontalAlignment="Center" Margin="0,6,0,0" />
+    </StackPanel>
+
+    <!-- Terminal de arranque + servicios -->
+    <Grid Grid.Row="2" Width="980" ColumnDefinitions="*,280" ColumnSpacing="14">
+      <Border Classes="terminal" Padding="0" Height="330" BoxShadow="0 0 40 0 #3022D3EE">
+        <Grid RowDefinitions="Auto,*">
+          <Border Classes="panel-cabecera" Background="#0B1222">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Ellipse Width="10" Height="10" Fill="#F87171" />
+              <Ellipse Width="10" Height="10" Fill="#FBBF24" />
+              <Ellipse Width="10" Height="10" Fill="#34D399" />
+              <TextBlock Classes="panel-titulo" Text="  sqlquest@bancomax: ~/boot.log" Margin="6,0,0,0" />
+            </StackPanel>
+          </Border>
+          <ScrollViewer x:Name="LogScroll" Grid.Row="1">
+            <ItemsControl Margin="12,8" ItemsSource="{Binding Log}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <SelectableTextBlock Classes="term" Text="{Binding Texto}" Foreground="{Binding Color}" Margin="0,1" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Grid>
+      </Border>
+
+      <Border Grid.Column="1" Classes="panel" Padding="12">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="panel-titulo" Text="ENTORNO VIRTUAL" />
+          <SelectableTextBlock Text="Los servidores corren en contenedores aislados: solo 127.0.0.1, sin acceso a tus carpetas y con memoria limitada."
+                     TextWrapping="Wrap" FontSize="11" Foreground="#7C8BA5" />
+          <ItemsControl ItemsSource="{Binding Servicios}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Background="#0B1222" BorderBrush="#1F2A3D" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,0,0,7">
+                  <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                    <TextBlock Text="{Binding Nombre}" FontWeight="SemiBold" FontSize="13" Foreground="#E2E8F0" />
+                    <TextBlock Grid.Column="1" Text="{Binding EstadoTexto}" Foreground="{Binding Color}" FontSize="10" FontWeight="Bold"
+                               FontFamily="{StaticResource IdeMono}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding Direccion}" FontSize="10" Foreground="#64748B"
+                               FontFamily="{StaticResource IdeMono}" TextTrimming="CharacterEllipsis" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- Primera instalación: contraseña de los servidores (tapa la terminal hasta elegirla) -->
+    <Border Grid.Row="2" Width="980" Height="330" Background="#E605080F" IsVisible="{Binding PedirClave}">
+      <Border Classes="panel" Width="560" Padding="24,20" VerticalAlignment="Center" HorizontalAlignment="Center"
+              BorderBrush="#22D3EE" BorderThickness="1" BoxShadow="0 0 40 0 #4022D3EE">
+        <StackPanel Spacing="10">
+          <TextBlock Text="🔐 Contraseña de tus servidores" FontSize="18" FontWeight="Bold" Foreground="#E2E8F0" />
+          <SelectableTextBlock TextWrapping="Wrap" FontSize="12" Foreground="#94A3B8"
+                     Text="Es la contraseña de administrador de tus PostgreSQL y MySQL de práctica. Solo se guarda en este equipo y nadie más la conoce: así otro usuario del ordenador no puede entrar en tus bases. La usarás al conectarte desde la terminal (psql, mysql) y la puedes consultar en ⚙ Entorno." />
+          <TextBox PasswordChar="•" Watermark="Contraseña" Text="{Binding ClaveNueva}" FontFamily="{StaticResource IdeMono}" />
+          <TextBox PasswordChar="•" Watermark="Repite la contraseña" Text="{Binding ClaveRepetida}" FontFamily="{StaticResource IdeMono}" />
+          <TextBlock Text="{Binding ReglasClave}" FontSize="11" Foreground="#64748B" />
+          <SelectableTextBlock Text="{Binding ErrorClave}" IsVisible="{Binding HayErrorClave}" FontSize="12" Foreground="#F87171" TextWrapping="Wrap" />
+          <Button Classes="run" Content="Guardar y arrancar los servidores" HorizontalAlignment="Right" Padding="18,8"
+                  Command="{Binding GuardarClaveCommand}" IsDefault="True" />
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <!-- Progreso y acciones -->
+    <StackPanel Grid.Row="3" Width="980" Spacing="10" Margin="0,16,0,0" VerticalAlignment="Top">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+        <TextBlock Text="{Binding Spinner}" Foreground="#22D3EE" FontFamily="{StaticResource IdeMono}" FontSize="16" VerticalAlignment="Center" />
+        <ProgressBar Grid.Column="1" Value="{Binding Progreso}" Maximum="100" Height="6" MinHeight="6" Foreground="#22D3EE" Background="#111C30" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="2" Text="{Binding Progreso, StringFormat={}{0:0}%}" Foreground="#7C8BA5" FontFamily="{StaticResource IdeMono}" VerticalAlignment="Center" />
+      </Grid>
+      <TextBlock Text="{Binding Estado}" Foreground="#94A3B8" FontFamily="{StaticResource IdeMono}" FontSize="12" TextTrimming="CharacterEllipsis" />
+      <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center" Margin="0,8,0,0">
+        <Button Classes="run" Content="▶  ENTRAR" FontSize="15" Padding="28,9" Command="{Binding ContinuarCommand}" />
+        <Button Classes="tool" Content="⚙ Configurar entorno" Command="{Binding EntornoCommand}" />
+        <Button Classes="tool" Content="⏭ Omitir Docker (sandbox propio)" Command="{Binding SandboxPropioCommand}" IsVisible="{Binding Cargando}" />
+      </StackPanel>
+    </StackPanel>
+
+    <!-- Autoría -->
+    <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,10">
+      <TextBlock Text="{x:Static svc:Creditos.LineaCompleta}" Foreground="#64748B" FontSize="11" VerticalAlignment="Center" />
+      <Button Classes="ghost" Content="{x:Static svc:Creditos.PortafolioCorto}" Command="{x:Static svc:Creditos.AbrirPortafolioCommand}"
+              FontSize="11" Padding="6,1" Foreground="#22D3EE" Cursor="Hand" ToolTip.Tip="Portafolio del creador (se abre en el navegador)" />
+    </StackPanel>
+
+    <!-- Notificación de entorno cargado -->
+    <Border Grid.Row="4" Classes="toast" HorizontalAlignment="Center" Margin="0,0,0,22" IsVisible="{Binding HayNotificacion}">
+      <SelectableTextBlock Text="{Binding Notificacion}" Foreground="#D1FAE5" FontSize="13" TextWrapping="Wrap" MaxWidth="900" />
+    </Border>
+  </Grid>
+</UserControl>

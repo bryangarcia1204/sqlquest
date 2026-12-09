@@ -1,0 +1,122 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:SQLQuest.Controls"
+        x:Class="SQLQuest.Views.MainWindow"
+        Title="SQLQuest: Ascenso en Bancomax"
+        Icon="avares://SQLQuest/Assets/logo.ico"
+        Width="1280" Height="760"
+        MinWidth="800" MinHeight="540"
+        WindowStartupLocation="CenterScreen"
+        Background="#0A0F1C">
+
+    <Window.Styles>
+        <!-- Mando de audio: discreto mientras no se usa, nítido al pasar el ratón -->
+        <Style Selector="Border.mando-audio">
+            <Setter Property="Opacity" Value="0.5" />
+            <Setter Property="Transitions">
+                <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.18" /></Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.mando-audio:pointerover">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="Border.mando-audio Button">
+            <Setter Property="Padding" Value="7,3" />
+            <Setter Property="MinWidth" Value="30" />
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+    </Window.Styles>
+
+    <Grid>
+        <!--
+          La interfaz se diseña para ~1400×860 y se ESCALA para caber en cualquier ventana:
+          en pantallas pequeñas (1366×768, portátiles) se reduce lo justo; en grandes se amplía un poco.
+          Ctrl + / Ctrl − / Ctrl 0 ajustan el zoom a gusto del jugador.
+        -->
+        <LayoutTransformControl x:Name="Escalador" ClipToBounds="True">
+            <ContentControl x:Name="Contenido" Content="{Binding PaginaActual}"
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Stretch"
+                            Margin="10" />
+        </LayoutTransformControl>
+
+        <!-- Pantalla de carga: se atenúa la ventana mientras se espera a la base de datos o a un servidor -->
+        <Border IsVisible="{Binding Cargando}" Background="#B3050810">
+            <Border HorizontalAlignment="Center" VerticalAlignment="Center" Width="560" Padding="0"
+                    Background="#05080F" BorderBrush="#22D3EE" BorderThickness="1" CornerRadius="10" BoxShadow="0 0 60 0 #5522D3EE">
+                <StackPanel Spacing="0">
+                    <StackPanel HorizontalAlignment="Center" Spacing="2" Margin="0,22,0,14">
+                        <TextBlock Classes="neon" Text="SQL_QUEST" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center" LetterSpacing="5" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <TextBlock Text="BEGIN; aprender(); COMMIT;" FontFamily="{StaticResource IdeMono}" FontSize="13" Foreground="#A78BFA" />
+                            <TextBlock Text="{Binding CursorCarga}" FontFamily="{StaticResource IdeMono}" FontSize="13" Foreground="#22D3EE" />
+                        </StackPanel>
+                    </StackPanel>
+                    <Border Classes="terminal" Margin="18,0,18,14" Padding="0">
+                        <StackPanel>
+                            <Border Classes="panel-cabecera" Background="#0B1222">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Ellipse Width="9" Height="9" Fill="#F87171" />
+                                    <Ellipse Width="9" Height="9" Fill="#FBBF24" />
+                                    <Ellipse Width="9" Height="9" Fill="#34D399" />
+                                    <TextBlock Classes="panel-titulo" Text="  sqlquest@bancomax: ~/espera.log" Margin="6,0,0,0" />
+                                </StackPanel>
+                            </Border>
+                            <StackPanel Margin="12,10" Spacing="4">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <controls:GiroPuntos Width="16" Height="16" VerticalAlignment="Center" />
+                                    <SelectableTextBlock Classes="term" Text="{Binding TextoCarga}" Foreground="#E2E8F0" TextWrapping="Wrap" MaxWidth="470" />
+                                </StackPanel>
+                                <SelectableTextBlock Classes="term" Text="{Binding TiempoCarga}" Foreground="#64748B" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <ProgressBar IsIndeterminate="True" Height="4" Margin="18,0,18,20" Foreground="#22D3EE" Background="#0E1A2C" />
+                </StackPanel>
+            </Border>
+        </Border>
+
+        <!-- Mando de audio (música noir jazz + efectos). Ctrl+M música · Ctrl+Shift+M efectos -->
+        <Panel IsVisible="{Binding !EsBoot}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12,0,0,12">
+            <Border Classes="mando-audio" DataContext="{Binding Audio}" IsVisible="{Binding Disponible}"
+                    Background="#E60B1222" BorderBrush="#2A3A55" BorderThickness="1" CornerRadius="14" Padding="3,2">
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                    <Button Classes="tool" Content="{Binding IconoMusica}" Command="{Binding AlternarMusicaCommand}"
+                            ToolTip.Tip="{Binding AyudaMusica}" />
+                    <Button Classes="tool" Content="{Binding IconoEfectos}" Command="{Binding AlternarEfectosCommand}"
+                            ToolTip.Tip="{Binding AyudaEfectos}" />
+                    <Button Classes="tool" Content="⚙" ToolTip.Tip="Ajustes de sonido">
+                        <Button.Flyout>
+                            <Flyout Placement="TopEdgeAlignedLeft">
+                                <StackPanel Width="290" Spacing="10" Margin="4">
+                                    <TextBlock Text="SONIDO" FontWeight="Bold" LetterSpacing="2" Foreground="#22D3EE" />
+                                    <TextBlock Text="{Binding TextoPista}" Foreground="#94A3B8" FontSize="12" TextWrapping="Wrap" />
+                                    <Grid ColumnDefinitions="78,*,42" RowDefinitions="Auto,Auto" RowSpacing="4">
+                                        <TextBlock Text="🎵 Música" VerticalAlignment="Center" />
+                                        <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding VolumenMusica}" />
+                                        <TextBlock Grid.Column="2" Text="{Binding TextoMusica}" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="#94A3B8" />
+                                        <TextBlock Grid.Row="1" Text="🔊 Efectos" VerticalAlignment="Center" />
+                                        <Slider Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding VolumenEfectos}" />
+                                        <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding TextoEfectos}" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="#94A3B8" />
+                                    </Grid>
+                                    <Button Classes="tool" Content="⏭  Siguiente canción" Command="{Binding SiguienteCommand}" HorizontalAlignment="Stretch" />
+                                    <TextBlock Text="Ctrl+M música · Ctrl+Shift+M efectos" Foreground="#64748B" FontSize="11" />
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                </StackPanel>
+            </Border>
+        </Panel>
+
+        <!-- Notificación global (toast) -->
+        <Border Classes="toast" IsVisible="{Binding HayNotificacion}"
+                HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,24" MaxWidth="460">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <SelectableTextBlock Text="{Binding Notificacion}" Foreground="#D1FAE5" TextWrapping="Wrap" FontSize="13" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Classes="tool" Content="✕" Padding="6,2" Command="{Binding CerrarNotificacionCommand}" VerticalAlignment="Top" />
+            </Grid>
+        </Border>
+    </Grid>
+
+</Window>

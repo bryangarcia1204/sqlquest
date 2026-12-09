@@ -1,0 +1,84 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SQLQuest.Views.LaboratorioView">
+  <!-- margen inferior: deja sitio al mando de audio flotante de la esquina -->
+  <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12" Margin="0,0,0,34">
+
+    <Border Classes="panel" Padding="14,10">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel>
+          <TextBlock Text="🧪 LABORATORIO" Classes="neon" FontSize="22" FontWeight="Bold" />
+          <TextBlock Text="Sin misiones. Sin reloj. Solo tú y tu convicción por aprender de verdad."
+                     Foreground="#94A3B8" FontSize="13" />
+        </StackPanel>
+        <Button Grid.Column="1" Classes="ghost" Content="← Volver" Command="{Binding VolverCommand}" VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+
+    <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="14">
+      <!-- ===== Base de datos ===== -->
+      <Border Classes="panel" Padding="18">
+        <StackPanel Spacing="10">
+          <TextBlock Text="🗄 BASE DE DATOS" FontSize="20" FontWeight="Bold" Foreground="#A5F3FC" />
+          <SelectableTextBlock TextWrapping="Wrap" Foreground="#CBD5E1" FontSize="13"
+                     Text="El mismo IDE de las misiones de PostgreSQL y MySQL, con editor, terminal, diagrama y la oficina representando tus consultas. Crea tus bases, rómpelas y prueba teorías." />
+          <SelectableTextBlock TextWrapping="Wrap" Foreground="#7C8BA5" FontSize="12"
+                     Text="Si escribes sin elegir motor trabajas en SQLite. Dentro, el desplegable junto a la terminal cambia a PostgreSQL o MySQL: cada motor guarda su propio trabajo." />
+          <Button Classes="run" Content="🪶 Entrar con SQLite" Command="{Binding SqliteCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontSize="15" />
+          <UniformGrid Columns="2">
+            <Button Classes="tool" Content="🐘 PostgreSQL" Command="{Binding PostgresCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,0,4,0" />
+            <Button Classes="tool" Content="🐬 MySQL" Command="{Binding MysqlCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="4,0,0,0" />
+          </UniformGrid>
+          <SelectableTextBlock Text="{Binding EstadoServidores}" TextWrapping="Wrap" Foreground="#FBBF24" FontSize="11.5" FontFamily="{StaticResource IdeMono}" />
+          <SelectableTextBlock Text="{Binding ResumenBd}" TextWrapping="Wrap" Foreground="#86EFAC" FontSize="11.5" FontFamily="{StaticResource IdeMono}" />
+          <Button Classes="tool" Content="{Binding TextoVaciarBd}" Command="{Binding VaciarBdCommand}" Foreground="#F87171" HorizontalAlignment="Left" />
+          <Border Background="#0B1222" BorderBrush="#1F2A3D" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,6,0,0">
+            <StackPanel Spacing="5">
+              <TextBlock Text="IDEAS PARA EMPEZAR" Classes="panel-titulo" />
+              <SelectableTextBlock Text="› Mismo SQL en los tres motores: ¿qué cambia entre SQLite, PostgreSQL y MySQL?" TextWrapping="Wrap" FontSize="12.5" Foreground="#BAE6FD" />
+              <SelectableTextBlock Text="› Crea un índice y compara EXPLAIN antes y después." TextWrapping="Wrap" FontSize="12.5" Foreground="#BAE6FD" />
+              <SelectableTextBlock Text="› BEGIN · UPDATE · ROLLBACK: comprueba que no queda rastro." TextWrapping="Wrap" FontSize="12.5" Foreground="#BAE6FD" />
+              <SelectableTextBlock Text="› Rompe una clave foránea a propósito y lee el error." TextWrapping="Wrap" FontSize="12.5" Foreground="#BAE6FD" />
+              <SelectableTextBlock Text="› Vistas, triggers y procedimientos sobre tus propias tablas." TextWrapping="Wrap" FontSize="12.5" Foreground="#BAE6FD" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <!-- ===== Nexo ===== -->
+      <Border Grid.Column="1" Classes="panel" Padding="18">
+        <StackPanel Spacing="10">
+          <TextBlock Text="🧬 NEXO" FontSize="20" FontWeight="Bold" Foreground="#C4B5FD" />
+          <SelectableTextBlock TextWrapping="Wrap" Foreground="#CBD5E1" FontSize="13"
+                     Text="Tu propio centro de desarrollo con TODAS las librerías desbloqueadas: db, orm, fs, json, csv, tiempo, mates, log, seguridad, redis, entorno… y el framework Forja desde el primer minuto." />
+          <SelectableTextBlock TextWrapping="Wrap" Foreground="#7C8BA5" FontSize="12"
+                     Text="Trae un main.nx de ejemplo y una app Forja lista. La terminal de Forja acepta forja migrar, forja rutas, GET /notas, POST /notas {&quot;titulo&quot;: &quot;hola&quot;}…" />
+          <Button Classes="run" Content="🧬 Entrar al laboratorio de Nexo" Command="{Binding NexoCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontSize="15" />
+          <SelectableTextBlock Text="{Binding ResumenNexo}" TextWrapping="Wrap" Foreground="#86EFAC" FontSize="11.5" FontFamily="{StaticResource IdeMono}" />
+          <Button Classes="tool" Content="{Binding TextoVaciarNexo}" Command="{Binding VaciarNexoCommand}" Foreground="#F87171" HorizontalAlignment="Left" />
+          <Border Background="#0B1222" BorderBrush="#1F2A3D" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,6,0,0">
+            <StackPanel Spacing="5">
+              <TextBlock Text="IDEAS PARA EMPEZAR" Classes="panel-titulo" />
+              <SelectableTextBlock Text="› Una API REST completa con Forja: rutas, controladores y modelos." TextWrapping="Wrap" FontSize="12.5" Foreground="#DDD6FE" />
+              <SelectableTextBlock Text="› ORM: relaciones 1:N, consultas encadenadas y su SQL generado." TextWrapping="Wrap" FontSize="12.5" Foreground="#DDD6FE" />
+              <SelectableTextBlock Text="› Importa un CSV, transfórmalo y expórtalo a JSON." TextWrapping="Wrap" FontSize="12.5" Foreground="#DDD6FE" />
+              <SelectableTextBlock Text="› Redis como caché: mide la diferencia en tu propio código." TextWrapping="Wrap" FontSize="12.5" Foreground="#DDD6FE" />
+              <SelectableTextBlock Text="› Hash de contraseñas y consultas parametrizadas con «seguridad»." TextWrapping="Wrap" FontSize="12.5" Foreground="#DDD6FE" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <Border Grid.Row="2" Classes="panel" Padding="14,10">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="3">
+          <CheckBox IsChecked="{Binding Conservar}" Content="💾 Conservar mi trabajo al salir" Foreground="#E2E8F0" FontWeight="Bold" />
+          <SelectableTextBlock Text="{Binding TextoConservar}" Foreground="#94A3B8" FontSize="12" Margin="28,0,0,0" TextWrapping="Wrap" />
+          <SelectableTextBlock Text="{Binding Mensaje}" IsVisible="{Binding HayMensaje}" Foreground="#FBBF24" FontSize="12" Margin="28,4,0,0" TextWrapping="Wrap" />
+        </StackPanel>
+        <Button Grid.Column="1" Classes="tool" Content="⚙ Entorno" Command="{Binding EntornoCommand}" VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

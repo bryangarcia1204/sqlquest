@@ -1,0 +1,30 @@
+# Compilación
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.vscode/
+.idea/
+
+# Paquetes y descargas del empaquetador (pesan GB: se publican como Releases / en itch.io)
+publicado/
+empaquetado/
+web/descargas/
+
+# Python
+__pycache__/
+*.pyc
+
+# Datos locales de pruebas
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.bak
+*.danado
+.env
+!LearningContent/**/.env.ejemplo
+
+# Música local del autor: su licencia no permite redistribuirla (ni en paquetes ni en el repositorio)
+SQLQuest/Assets/Musica/*.mp3

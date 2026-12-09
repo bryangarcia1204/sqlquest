@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// © 2026 Florat Estudios · Brayan Garcias — https://byg-dev.vercel.app/
+using System;
+using Avalonia;
+
+namespace SQLQuest;
+
+internal static class Program
+{
+    [STAThread]
+    public static void Main(string[] args)
+    {
+        // si cierran el juego con una señal (terminal cerrada, Ctrl+C, apagado), se paran también
+        // los servidores incluidos para no dejar PostgreSQL/MySQL corriendo en segundo plano
+        var señales = new System.Collections.Generic.List<System.Runtime.InteropServices.PosixSignalRegistration>();
+        foreach (var s in new[] { System.Runtime.InteropServices.PosixSignal.SIGTERM, System.Runtime.InteropServices.PosixSignal.SIGINT, System.Runtime.InteropServices.PosixSignal.SIGHUP })
+        {
+            try { señales.Add(System.Runtime.InteropServices.PosixSignalRegistration.Create(s, _ => Services.Sandbox.ServidoresIncluidos.DetenerTodosAlSalir())); }
+            catch { /* señal no disponible en este sistema */ }
+        }
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => RegistrarError("no controlado", e.ExceptionObject as Exception);
+        System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (_, e) => { RegistrarError("tarea", e.Exception); e.SetObserved(); };
+        RegistrarError("inicio", null);
+        try
+        {
+            BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+            RegistrarError("cierre normal", null);
+        }
+        catch (Exception ex) { RegistrarError("fatal", ex); throw; }
+        finally
+        {
+            Services.Sandbox.ServidoresIncluidos.DetenerTodosAlSalir();
+            GC.KeepAlive(señales);
+        }
+    }
+
+    /// <summary>Registro de arranques, cierres y errores en la carpeta del jugador (errores.log), para poder ayudar si algo falla.</summary>
+    public static void RegistrarError(string tipo, Exception? ex)
+    {
+        try
+        {
+            var dir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SQLQuest");
+            System.IO.Directory.CreateDirectory(dir);
+            var ruta = System.IO.Path.Combine(dir, "errores.log");
+            if (System.IO.File.Exists(ruta) && new System.IO.FileInfo(ruta).Length > 1_000_000) System.IO.File.Delete(ruta);
+            System.IO.File.AppendAllText(ruta, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {tipo}{(ex is null ? "" : ": " + ex)}{Environment.NewLine}");
+        }
+        catch { }
+    }
+
+    public static AppBuilder BuildAvaloniaApp()
+        => AppBuilder.Configure<App>()
+            .UsePlatformDetect()
+            .WithInterFont()
+            .LogToTrace();
+}

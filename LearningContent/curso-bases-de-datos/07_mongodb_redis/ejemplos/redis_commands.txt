@@ -1,0 +1,66 @@
+# redis_commands.txt — Comandos de redis-cli para practicar (Módulo 07)
+#
+# Conexión:  redis-cli            (o docker run -it --rm redis redis-cli)
+# Cada línea es un comando que puedes pegar directamente. Redis no usa SQL:
+# cada tipo de dato tiene sus propios comandos.
+
+# ------------------------------ Strings ------------------------------
+SET saludo "hola mundo"          # guarda un string
+GET saludo                       # lee el string
+DEL saludo                       # borra la clave
+SET contador 0                   # un número como string
+INCR contador                    # incrementa atómicamente (contadores)
+INCR contador
+EXISTS contador                  # ¿existe la clave? (1 sí, 0 no)
+
+# -------------------------- TTL / expiración --------------------------
+SET sesion:123 "datos-de-ana" EX 60    # crea con expiración de 60 segundos
+TTL sesion:123                         # segundos restantes
+EXPIRE sesion:123 120                  # cambia el TTL de una clave existente
+PERSIST sesion:123                     # elimina la expiración (clave eterna)
+
+# ------------------------------- Hashes -------------------------------
+# Ideal para "objetos" planos: una sesión de usuario, un perfil.
+HSET sesion:124 usuario "luis"         # campo -> valor dentro de la clave
+HSET sesion:124 rol "vendedora"
+HGET sesion:124 usuario                # lee un campo
+HGETALL sesion:124                     # lee todos los campos
+HDEL sesion:124 rol
+HEXISTS sesion:124 usuario
+
+# ------------------------------- Lists -------------------------------
+# Colas: LPUSH inserta por la izquierda, RPOP saca por la derecha (FIFO).
+LPUSH cola:tareas "enviar-email-1"
+LPUSH cola:tareas "generar-factura-2"
+RPOP cola:tareas                       # consume la tarea más antigua
+LRANGE cola:tareas 0 -1                # toda la lista
+LLEN cola:tareas                       # longitud
+
+# -------------------------------- Sets --------------------------------
+# Elementos únicos, sin orden. Buenas para etiquetas y likes.
+SADD likes:producto:1 "ana" "luis"
+SADD likes:producto:1 "ana"            # duplicado: no se añade dos veces
+SISMEMBER likes:producto:1 "ana"       # ¿ana le ha dado like? (1/0)
+SMEMBERS likes:producto:1              # todos los miembros
+SCARD likes:producto:1                 # cuántos son
+SINTER likes:producto:1 likes:producto:2   # intersección (likes en común)
+
+# ----------------------------- Sorted sets ----------------------------
+# La joya: cada miembro lleva score y Redis mantiene el orden.
+# Clásico para leaderboards, rankings y colas con prioridad.
+ZADD leaderboard 9500 "ana"
+ZADD leaderboard 12000 "luis"
+ZADD leaderboard 8800 "maria"
+ZADD leaderboard 15000 "diego"
+ZREVRANGE leaderboard 0 9 WITHSCORES   # top 10, de mayor a menor score
+ZRANGE leaderboard 0 9 WITHSCORES      # de menor a mayor
+ZRANK leaderboard "ana"                # posición de ana (0 = el más bajo)
+ZSCORE leaderboard "ana"               # la puntuación actual
+ZINCRBY leaderboard 500 "ana"          # sube la puntuación atómicamente
+
+# --------------------------- Claves generales --------------------------
+KEYS *                                 # lista claves (solo para pruebas)
+SCAN 0                                 # recorrido seguro en producción
+TYPE sesion:124                        # tipo del valor (hash, string...)
+FLUSHDB                                # borra TODAS las claves de la base actual
+                                       # (solo en tu laboratorio local)

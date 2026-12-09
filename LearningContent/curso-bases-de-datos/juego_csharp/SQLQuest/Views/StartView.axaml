@@ -1,0 +1,95 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SQLQuest.Views.StartView">
+
+    <ScrollViewer>
+        <StackPanel MaxWidth="820" HorizontalAlignment="Center">
+
+            <!-- Titulo -->
+            <TextBlock Classes="h1" Text="SQLQuest" Margin="0,8,0,0" />
+            <TextBlock Classes="subtitle" Text="SQLQuest 2.0: escribe SQL real dentro del juego, ejecútalo y mira la base de datos reaccionar en vivo" Margin="0,4,0,20" />
+
+            <!-- Tarjeta de perfil -->
+            <Border Classes="card" Margin="0,0,0,20">
+                <StackPanel>
+                    <TextBlock Classes="subtitle" Text="{Binding NombreJugador}" />
+                    <TextBlock Classes="h2 accent" Text="{Binding NombreRango}" Margin="0,2,0,10" />
+
+                    <ProgressBar Classes="progreso" Value="{Binding ProgresoRangoValor}" Maximum="100" />
+                    <TextBlock Classes="subtitle" Text="{Binding ProgresoRangoTexto}" Margin="0,6,0,12" />
+
+                    <Grid ColumnDefinitions="*,*,*,*" RowDefinitions="Auto" Margin="0,0,0,4">
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Classes="subtitle" Text="XP total" />
+                            <TextBlock Classes="body accent" Text="{Binding XpTotal}" FontSize="18" FontWeight="Bold" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Classes="subtitle" Text="Monedas" />
+                            <TextBlock Classes="body gold" Text="{Binding Monedas}" FontSize="18" FontWeight="Bold" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Classes="subtitle" Text="Trabajo realizado" />
+                            <TextBlock Classes="body success" Text="{Binding ObjetivosTexto}" FontSize="15" FontWeight="Bold" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="3">
+                            <TextBlock Classes="subtitle" Text="Misiones completadas" />
+                            <TextBlock Classes="body" Text="{Binding NivelesCompletadosTexto}" FontSize="18" FontWeight="Bold" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Selector de modo de juego -->
+            <Border Classes="card" Margin="0,0,0,20">
+                <StackPanel>
+                    <TextBlock Classes="subtitle" FontWeight="Bold"
+                               Text="MODO DE JUEGO — las mismas 8 misiones, dos formas de aprender SQL" />
+                    <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,12,0,0">
+                        <Button Classes="modo" Content="{Binding TextoModoGuiado}"
+                                Command="{Binding ModoGuiadoCommand}" />
+                        <Button Classes="modo" Content="{Binding TextoModoEmpresa}"
+                                Command="{Binding ModoEmpresaCommand}" />
+                    </StackPanel>
+                    <TextBlock Classes="subtitle" Text="{Binding DescripcionModo}"
+                               Margin="0,12,0,0" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <!-- Botones principales -->
+            <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,0,0,24">
+                <Button Classes="primary" Content="Jugar" Command="{Binding JugarCommand}" />
+                <Button Classes="primary" Content="Continuar partida" Command="{Binding ContinuarCommand}" />
+                <Button Classes="ghost" Content="Reiniciar perfil" Command="{Binding ReiniciarPerfilCommand}" />
+            </StackPanel>
+
+            <!-- Selector de niveles -->
+            <TextBlock Classes="h2" Text="Seleccionar nivel" Margin="0,0,0,10" />
+            <ItemsControl ItemsSource="{Binding Niveles}" Margin="0,0,0,24">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Classes="option" Margin="0,0,0,8"
+                                IsEnabled="{Binding Desbloqueado}"
+                                Command="{Binding EntrarCommand}">
+                            <Grid ColumnDefinitions="Auto,*,Auto" Margin="4,0">
+                                <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                    <TextBlock Classes="accent" Text="{Binding Etiqueta}" FontWeight="Bold" FontSize="15" />
+                                    <TextBlock Classes="subtitle" Text="{Binding Resumen}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Classes="body" Text="{Binding Titulo}" FontSize="15" FontWeight="SemiBold" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" VerticalAlignment="Center"
+                                           Text="{Binding Estado}"
+                                           Classes="gold" FontSize="14" />
+                            </Grid>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Classes="subtitle" Margin="0,0,0,16"
+                       Text="Cómo se juega: cada misión te da un escenario de base de datos real (SQLite). Escribes SQL en el editor, lo ejecutas y las tablas reaccionan en vivo. Los objetivos se marcan solos; las monedas compran pistas, y usar pistas o la solución reduce el XP de la misión." />
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -1,0 +1,744 @@
+[
+  {
+    "id_empleado": 1,
+    "nombre": "Lucia Pared R.",
+    "departamento": "Finanzas",
+    "salario": 3974,
+    "habilidades": [
+      "Redis",
+      "Excel"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 113
+      },
+      {
+        "nombre": "Proyecto-2",
+        "horas": 150
+      },
+      {
+        "nombre": "Proyecto-3",
+        "horas": 10
+      }
+    ],
+    "activo": true
+  },
+  {
+    "id_empleado": 2,
+    "nombre": "Lucia Pared R.",
+    "departamento": "Soporte",
+    "salario": 3684,
+    "habilidades": [
+      "MongoDB",
+      "Excel",
+      "Liderazgo"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 140
+      },
+      {
+        "nombre": "Proyecto-2",
+        "horas": 131
+      }
+    ],
+    "activo": true
+  },
+  {
+    "id_empleado": 3,
+    "nombre": "Jorge Ramos M.",
+    "departamento": "RRHH",
+    "salario": 3311,
+    "habilidades": [
+      "SQL",
+      "Python",
+      "PHP"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 60
+      },
+      {
+        "nombre": "Proyecto-2",
+        "horas": 47
+      }
+    ],
+    "activo": false
+  },
+  {
+    "id_empleado": 4,
+    "nombre": "Diego Soto R.",
+    "departamento": "Soporte",
+    "salario": 4680,
+    "habilidades": [
+      "MongoDB"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 171
+      },
+      {
+        "nombre": "Proyecto-2",
+        "horas": 157
+      },
+      {
+        "nombre": "Proyecto-3",
+        "horas": 59
+      },
+      {
+        "nombre": "Proyecto-4",
+        "horas": 193
+      }
+    ],
+    "activo": true
+  },
+  {
+    "id_empleado": 5,
+    "nombre": "Felipe Herrera R.",
+    "departamento": "TI",
+    "salario": 1804,
+    "habilidades": [
+      "Excel"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 118
+      }
+    ],
+    "activo": true
+  },
+  {
+    "id_empleado": 6,
+    "nombre": "Gabriela Luna R.",
+    "departamento": "Ventas",
+    "salario": 3483,
+    "habilidades": [
+      "Excel",
+      "SQL"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 44
+      },
+      {
+        "nombre": "Proyecto-2",
+        "horas": 128
+      },
+      {
+        "nombre": "Proyecto-3",
+        "horas": 180
+      },
+      {
+        "nombre": "Proyecto-4",
+        "horas": 145
+      }
+    ],
+    "activo": true
+  },
+  {
+    "id_empleado": 7,
+    "nombre": "Julian Ponce G.",
+    "departamento": "Finanzas",
+    "salario": 3709,
+    "habilidades": [
+      "Excel",
+      "Redis",
+      "MongoDB",
+      "Python"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 125
+      },
+      {
+        "nombre": "Proyecto-2",
+        "horas": 76
+      },
+      {
+        "nombre": "Proyecto-3",
+        "horas": 73
+      },
+      {
+        "nombre": "Proyecto-4",
+        "horas": 173
+      }
+    ],
+    "activo": true
+  },
+  {
+    "id_empleado": 8,
+    "nombre": "Gabriela Luna R.",
+    "departamento": "TI",
+    "salario": 2324,
+    "habilidades": [
+      "SQL",
+      "Liderazgo",
+      "PHP",
+      "Python"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 95
+      },
+      {
+        "nombre": "Proyecto-2",
+        "horas": 91
+      },
+      {
+        "nombre": "Proyecto-3",
+        "horas": 148
+      }
+    ],
+    "activo": false
+  },
+  {
+    "id_empleado": 9,
+    "nombre": "Sofia Vega F.",
+    "departamento": "Finanzas",
+    "salario": 4042,
+    "habilidades": [
+      "Liderazgo",
+      "Python"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 116
+      }
+    ],
+    "activo": true
+  },
+  {
+    "id_empleado": 10,
+    "nombre": "Hector Aguilar R.",
+    "departamento": "Finanzas",
+    "salario": 1455,
+    "habilidades": [
+      "Excel",
+      "MongoDB"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 159
+      },
+      {
+        "nombre": "Proyecto-2",
+        "horas": 188
+      },
+      {
+        "nombre": "Proyecto-3",
+        "horas": 15
+      },
+      {
+        "nombre": "Proyecto-4",
+        "horas": 157
+      }
+    ],
+    "activo": true
+  },
+  {
+    "id_empleado": 11,
+    "nombre": "Ana Torres G.",
+    "departamento": "RRHH",
+    "salario": 4286,
+    "habilidades": [
+      "Excel",
+      "MongoDB",
+      "Redis",
+      "Python"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 66
+      },
+      {
+        "nombre": "Proyecto-2",
+        "horas": 79
+      },
+      {
+        "nombre": "Proyecto-3",
+        "horas": 121
+      },
+      {
+        "nombre": "Proyecto-4",
+        "horas": 134
+      }
+    ],
+    "activo": false
+  },
+  {
+    "id_empleado": 12,
+    "nombre": "Valeria Nunez R.",
+    "departamento": "TI",
+    "salario": 4642,
+    "habilidades": [
+      "Python",
+      "Redis",
+      "Liderazgo",
+      "SQL"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 161
+      },
+      {
+        "nombre": "Proyecto-2",
+        "horas": 154
+      },
+      {
+        "nombre": "Proyecto-3",
+        "horas": 179
+      },
+      {
+        "nombre": "Proyecto-4",
+        "horas": 16
+      }
+    ],
+    "activo": false
+  },
+  {
+    "id_empleado": 13,
+    "nombre": "Bruno Castro F.",
+    "departamento": "Finanzas",
+    "salario": 1944,
+    "habilidades": [
+      "PHP"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 93
+      },
+      {
+        "nombre": "Proyecto-2",
+        "horas": 64
+      },
+      {
+        "nombre": "Proyecto-3",
+        "horas": 126
+      },
+      {
+        "nombre": "Proyecto-4",
+        "horas": 93
+      }
+    ],
+    "activo": true
+  },
+  {
+    "id_empleado": 14,
+    "nombre": "Camila Reyes G.",
+    "departamento": "Finanzas",
+    "salario": 2233,
+    "habilidades": [
+      "MongoDB"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 148
+      }
+    ],
+    "activo": false
+  },
+  {
+    "id_empleado": 15,
+    "nombre": "Andres Silva F.",
+    "departamento": "Ventas",
+    "salario": 4399,
+    "habilidades": [
+      "Excel"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 73
+      }
+    ],
+    "activo": true
+  },
+  {
+    "id_empleado": 16,
+    "nombre": "Ana Torres F.",
+    "departamento": "TI",
+    "salario": 1717,
+    "habilidades": [
+      "Liderazgo",
+      "SQL",
+      "Redis",
+      "Python"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 189
+      },
+      {
+        "nombre": "Proyecto-2",
+        "horas": 75
+      },
+      {
+        "nombre": "Proyecto-3",
+        "horas": 104
+      },
+      {
+        "nombre": "Proyecto-4",
+        "horas": 52
+      }
+    ],
+    "activo": true
+  },
+  {
+    "id_empleado": 17,
+    "nombre": "Carlos Diaz F.",
+    "departamento": "RRHH",
+    "salario": 1642,
+    "habilidades": [
+      "PHP"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 111
+      },
+      {
+        "nombre": "Proyecto-2",
+        "horas": 193
+      },
+      {
+        "nombre": "Proyecto-3",
+        "horas": 60
+      },
+      {
+        "nombre": "Proyecto-4",
+        "horas": 29
+      }
+    ],
+    "activo": true
+  },
+  {
+    "id_empleado": 18,
+    "nombre": "Diego Soto M.",
+    "departamento": "RRHH",
+    "salario": 4682,
+    "habilidades": [
+      "Excel"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 98
+      }
+    ],
+    "activo": true
+  },
+  {
+    "id_empleado": 19,
+    "nombre": "Andres Silva M.",
+    "departamento": "Soporte",
+    "salario": 3852,
+    "habilidades": [
+      "SQL",
+      "MongoDB",
+      "Liderazgo"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 120
+      }
+    ],
+    "activo": true
+  },
+  {
+    "id_empleado": 20,
+    "nombre": "Daniela Vargas F.",
+    "departamento": "Finanzas",
+    "salario": 1921,
+    "habilidades": [
+      "Redis",
+      "Excel",
+      "MongoDB"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 121
+      },
+      {
+        "nombre": "Proyecto-2",
+        "horas": 197
+      },
+      {
+        "nombre": "Proyecto-3",
+        "horas": 161
+      },
+      {
+        "nombre": "Proyecto-4",
+        "horas": 78
+      }
+    ],
+    "activo": true
+  },
+  {
+    "id_empleado": 21,
+    "nombre": "Diego Soto M.",
+    "departamento": "RRHH",
+    "salario": 4811,
+    "habilidades": [
+      "Python",
+      "MongoDB",
+      "Redis",
+      "Liderazgo"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 17
+      },
+      {
+        "nombre": "Proyecto-2",
+        "horas": 136
+      },
+      {
+        "nombre": "Proyecto-3",
+        "horas": 93
+      }
+    ],
+    "activo": true
+  },
+  {
+    "id_empleado": 22,
+    "nombre": "Lucia Pared G.",
+    "departamento": "RRHH",
+    "salario": 2594,
+    "habilidades": [
+      "Redis",
+      "Liderazgo",
+      "PHP"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 142
+      }
+    ],
+    "activo": true
+  },
+  {
+    "id_empleado": 23,
+    "nombre": "Maria Rojas F.",
+    "departamento": "Finanzas",
+    "salario": 3201,
+    "habilidades": [
+      "Liderazgo",
+      "MongoDB"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 124
+      },
+      {
+        "nombre": "Proyecto-2",
+        "horas": 14
+      },
+      {
+        "nombre": "Proyecto-3",
+        "horas": 33
+      },
+      {
+        "nombre": "Proyecto-4",
+        "horas": 85
+      }
+    ],
+    "activo": true
+  },
+  {
+    "id_empleado": 24,
+    "nombre": "Diego Soto G.",
+    "departamento": "Soporte",
+    "salario": 2711,
+    "habilidades": [
+      "Redis",
+      "Excel",
+      "PHP",
+      "MongoDB"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 100
+      },
+      {
+        "nombre": "Proyecto-2",
+        "horas": 189
+      },
+      {
+        "nombre": "Proyecto-3",
+        "horas": 126
+      }
+    ],
+    "activo": true
+  },
+  {
+    "id_empleado": 25,
+    "nombre": "Elena Mora F.",
+    "departamento": "Ventas",
+    "salario": 4154,
+    "habilidades": [
+      "PHP",
+      "SQL"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 59
+      },
+      {
+        "nombre": "Proyecto-2",
+        "horas": 65
+      }
+    ],
+    "activo": true
+  },
+  {
+    "id_empleado": 26,
+    "nombre": "Elena Mora G.",
+    "departamento": "Ventas",
+    "salario": 4610,
+    "habilidades": [
+      "PHP",
+      "Python"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 55
+      },
+      {
+        "nombre": "Proyecto-2",
+        "horas": 87
+      },
+      {
+        "nombre": "Proyecto-3",
+        "horas": 13
+      }
+    ],
+    "activo": true
+  },
+  {
+    "id_empleado": 27,
+    "nombre": "Sofia Vega G.",
+    "departamento": "Ventas",
+    "salario": 5190,
+    "habilidades": [
+      "Redis"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 188
+      },
+      {
+        "nombre": "Proyecto-2",
+        "horas": 42
+      },
+      {
+        "nombre": "Proyecto-3",
+        "horas": 173
+      }
+    ],
+    "activo": true
+  },
+  {
+    "id_empleado": 28,
+    "nombre": "Felipe Herrera M.",
+    "departamento": "Ventas",
+    "salario": 3551,
+    "habilidades": [
+      "MongoDB",
+      "Excel",
+      "Liderazgo"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 57
+      },
+      {
+        "nombre": "Proyecto-2",
+        "horas": 23
+      },
+      {
+        "nombre": "Proyecto-3",
+        "horas": 74
+      }
+    ],
+    "activo": true
+  },
+  {
+    "id_empleado": 29,
+    "nombre": "Felipe Herrera M.",
+    "departamento": "Ventas",
+    "salario": 2841,
+    "habilidades": [
+      "SQL",
+      "Redis",
+      "Excel",
+      "Python"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 154
+      },
+      {
+        "nombre": "Proyecto-2",
+        "horas": 87
+      }
+    ],
+    "activo": false
+  },
+  {
+    "id_empleado": 30,
+    "nombre": "Diego Soto M.",
+    "departamento": "Soporte",
+    "salario": 4331,
+    "habilidades": [
+      "Redis",
+      "Excel",
+      "Liderazgo",
+      "Python"
+    ],
+    "proyectos": [
+      {
+        "nombre": "Proyecto-1",
+        "horas": 125
+      },
+      {
+        "nombre": "Proyecto-2",
+        "horas": 123
+      },
+      {
+        "nombre": "Proyecto-3",
+        "horas": 86
+      },
+      {
+        "nombre": "Proyecto-4",
+        "horas": 160
+      }
+    ],
+    "activo": true
+  }
+]

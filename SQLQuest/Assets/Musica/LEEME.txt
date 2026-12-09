@@ -1,0 +1,12 @@
+MÚSICA DE SQLQUEST
+==================
+
+El juego reproduce los archivos .mp3 que haya en esta carpeta, en orden alfabético
+y en bucle. Los paquetes se publican SIN música: pon aquí la tuya.
+
+  · Solo .mp3. Puedes renombrarlos (01_..., 02_...) para elegir el orden.
+  · Usa música que tengas derecho a usar (tuya, comprada o con licencia libre).
+  · Sin archivos, el juego funciona igual: solo suenan los efectos.
+
+Controles: abajo a la izquierda 🎵 música · 🔊 efectos · ⚙ volumen y «siguiente
+canción». Ctrl+M silencia o activa la música.

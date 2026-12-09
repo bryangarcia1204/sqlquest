@@ -1,0 +1,60 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SQLQuest.Views.LevelResultView">
+
+    <StackPanel MaxWidth="680" HorizontalAlignment="Center" VerticalAlignment="Center">
+
+        <TextBlock Classes="h1 success" IsVisible="{Binding Aprobado}" Text="{Binding TituloResultado}" />
+        <TextBlock Classes="h1 danger" IsVisible="{Binding Fallo}" Text="{Binding TituloResultado}" />
+        <SelectableTextBlock Classes="body" Text="{Binding SubtituloResultado}" Margin="0,10,0,20" TextWrapping="Wrap" />
+
+        <Border Classes="card" Margin="0,0,0,16">
+            <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto">
+                <StackPanel Grid.Column="0" Grid.Row="0" Margin="0,0,0,14">
+                    <TextBlock Classes="subtitle" Text="XP ganado" />
+                    <SelectableTextBlock Classes="body accent" FontSize="17" FontWeight="Bold" Text="{Binding TextoXp}" TextWrapping="Wrap" />
+                    <SelectableTextBlock Classes="subtitle" FontSize="11" Text="{Binding ExplicacionXp}" TextWrapping="Wrap" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Grid.Row="0" Margin="0,0,0,14">
+                    <TextBlock Classes="subtitle" Text="Monedas ganadas" />
+                    <TextBlock Classes="body gold" FontSize="22" FontWeight="Bold" Text="{Binding TextoMonedas}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Grid.Row="0" Margin="0,0,0,14">
+                    <TextBlock Classes="subtitle" Text="Objetivos" />
+                    <TextBlock Classes="body success" FontSize="22" FontWeight="Bold" Text="{Binding TextoObjetivos}" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="0" Grid.Row="1">
+                    <TextBlock Classes="subtitle" Text="Actividad" />
+                    <TextBlock Classes="body" FontSize="17" Text="{Binding TextoEjecuciones}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Grid.Row="1">
+                    <TextBlock Classes="subtitle" Text="Pistas" />
+                    <TextBlock Classes="body" FontSize="17" Text="{Binding TextoPistas}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Grid.Row="1">
+                    <TextBlock Classes="subtitle" Text="Solución" />
+                    <TextBlock Classes="body" FontSize="17" Text="{Binding TextoSolucion}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Border Classes="card" IsVisible="{Binding SubioDeRango}" Margin="0,0,0,16"
+                BorderBrush="#FBBF24">
+            <TextBlock Classes="gold" FontSize="18" FontWeight="Bold"
+                       Text="{Binding MensajeRango}" />
+        </Border>
+        <TextBlock Classes="subtitle" IsVisible="{Binding !SubioDeRango}"
+                   Text="{Binding MensajeRango}" Margin="0,0,0,16" />
+
+        <StackPanel Orientation="Horizontal" Spacing="12">
+            <Button Classes="danger" Content="Reintentar nivel" IsVisible="{Binding Fallo}"
+                    Command="{Binding ReintentarCommand}" />
+            <Button Classes="ghost" Content="Reintentar nivel" IsVisible="{Binding Aprobado}"
+                    Command="{Binding ReintentarCommand}" />
+            <Button Classes="primary" Content="{Binding TextoContinuar}"
+                    Command="{Binding ContinuarCommand}" />
+        </StackPanel>
+
+    </StackPanel>
+</UserControl>

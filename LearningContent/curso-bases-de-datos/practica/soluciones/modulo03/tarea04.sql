@@ -1,0 +1,30 @@
+-- =====================================================================
+-- Tarea 4 — Solución: por qué la PK de clientes_banco sigue siendo
+-- id_cliente (sustituta) y el dni queda como UNIQUE
+-- (respuesta de análisis, en comentarios)
+-- =====================================================================
+
+-- ARGUMENTO 1 — Estabilidad: el DNI puede cambiar o corregirse (un dígito
+--   mal capturado, un cambio de documento). Si fuera PK, habría que
+--   actualizar esa columna en clientes_banco Y en todas las tablas que la
+--   referencian (cuentas, prestamos, ...), o el diseño se rompería. El
+--   id_cliente nace, vive y muere sin cambiar.
+--
+-- ARGUMENTO 2 — Tamaño y rendimiento: el DNI es VARCHAR(20), un texto que
+--   pesa y compara más lento que un entero de 4 bytes. La PK se copia en
+--   cada FK y en cada índice: con clave sustituta, cuentas y prestamos
+--   guardan un número compacto.
+--
+-- ARGUMENTO 3 — Universalidad: no todo cliente tiene DNI en el momento del
+--   alta (extranjeros con pasaporte en trámite, menores, empresas con NIT).
+--   El DNI con NOT NULL como PK obligaría a inventar DNIs falsos; como
+--   columna UNIQUE opcional, el cliente puede darse de alta y completar el
+--   documento después.
+--
+-- CASO CONCRETO EN QUE dni COMO PK ROMPE LA BASE:
+--   Se da de alta al cliente "Maria Rojas" con DNI mal digitado
+--   (X8765432Z en lugar de X8765423Z). Dos semanas después lo corrige en
+--   el registro civil. Con dni como PK hay que reescribir la fila de
+--   clientes_banco y TODAS las FK en cuentas, transacciones y prestamos,
+--   dentro de una gran transacción; si algo se omite, quedan "clientes
+--   fantasma" cuyas cuentas apuntan a un DNI que ya no existe.

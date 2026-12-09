@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Verificador headless de misiones: ejecuta setup, solución y objetivos contra los motores reales. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>SQLQuest.Verificador</RootNamespace>
+    <NoWarn>CS8618;CS0168</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../SQLQuest/Models/Mission.cs" />
+    <Compile Include="../SQLQuest/Models/ModoJuego.cs" />
+    <Compile Include="../SQLQuest/Services/IMotorSql.cs" />
+    <Compile Include="../SQLQuest/Services/MotorSql.cs" />
+    <Compile Include="../SQLQuest/Services/MotorPostgres.cs" />
+    <Compile Include="../SQLQuest/Services/MotorMySql.cs" />
+    <Compile Include="../SQLQuest/Services/MotorRedis.cs" />
+    <Compile Include="../SQLQuest/Services/MotorFactory.cs" />
+    <Compile Include="../SQLQuest/Services/SqlScriptSplitter.cs" />
+    <Compile Include="../SQLQuest/Services/ArchivoSeguro.cs" />
+    <Compile Include="../SQLQuest/Services/TextoFlexible.cs" />
+    <Compile Include="../SQLQuest/Services/ConsolaJuego.cs" />
+    <Compile Include="../SQLQuest/Services/Oficina/PlanOficina.cs" />
+    <Compile Include="../SQLQuest/Services/Redis/*.cs" />
+    <Compile Include="../SQLQuest/Services/Sandbox/*.cs" />
+    <Compile Include="../SQLQuest/Services/Nexo/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+    <PackageReference Include="Npgsql" Version="11.0.0" />
+    <PackageReference Include="MySqlConnector" Version="2.6.2" />
+  </ItemGroup>
+</Project>

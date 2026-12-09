@@ -1,0 +1,27 @@
+-- =====================================================================
+-- Tarea 3 — Solución: diagrama ER en ASCII de la biblioteca
+-- =====================================================================
+
+-- +----------------+ 1       N +----------------+ N       N +------------------+
+-- |  editoriales   |-----------|     libros     |-----------|     autores      |
+-- +----------------+           +----------------+           +------------------+
+-- | id_editorial PK|           | id_libro PK    |           | id_autor PK      |
+-- | nombre UNIQUE  |           | titulo         |           | nombre UNIQUE    |
+-- | ciudad         |           | isbn UNIQUE    |           +------------------+
+-- +----------------+           | anio           |
+--                              | id_editorial FK|---> editoriales
+--                              +----------------+
+--                                   | N                    ^
+--                                   |                      |
+--                                   v                      |
+--                              +----------------------+
+--                              |   libros_autores     |
+--                              +----------------------+
+--                              | id_libro FK  (PK compuesta)
+--                              | id_autor FK  (PK compuesta)
+--                              +----------------------+
+--
+-- Lectura: editoriales (1) --< libros (N) es un 1:N por la FK
+-- libros.id_editorial. libros >--< autores es un N:M materializado en la
+-- tabla de union libros_autores, cuya PK compuesta (id_libro, id_autor)
+-- impide que el mismo autor aparezca dos veces en el mismo libro.

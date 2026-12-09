@@ -1,0 +1,25 @@
+-- =====================================================================
+-- Tarea 2 — Solución: las tres anomalías de la tabla `pagos`
+-- (respuesta de análisis, en comentarios)
+-- =====================================================================
+
+-- ANOMALIA DE ACTUALIZACION:
+--   El cliente "Ana Torres" cambia su email de ana@vieja.org a ana@nueva.org.
+--   Hay que actualizar TODAS sus filas en pagos; si en la fila 7 se olvida,
+--   la base dice que Ana tiene dos emails distintos y nadie sabe cual es el
+--   valido. En el esquema normalizado (tarea 1) se actualiza UNA fila de
+--   `clientes` y todo queda consistente.
+--
+-- ANOMALIA DE INSERCION:
+--   Llega el cliente nuevo "Diego Soto" y aun no pago nada: no se puede
+--   insertar en `pagos`, porque id_pago, concepto, monto y fecha son
+--   obligatorios y no hay pago que registrar. Diego "no existe" para el
+--   sistema hasta que compre, lo que impide por ejemplo enviarle la
+--   factura proforma. Con la tabla `clientes` separada, se le da de alta
+--   sin pagos.
+--
+-- ANOMALIA DE BORRADO:
+--   Se elimina el pago 12, el unico que tenia el cliente "Luis Gomez"
+--   con el banco "Banco del Sol": al borrar la fila desaparecen tambien
+--   el nombre, el email y la relacion de Luis con ese banco. Datos de
+--   clientes y bancos se pierden al borrar datos de pagos.

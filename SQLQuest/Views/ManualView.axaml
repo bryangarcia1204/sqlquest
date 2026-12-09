@@ -1,0 +1,63 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SQLQuest.Views.ManualView">
+  <Grid RowDefinitions="Auto,*" ColumnDefinitions="280,*" RowSpacing="10" ColumnSpacing="12" Margin="8">
+
+    <!-- Cabecera -->
+    <Grid Grid.Row="0" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto" Margin="2,0,2,2">
+      <StackPanel Spacing="3">
+        <TextBlock Classes="h1" Text="📖 MANUAL DEL JUGADOR · BANCOMAX" FontSize="25" />
+        <TextBlock Classes="subtitle" Text="Cómo se juega, las etapas, consejos de cada motor, el lenguaje Nexo, seguridad y solución de problemas." />
+      </StackPanel>
+      <Button Grid.Column="1" Classes="ghost" Content="← Volver" Command="{Binding VolverCommand}" VerticalAlignment="Center" Padding="15,9" />
+    </Grid>
+
+    <!-- Lista de documentos -->
+    <Border Grid.Row="1" Grid.Column="0" Classes="card" Padding="10">
+      <Grid RowDefinitions="Auto,*">
+        <TextBlock Classes="gold" Text="CAPÍTULOS" FontWeight="Bold" FontSize="12" Margin="2,2,2,8" />
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl ItemsSource="{Binding Documentos}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Button Command="{Binding $parent[UserControl].DataContext.AbrirCommand}" CommandParameter="{Binding}"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,0,0,5" Padding="10,8"
+                        Background="{Binding Fondo}" BorderBrush="{Binding Borde}" BorderThickness="1" CornerRadius="6">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{Binding Numero}" Foreground="#22D3EE" FontFamily="{StaticResource IdeMono}" FontSize="12"
+                               FontWeight="Bold" MinWidth="20" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Titulo}" Foreground="#E2E8F0" FontSize="12.5" TextWrapping="Wrap" MaxWidth="200" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Grid>
+    </Border>
+
+    <!-- Documento -->
+    <Border Grid.Row="1" Grid.Column="1" Classes="card" Padding="12">
+      <Grid RowDefinitions="Auto,*">
+        <Grid ColumnDefinitions="*,Auto" Margin="2,0,2,8">
+          <TextBlock Text="{Binding TituloActual}" Classes="gold" FontWeight="Bold" FontSize="13" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="ghost" Content="📋 Copiar" Command="{Binding VerTextoCommand}"
+                  ToolTip.Tip="Copia todo el capítulo al portapapeles" />
+        </Grid>
+        <ScrollViewer x:Name="Desplazador" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+          <ItemsControl ItemsSource="{Binding Lineas}" MaxWidth="1100" HorizontalAlignment="Left">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Background="{Binding Background}" CornerRadius="5" Padding="7,5" Margin="0,0,0,3">
+                  <SelectableTextBlock Text="{Binding Text}" Foreground="{Binding Foreground}"
+                             FontSize="{Binding FontSize}" FontWeight="{Binding Weight}" FontFamily="{Binding FontFamily}"
+                             TextWrapping="Wrap" />
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

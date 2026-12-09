@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SQLQuest.Views.VictoryView">
+
+    <ScrollViewer>
+        <StackPanel MaxWidth="760" HorizontalAlignment="Center" VerticalAlignment="Center">
+
+            <TextBlock Classes="h1 accent" Text="{Binding Titulo}" TextWrapping="Wrap" Margin="0,8,0,12" />
+            <TextBlock Classes="body" Text="{Binding TextoFelicitacion}" Margin="0,0,0,20" />
+
+            <Border Classes="card" Margin="0,0,0,20">
+                <TextBlock Classes="h2 gold" Text="{Binding NombreRango}" />
+            </Border>
+
+            <TextBlock Classes="h2" Text="Resumen de tu carrera en Bancomax" Margin="0,0,0,12" />
+            <Border Classes="card" Margin="0,0,0,24">
+                <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto">
+                    <StackPanel Grid.Column="0" Grid.Row="0" Margin="0,0,0,14">
+                        <TextBlock Classes="subtitle" Text="Rango alcanzado" />
+                        <TextBlock Classes="body gold" FontSize="20" FontWeight="Bold" Text="{Binding NombreRango}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Grid.Row="0" Margin="0,0,0,14">
+                        <TextBlock Classes="subtitle" Text="XP total acumulado" />
+                        <TextBlock Classes="body accent" FontSize="20" FontWeight="Bold" Text="{Binding XpTotal}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Grid.Row="0" Margin="0,0,0,14">
+                        <TextBlock Classes="subtitle" Text="Monedas" />
+                        <TextBlock Classes="body gold" FontSize="20" FontWeight="Bold" Text="{Binding Monedas}" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="0" Grid.Row="1">
+                        <TextBlock Classes="subtitle" Text="Trabajo realizado" />
+                        <TextBlock Classes="body success" FontSize="17" Text="{Binding ObjetivosTexto}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Grid.Row="1">
+                        <TextBlock Classes="subtitle" Text="Actividad SQL" />
+                        <TextBlock Classes="body" FontSize="17" Text="{Binding EjecucionesTexto}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Grid.Row="1">
+                        <TextBlock Classes="subtitle" Text="Misiones completadas" />
+                        <TextBlock Classes="body" FontSize="17" Text="{Binding NivelesCompletadosTexto}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Button Classes="primary" Content="Volver al inicio" Command="{Binding VolverAlInicioCommand}" />
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

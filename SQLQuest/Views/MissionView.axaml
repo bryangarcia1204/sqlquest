@@ -1,0 +1,553 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:SQLQuest.Controls"
+             xmlns:ed="using:SQLQuest.Controls.Editor"
+             x:Class="SQLQuest.Views.MissionView">
+
+  <UserControl.Styles>
+    <Style Selector="Border.ficha">
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="Padding" Value="7,3" />
+      <Setter Property="Margin" Value="0,0,4,4" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Border.ficha.tabla"><Setter Property="Background" Value="#0E2A3A" /><Setter Property="BorderBrush" Value="#22D3EE" /></Style>
+    <Style Selector="Border.ficha.columna"><Setter Property="Background" Value="#14213D" /><Setter Property="BorderBrush" Value="#3B5B9A" /></Style>
+    <Style Selector="Border.ficha.valor"><Setter Property="Background" Value="#10291E" /><Setter Property="BorderBrush" Value="#2F7A55" /></Style>
+    <Style Selector="Expander.archivador">
+      <Setter Property="Background" Value="#0B1220" />
+      <Setter Property="BorderBrush" Value="#1F2A3D" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="Padding" Value="6,4" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+    <Style Selector="Border.ficha.comando"><Setter Property="Background" Value="#1A1530" /><Setter Property="BorderBrush" Value="#3A3358" /></Style>
+    <Style Selector="Border.ficha.comando.relevante"><Setter Property="Background" Value="#2A1D45" /><Setter Property="BorderBrush" Value="#C586C0" /><Setter Property="BorderThickness" Value="1.6" /></Style>
+    <Style Selector="Border.ficha:pointerover"><Setter Property="BorderBrush" Value="#F8FAFC" /></Style>
+  </UserControl.Styles>
+
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Ctrl+Enter" Command="{Binding EjecutarCommand}" />
+    <KeyBinding Gesture="F5" Command="{Binding EjecutarCommand}" />
+    <KeyBinding Gesture="Escape" Command="{Binding MenuCommand}" />
+  </UserControl.KeyBindings>
+
+  <Grid>
+  <Grid RowDefinitions="Auto,*" RowSpacing="8">
+
+    <!-- ===================== Barra superior ===================== -->
+    <Border x:Name="BarraSuperior" Classes="panel" Padding="8,6">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Classes="tool" Content="☰ Menú" Command="{Binding MenuCommand}" FontWeight="Bold" />
+          <Border Classes="chip"><TextBlock Classes="chip" Text="{Binding EtapaEtiqueta}" Foreground="#A5F3FC" /></Border>
+          <Border Classes="chip"><TextBlock Classes="chip" Text="{Binding ModoEtiqueta}" Foreground="#C4B5FD" /></Border>
+          <TextBlock Text="{Binding TituloMision}" FontSize="15" FontWeight="Bold" Foreground="#F8FAFC" VerticalAlignment="Center" Margin="6,0,0,0" TextTrimming="CharacterEllipsis" MaxWidth="560" />
+        </StackPanel>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+          <TextBlock Text="{Binding EstadoConexion}" Foreground="{Binding ColorConexion}" FontFamily="{StaticResource IdeMono}" FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0" />
+          <TextBlock Text="{Binding EtiquetaXp}" IsVisible="{Binding NoEsLaboratorio}" Foreground="#FBBF24" FontSize="12" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding MonedasTexto}" IsVisible="{Binding NoEsLaboratorio}" Foreground="#94A3B8" FontSize="12" VerticalAlignment="Center" Margin="6,0" />
+          <CheckBox IsVisible="{Binding EsLaboratorio}" IsChecked="{Binding LaboratorioConservar}" Content="💾 Conservar al salir" Foreground="#86EFAC" FontSize="12" VerticalAlignment="Center"
+                    ToolTip.Tip="Si lo desmarcas, al salir se borra lo que hayas hecho en este laboratorio" />
+          <Panel IsVisible="{Binding NoEsLaboratorio}">
+            <Button x:Name="BotonPista" Classes="tool" Content="{Binding TextoPista}" Command="{Binding PistaCommand}" IsVisible="{Binding NoEsLaboratorio}" Foreground="#FBBF24" />
+            <Popup IsOpen="{Binding PistasAbiertas, Mode=TwoWay}" PlacementTarget="{Binding #BotonPista}" Placement="BottomEdgeAlignedLeft" IsLightDismissEnabled="True">
+              <controls:GloboTexto Titulo="💡 Pistas compradas" Texto="{Binding PistasTexto}" CerrarCommand="{Binding CerrarAyudaCommand}" />
+            </Popup>
+          </Panel>
+          <Panel IsVisible="{Binding NoEsLaboratorio}">
+            <Button x:Name="BotonSolucion" Classes="tool" Content="{Binding TextoSolucion}" Command="{Binding SolucionCommand}" IsVisible="{Binding NoEsLaboratorio}" Foreground="#FB923C" />
+            <Popup IsOpen="{Binding SolucionAbierta, Mode=TwoWay}" PlacementTarget="{Binding #BotonSolucion}" Placement="BottomEdgeAlignedLeft" IsLightDismissEnabled="True">
+              <controls:GloboTexto Titulo="🔓 Solución (estúdiala antes de usarla)" Texto="{Binding SolucionGlobo}"
+                                   CerrarCommand="{Binding CerrarAyudaCommand}" SustituirCommand="{Binding UsarSolucionCommand}" />
+            </Popup>
+          </Panel>
+          <Button Classes="tool" Content="📘 Guía" Command="{Binding GuiaCommand}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- ===================== Espacio de trabajo ===================== -->
+    <Grid Grid.Row="1">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="300" MinWidth="240" MaxWidth="420" />
+        <ColumnDefinition Width="6" />
+        <ColumnDefinition Width="*" MinWidth="480" />
+        <ColumnDefinition Width="6" />
+        <ColumnDefinition Width="320" MinWidth="250" MaxWidth="440" />
+      </Grid.ColumnDefinitions>
+
+      <!-- ===== Dock izquierdo: plataformas desplegables ===== -->
+      <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="6">
+
+          <Expander x:Name="PanelObjetivos" Classes="dock" IsExpanded="True" IsVisible="{Binding NoEsLaboratorio}">
+            <Expander.Header>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="🎯 OBJETIVOS" />
+                <TextBlock Text="{Binding ProgresoObjetivos}" Foreground="#34D399" FontFamily="{StaticResource IdeMono}" />
+              </StackPanel>
+            </Expander.Header>
+            <StackPanel Spacing="6">
+              <ProgressBar Value="{Binding ProgresoValor}" Maximum="100" Height="5" MinHeight="5" Foreground="#34D399" Background="#0A0F1C" />
+              <ItemsControl ItemsSource="{Binding Objetivos}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Grid ColumnDefinitions="Auto,*" Margin="0,3">
+                      <TextBlock Text="{Binding Marcador}" Foreground="{Binding Color}" FontWeight="Bold" Margin="0,0,7,0" />
+                      <SelectableTextBlock Grid.Column="1" Text="{Binding Descripcion}" Foreground="{Binding Color}" TextWrapping="Wrap" FontSize="12.5" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Button Classes="tool" Content="✔ Verificar misión" Command="{Binding VerificarCommand}" HorizontalAlignment="Stretch" />
+            </StackPanel>
+          </Expander>
+
+
+          <Expander x:Name="PanelFichas" Classes="dock" Header="{Binding TituloFichas}" IsExpanded="True">
+            <StackPanel Spacing="6">
+              <SelectableTextBlock Text="{Binding TextoFichas}" TextWrapping="Wrap" FontSize="11" Foreground="#7C8BA5" />
+              <ItemsControl ItemsSource="{Binding FichasEsquema}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel Spacing="3" Margin="0,0,0,8">
+                      <WrapPanel>
+                        <Border Classes="ficha tabla" DataContext="{Binding Nombre}" PointerPressed="Ficha_Pulsar" ToolTip.Tip="{Binding Tipo}">
+                          <TextBlock Text="{Binding Etiqueta}" FontFamily="{StaticResource IdeMono}" FontSize="12" FontWeight="Bold" Foreground="#67E8F9" />
+                        </Border>
+                      </WrapPanel>
+                      <ItemsControl ItemsSource="{Binding Columnas}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <Border Classes="ficha columna" PointerPressed="Ficha_Pulsar" ToolTip.Tip="{Binding Tipo}">
+                              <TextBlock Text="{Binding Etiqueta}" FontFamily="{StaticResource IdeMono}" FontSize="11" Foreground="#BFDBFE" />
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <ItemsControl ItemsSource="{Binding Valores}" IsVisible="{Binding HayValores}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <Border Classes="ficha valor" PointerPressed="Ficha_Pulsar" ToolTip.Tip="{Binding Token}">
+                              <TextBlock Text="{Binding Etiqueta}" FontFamily="{StaticResource IdeMono}" FontSize="11" Foreground="#BBF7D0" />
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Expander>
+
+          <!-- Todos los comandos del motor en archivadores desplegables (Redis, PostgreSQL, MySQL, SQLite) -->
+          <Expander x:Name="PanelComandos" Classes="dock" Header="{Binding TituloComandos}" IsExpanded="True">
+            <StackPanel Spacing="4">
+              <SelectableTextBlock Text="Cada archivador guarda un grupo de comandos: ábrelo y arrastra el comando al editor o a la terminal. Tócalo para ver su guía a la derecha. En morado, los de esta misión (su archivador viene abierto)."
+                         TextWrapping="Wrap" FontSize="11" Foreground="#7C8BA5" />
+              <ItemsControl ItemsSource="{Binding GruposComandos}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Expander Classes="archivador" IsExpanded="{Binding TieneRelevantes, Mode=OneTime}" Margin="0,2" HorizontalAlignment="Stretch">
+                      <Expander.Header>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <Border Width="9" Height="9" CornerRadius="2" Background="{Binding Color}" VerticalAlignment="Center" />
+                          <TextBlock Text="{Binding Titulo}" FontSize="11" FontWeight="Bold" Foreground="{Binding Color}" />
+                          <TextBlock Text="★" IsVisible="{Binding TieneRelevantes}" FontSize="11" Foreground="#C586C0" />
+                        </StackPanel>
+                      </Expander.Header>
+                      <ItemsControl ItemsSource="{Binding Comandos}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <Border Classes="ficha comando" Classes.relevante="{Binding Relevante}" PointerPressed="Comando_Pulsar" ToolTip.Tip="{Binding Tip}">
+                              <TextBlock Text="{Binding Etiqueta}" FontFamily="{StaticResource IdeMono}" FontSize="11" FontWeight="Bold" Foreground="#E9D5FF" />
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </Expander>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Expander>
+
+          <Expander Classes="dock" Header="🛠 HERRAMIENTAS" IsExpanded="False">
+            <StackPanel Spacing="6">
+              <Button Classes="tool" Content="🔌 Escribir comando de conexión" Command="{Binding InsertarConexionCommand}" IsVisible="{Binding NoEsLaboratorio}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
+              <Button Classes="tool" Content="📥 Cargar lote CSV del turno" Command="{Binding CargarLoteCommand}" IsVisible="{Binding NoEsLaboratorio}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
+              <Button Classes="tool" Content="💾 Copia de seguridad" Command="{Binding BackupCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
+              <Button Classes="tool" Content="{Binding TextoReiniciarLargo}" Command="{Binding ReiniciarCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
+              <Button Classes="tool" Content="⚙ Entorno virtual" Command="{Binding EntornoCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
+            </StackPanel>
+          </Expander>
+        </StackPanel>
+      </ScrollViewer>
+
+      <GridSplitter Grid.Column="1" Classes="ide" ResizeDirection="Columns" />
+
+      <!-- ===== Centro: oficina del banco + pestañas + terminal ===== -->
+      <Grid Grid.Column="2" RowDefinitions="1.05*,6,*">
+        <!-- Back-office de BANCOMAX: los empleados ejecutan tu SQL con los datos reales -->
+        <Border x:Name="PanelOficina" Classes="panel" Padding="0" ClipToBounds="True">
+          <Grid RowDefinitions="Auto,*">
+            <Border Classes="panel-cabecera" Padding="8,3">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <TextBlock Classes="panel-titulo" Text="{Binding TituloOficina}" VerticalAlignment="Center" />
+                <TextBlock x:Name="EstadoOficina" Grid.Column="1" Margin="12,0" FontFamily="{StaticResource IdeMono}" FontSize="11" Foreground="#67E8F9"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <StackPanel x:Name="ControlesOficina" Grid.Column="2" Orientation="Horizontal" Spacing="2">
+                  <Button Classes="tool" Content="▶" ToolTip.Tip="Reproducir" Click="Oficina_Reproducir" />
+                  <Button Classes="tool" Content="⏸" ToolTip.Tip="Pausa" Click="Oficina_Pausar" />
+                  <Button Classes="tool" Content="⏭" ToolTip.Tip="Siguiente sentencia (paso a paso)" Click="Oficina_Paso" />
+                  <Button Classes="tool" Content="⟲" ToolTip.Tip="Repetir la animación" Click="Oficina_Repetir" />
+                  <Button x:Name="BotonVelocidad" Classes="tool" Content="1×" ToolTip.Tip="Velocidad" Click="Oficina_Velocidad" MinWidth="34" />
+                  <Button x:Name="BotonVisor" Classes="tool" Content="📋 Tabla" ToolTip.Tip="Mostrar u ocultar el visor de la tabla en tiempo real" Click="Visor_Alternar" />
+                  <Button Classes="tool" Content="🎩 Director" ToolTip.Tip="Volver a escuchar al director" Click="Oficina_Director" />
+                  <Button Classes="tool" Content="❓ Cómo jugar" ToolTip.Tip="Guía en vivo de la pantalla" Click="Guia_Abrir" Foreground="#FBBF24" />
+                </StackPanel>
+              </Grid>
+            </Border>
+            <Grid x:Name="ZonaOficina" Grid.Row="1">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="360" />
+                <ColumnDefinition Width="5" />
+                <ColumnDefinition Width="290" MinWidth="200" MaxWidth="520" />
+              </Grid.ColumnDefinitions>
+              <controls:OficinaCanvas x:Name="Oficina" Tema="{Binding TemaOficina}" Plan="{Binding Oficina}" Discurso="{Binding DiscursoDirector}" Cursor="Hand" />
+              <GridSplitter x:Name="SeparadorVisor" Grid.Column="1" Classes="ide" ResizeDirection="Columns" />
+              <Border Grid.Column="2" BorderBrush="#1F2A3D" BorderThickness="1,0,0,0">
+                <controls:VisorTablaVivo x:Name="Visor" />
+              </Border>
+            </Grid>
+          </Grid>
+        </Border>
+
+        <GridSplitter Grid.Row="1" Classes="ide" ResizeDirection="Rows" />
+
+        <!-- debajo de la oficina: editor/pestañas y terminal, lado a lado -->
+        <Grid Grid.Row="2" ColumnDefinitions="1.15*,6,*">
+        <Border x:Name="PanelPestanas" Classes="panel" Padding="0">
+          <TabControl x:Name="Tabs" Classes="ide" Margin="4,2,4,4">
+
+            <!-- Editor libre (Empresarial) -->
+            <TabItem Header="{Binding TituloEditor}" IsVisible="{Binding EsEmpresa}">
+              <Grid RowDefinitions="Auto,*">
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="2,4,2,6">
+                  <Button Classes="run" Content="▶ Ejecutar  (Ctrl+Enter)" Command="{Binding EjecutarCommand}" IsEnabled="{Binding !Finalizada}" />
+                  <Button Classes="tool" Content="✔ Verificar" Command="{Binding VerificarCommand}" IsVisible="{Binding NoEsLaboratorio}" />
+                  <Button Classes="tool" Content="{Binding TextoReiniciar}" Command="{Binding ReiniciarCommand}" />
+                  <TextBlock Text="El código se ejecuta en la sesión abierta de la terminal." Foreground="#64748B" FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0" />
+                </StackPanel>
+                <ed:EditorCodigo x:Name="EditorSql" Grid.Row="1" Texto="{Binding SqlJugador}" Marca="{Binding MarcaEditor}"
+                                 Asistente="{Binding AsistenteEditor}" ComandoEjecutar="{Binding EjecutarCommand}" />
+              </Grid>
+            </TabItem>
+
+            <!-- Pasos (Estudiante) -->
+            <TabItem Header="🧩 Pasos guiados" IsVisible="{Binding EsGuiado}">
+              <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                <ItemsControl Margin="4" ItemsSource="{Binding Pasos}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Border Background="#070C16" BorderBrush="#1F2A3D" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,8" Opacity="{Binding Opacidad}">
+                        <StackPanel Spacing="6">
+                          <TextBlock Text="{Binding Cabecera}" Foreground="#22D3EE" FontWeight="SemiBold" FontSize="14" />
+                          <SelectableTextBlock Text="{Binding Explicacion}" TextWrapping="Wrap" FontSize="12.5" Foreground="#94A3B8" />
+                          <ItemsControl ItemsSource="{Binding Lineas}">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate>
+                                <ItemsControl ItemsSource="{Binding Segmentos}">
+                                  <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                                  </ItemsControl.ItemsPanel>
+                                  <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                      <Grid>
+                                        <SelectableTextBlock Classes="mono" FontSize="14" Foreground="#E2E8F0" VerticalAlignment="Center" MinHeight="20"
+                                                   Margin="{Binding Margen}" Text="{Binding TextoVisible}" IsVisible="{Binding EsTexto}" />
+                                        <TextBox Classes="respuesta" IsVisible="{Binding EsHueco}" Text="{Binding Respuesta}" Watermark="{Binding Marca}"
+                                                 BorderBrush="{Binding Borde}" BorderThickness="2" Width="{Binding Ancho}" MinHeight="28" Padding="6,2" Margin="2,1"
+                                                 FontSize="13" FontFamily="{StaticResource IdeMono}" VerticalContentAlignment="Center" />
+                                      </Grid>
+                                    </DataTemplate>
+                                  </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+                            <Button Classes="run" Content="{Binding TextoBoton}" Command="{Binding EjecutarCommand}" IsEnabled="{Binding PuedeEjecutar}" />
+                            <Button Classes="tool" Content="💡 Revelar hueco (5)" Command="{Binding RevelarCommand}" IsEnabled="{Binding PuedeEjecutar}" Foreground="#FBBF24" />
+                          </StackPanel>
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </TabItem>
+
+            <!-- Diagrama 2D del esquema -->
+            <TabItem Header="◈ Diagrama">
+              <Border CornerRadius="4" ClipToBounds="True" Margin="0,4,0,0">
+                <controls:SchemaCanvas x:Name="Canvas" Grafo="{Binding Grafo}" TablaSeleccionada="{Binding TablaSeleccionada}"
+                                       TextoVacio="Sin tablas todavía: crea la primera o conéctate al servidor." />
+              </Border>
+            </TabItem>
+
+            <!-- Datos en vivo -->
+            <TabItem Header="▦ Datos">
+              <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                <ItemsControl Margin="6" ItemsSource="{Binding Tablas}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <StackPanel Margin="0,4,0,12">
+                        <SelectableTextBlock Classes="mono" Text="{Binding Titulo}" Foreground="#22D3EE" Margin="0,0,0,4" />
+                        <SelectableTextBlock Classes="mono" Text="{Binding Contenido}" Foreground="#CBD5E1" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </TabItem>
+
+            <!-- Clase -->
+            <TabItem Header="📖 Clase">
+              <ScrollViewer>
+                <StackPanel Margin="10,6" Spacing="2">
+                  <TextBlock Text="{Binding ClaseTitulo}" FontSize="18" FontWeight="Bold" Foreground="#F8FAFC" />
+                  <TextBlock Text="{Binding ClaseModulo, StringFormat=Módulo del curso: {0}}" FontSize="11" Foreground="#7C8BA5" />
+                  <Button Classes="tool" Content="📋 Copiar la clase" ToolTip.Tip="Copia toda la clase (texto y código) al portapapeles" Padding="6,1" Margin="0,4,0,8" HorizontalAlignment="Left"
+                          Command="{Binding VerClaseCommand}" />
+                  <ItemsControl ItemsSource="{Binding ClaseLineas}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Border Background="{Binding Background}" Padding="8,3" CornerRadius="3">
+                          <SelectableTextBlock Text="{Binding Text}" Foreground="{Binding Foreground}" FontSize="{Binding FontSize}"
+                                     FontFamily="{Binding FontFamily}" FontWeight="{Binding Weight}" TextWrapping="Wrap" />
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </ScrollViewer>
+            </TabItem>
+
+            <!-- Ejemplo con un lenguaje real -->
+            <TabItem Header="⟨/⟩ Uso real">
+              <ScrollViewer>
+                <StackPanel Margin="10,6" Spacing="8">
+                  <TextBlock Text="Así se hace lo mismo desde una aplicación real" FontSize="16" FontWeight="Bold" Foreground="#F8FAFC" />
+                  <TextBlock Text="{Binding EjemploLenguaje, StringFormat=Lenguaje: {0}}" Foreground="#A78BFA" FontFamily="{StaticResource IdeMono}" />
+                  <Border Background="#070C16" BorderBrush="#1F2A3D" BorderThickness="1" CornerRadius="6" Padding="12">
+                    <SelectableTextBlock Text="{Binding EjemploReal}" FontFamily="{StaticResource IdeMono}" FontSize="13" Foreground="#A7F3D0" TextWrapping="Wrap" />
+                  </Border>
+                  <SelectableTextBlock TextWrapping="Wrap" Foreground="#7C8BA5" FontSize="12"
+                             Text="En producción el código nunca concatena texto del usuario dentro del SQL: usa parámetros. Las credenciales salen de variables de entorno, no del código." />
+                </StackPanel>
+              </ScrollViewer>
+            </TabItem>
+          </TabControl>
+        </Border>
+
+        <GridSplitter Grid.Column="1" Classes="ide" ResizeDirection="Columns" />
+
+        <!-- Terminal -->
+        <Border x:Name="PanelTerminal" Grid.Column="2" Classes="terminal">
+          <Grid RowDefinitions="Auto,*,Auto">
+            <Border Classes="panel-cabecera" Background="#0A1020">
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Classes="panel-titulo" Text="TERMINAL" />
+                  <TextBlock Text="{Binding MotorEtiqueta}" Foreground="#22D3EE" FontSize="11" VerticalAlignment="Center" />
+                  <TextBlock Text="· escribe 'ayuda' para ver los comandos" Foreground="#475569" FontSize="11" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                  <Button Classes="tool" Content="📋 Copiar" Padding="6,1" Command="{Binding CopiarTerminalCommand}"
+                          ToolTip.Tip="Copia todo el texto de la terminal al portapapeles" />
+                  <Button Classes="tool" Content="⌫ Limpiar" Padding="6,1" Command="{Binding LimpiarConsolaCommand}" />
+                </StackPanel>
+              </Grid>
+            </Border>
+            <ScrollViewer x:Name="TerminalScroll" Grid.Row="1">
+              <ItemsControl Margin="10,4" ItemsSource="{Binding Log}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <SelectableTextBlock Classes="term" Text="{Binding Texto}" Foreground="{Binding Color}" FontFamily="{StaticResource IdeMono}" FontSize="12.5" TextWrapping="Wrap" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+            <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*" Background="#070B14">
+              <!-- 🧪 Laboratorio: en lugar del comando de conexión, un desplegable con el motor -->
+              <ComboBox IsVisible="{Binding EsLaboratorio}" ItemsSource="{Binding MotoresLaboratorio}" SelectedIndex="{Binding MotorLaboratorio}"
+                        FontSize="12" MinWidth="200" Margin="6,3,0,3" VerticalAlignment="Center"
+                        ToolTip.Tip="Motor del laboratorio: SQLite (por defecto), PostgreSQL o MySQL. Cada uno conserva su propio trabajo." />
+              <TextBlock Grid.Column="1" Text="{Binding PromptConsola}" Foreground="#34D399" FontFamily="{StaticResource IdeMono}" FontSize="13" VerticalAlignment="Center" Margin="10,0,4,0" />
+              <TextBox x:Name="EntradaTerminal" Grid.Column="2" Classes="term" Text="{Binding EntradaConsola}" Watermark="comando o SQL y Enter">
+                <TextBox.KeyBindings>
+                  <KeyBinding Gesture="Enter" Command="{Binding EnviarConsolaCommand}" />
+                </TextBox.KeyBindings>
+              </TextBox>
+            </Grid>
+          </Grid>
+        </Border>
+        </Grid>
+      </Grid>
+
+      <GridSplitter Grid.Column="3" Classes="ide" ResizeDirection="Columns" />
+
+      <!-- ===== Dock derecho: ayuda interactiva ===== -->
+      <ScrollViewer Grid.Column="4" VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="6">
+          <Expander x:Name="PanelTicket" Classes="dock" Header="📋 TICKET DE LA MISIÓN" IsExpanded="True">
+            <StackPanel Spacing="8">
+              <TextBlock Text="HISTORIA" Classes="panel-titulo" />
+              <SelectableTextBlock Text="{Binding Historia}" TextWrapping="Wrap" FontSize="12.5" Foreground="#CBD5E1" />
+              <TextBlock Text="TU TAREA" Classes="panel-titulo" />
+              <SelectableTextBlock Text="{Binding Briefing}" TextWrapping="Wrap" FontSize="12.5" Foreground="#E2E8F0" />
+              <SelectableTextBlock Text="{Binding Conceptos}" IsVisible="{Binding HayConceptos}" TextWrapping="Wrap" FontSize="11" Foreground="#22D3EE" FontFamily="{StaticResource IdeMono}" />
+            </StackPanel>
+          </Expander>
+
+          <Expander x:Name="PanelGuiaComando" Classes="dock" Header="📘 GUÍA DEL COMANDO" IsExpanded="True">
+            <StackPanel Spacing="6">
+              <SelectableTextBlock Text="Toca un comando de los archivadores de comandos (a la izquierda) para ver aquí qué hace y cómo se escribe."
+                         IsVisible="{Binding !HayComandoElegido}" TextWrapping="Wrap" FontSize="11.5" Foreground="#7C8BA5" />
+              <StackPanel Spacing="6" IsVisible="{Binding HayComandoElegido}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="{Binding ComandoElegido.Nombre}" FontFamily="{StaticResource IdeMono}" FontSize="18" FontWeight="Bold" Foreground="#C586C0" />
+                  <Border Background="#1E293B" CornerRadius="4" Padding="6,1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding ComandoElegido.Grupo}" FontSize="10.5" Foreground="#94A3B8" />
+                  </Border>
+                </StackPanel>
+                <TextBlock Text="QUÉ HACE" Classes="panel-titulo" />
+                <SelectableTextBlock Text="{Binding ComandoElegido.Descripcion}" TextWrapping="Wrap" FontSize="12.5" Foreground="#E2E8F0" />
+                <TextBlock Text="CÓMO SE ESCRIBE" Classes="panel-titulo" />
+                <Border Background="#070C16" CornerRadius="4" Padding="8,5">
+                  <SelectableTextBlock Text="{Binding ComandoElegido.Sintaxis}" TextWrapping="Wrap" FontFamily="{StaticResource IdeMono}" FontSize="12" Foreground="#9CDCFE" />
+                </Border>
+                <TextBlock Text="EJEMPLO" Classes="panel-titulo" />
+                <Border Background="#070C16" CornerRadius="4" Padding="8,5">
+                  <SelectableTextBlock Text="{Binding ComandoElegido.Ejemplo}" TextWrapping="Wrap" FontFamily="{StaticResource IdeMono}" FontSize="12" Foreground="#CE9178" />
+                </Border>
+                <SelectableTextBlock Text="{Binding ComandoElegido.Cuidado, StringFormat='⚠ Cuidado: {0}'}" IsVisible="{Binding HayCuidadoComando}"
+                           TextWrapping="Wrap" FontSize="11.5" Foreground="#FBBF24" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Button Classes="tool" Content="➕ Insertar en el editor" Click="InsertarComando_Click" />
+                  <Button Classes="tool" Content="📝 Insertar el ejemplo" Click="InsertarEjemplo_Click" />
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+          </Expander>
+
+          <Expander x:Name="PanelAyuda" Classes="dock" Header="❓ AYUDA INTERACTIVA" IsExpanded="True">
+            <StackPanel Spacing="8">
+              <SelectableTextBlock Text="Pregunta lo que quieras sobre el tema: busco en los apuntes del curso, las clases y la documentación."
+                         TextWrapping="Wrap" FontSize="11.5" Foreground="#7C8BA5" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <TextBox Text="{Binding Pregunta}" Watermark="p. ej. ¿qué es un LEFT JOIN?" FontSize="12">
+                  <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding PreguntarCommand}" />
+                  </TextBox.KeyBindings>
+                </TextBox>
+                <Button Grid.Column="1" Classes="run" Content="?" Command="{Binding PreguntarCommand}" />
+              </Grid>
+              <ItemsControl ItemsSource="{Binding Respuestas}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Background="#0B1222" BorderBrush="#1F2A3D" BorderThickness="1" CornerRadius="6" Padding="8" Margin="0,0,0,6">
+                      <StackPanel Spacing="4">
+                        <Button Classes="tool" Padding="0" Command="{Binding AlternarCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                          <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Text="{Binding Marcador}" Foreground="#22D3EE" />
+                            <TextBlock Text="{Binding Pregunta}" FontWeight="SemiBold" FontSize="12" TextWrapping="Wrap" MaxWidth="240" />
+                          </StackPanel>
+                        </Button>
+                        <TextBlock Text="{Binding Fuente}" FontSize="10" Foreground="#A78BFA" IsVisible="{Binding HayFuente}" />
+                        <SelectableTextBlock Text="{Binding Respuesta}" TextWrapping="Wrap" FontSize="12" Foreground="#CBD5E1" IsVisible="{Binding Abierta}" />
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Expander>
+
+          <Expander Classes="dock" Header="💬 PREGUNTAS FRECUENTES" IsExpanded="True">
+            <ItemsControl ItemsSource="{Binding Ayudas}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <StackPanel Margin="0,0,0,6">
+                    <Button Classes="tool" Padding="2" Command="{Binding AlternarCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="{Binding Marcador}" Foreground="#22D3EE" />
+                        <TextBlock Text="{Binding Pregunta}" FontSize="12" TextWrapping="Wrap" MaxWidth="250" />
+                      </StackPanel>
+                    </Button>
+                    <SelectableTextBlock Text="{Binding Respuesta}" TextWrapping="Wrap" FontSize="12" Foreground="#CBD5E1" IsVisible="{Binding Abierta}" Margin="18,2,0,0" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Expander>
+
+          <Expander Classes="dock" Header="💡 PISTAS COMPRADAS" IsExpanded="True" IsVisible="{Binding NoEsLaboratorio}">
+            <StackPanel Spacing="4">
+              <SelectableTextBlock Text="Las pistas cuestan monedas y algo de XP; la ayuda interactiva es gratis." FontSize="11" Foreground="#64748B" TextWrapping="Wrap" />
+              <ItemsControl ItemsSource="{Binding PistasVistas}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <SelectableTextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12" Foreground="#FBBF24" Margin="0,2" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Expander>
+
+          <Expander Classes="dock" Header="🗂 EXPLORADOR" IsExpanded="False">
+            <ItemsControl ItemsSource="{Binding Esquema}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <StackPanel Margin="0,3">
+                    <Button Classes="tool" Padding="2" Content="{Binding Titulo}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                            Command="{Binding $parent[UserControl].DataContext.ConsultarTablaCommand}" CommandParameter="{Binding Nombre}" Foreground="#22D3EE" />
+                    <SelectableTextBlock Classes="mono" FontSize="11" Foreground="#7C8BA5" Text="{Binding Columnas}" TextWrapping="Wrap" Margin="6,0,0,0" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Expander>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </Grid>
+
+  <!-- ===================== Menú del juego (Esc) ===================== -->
+  <Border Background="#C0050810" IsVisible="{Binding MenuAbierto}">
+    <Border Classes="panel" Width="360" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="18" BoxShadow="0 0 40 0 #4022D3EE">
+      <StackPanel Spacing="4">
+        <TextBlock Text="// PAUSA" Classes="neon" FontSize="22" FontWeight="Bold" Margin="0,0,0,10" />
+        <Button Classes="menu" Content="&gt; continuar()" Command="{Binding MenuCommand}" />
+        <Button Classes="menu" Content="&gt; restaurar__escenario()" Command="{Binding ReiniciarCommand}" IsVisible="{Binding NoEsLaboratorio}" />
+        <Button Classes="menu" Content="&gt; guia__del__curso()" Command="{Binding GuiaCommand}" />
+        <Button Classes="menu" Content="&gt; entorno__virtual()" Command="{Binding EntornoCommand}" />
+        <Button Classes="menu" Content="&gt; salir__al__mapa()" Command="{Binding SalirCommand}" Foreground="#F87171" />
+        <SelectableTextBlock Text="Atajos: Ctrl+Enter / F5 ejecutar · Esc menú · Enter en la terminal envía la línea" FontSize="11" Foreground="#64748B" TextWrapping="Wrap" Margin="0,10,0,0" />
+      </StackPanel>
+    </Border>
+  </Border>
+
+  <!-- ===================== Guía en vivo (cómo jugar) ===================== -->
+  <controls:GuiaEnVivo x:Name="Guia" IsVisible="False" />
+  </Grid>
+</UserControl>

@@ -1,0 +1,2611 @@
+[
+  {
+    "id": 1,
+    "titulo": "Tu primera tabla",
+    "historia": "Primer día en Bancomax. El director de RRHH te lanza un cuaderno vacío: «En este banco no apuntamos nada a mano. Crea la plantilla de empleados TÚ mismo, en SQL, o no cobras».",
+    "briefing": "La base de datos está VACÍA. Tu tarea:\n1. Crea una tabla 'empleados' con las columnas:\n   id INTEGER PRIMARY KEY, nombre TEXT NOT NULL, salario REAL NOT NULL.\n2. Inserta exactamente 3 empleados:\n   (1, 'Ana Torres', 3200) · (2, 'Luis Gomez', 2850) · (3, 'Marta Ruiz', 3540).\nPulsa EJECUTAR tras escribir tu SQL y mira cómo la base reacciona en vivo.",
+    "setup_sql": "-- Mision 1: la base de datos empieza vacia",
+    "sql_inicial": "-- Pista de estructura:\n-- CREATE TABLE empleados (...);\n-- INSERT INTO empleados VALUES (...);",
+    "xp_recompensa": 40,
+    "monedas_recompensa": 25,
+    "pistas": [
+      "CREATE TABLE empleados (id INTEGER PRIMARY KEY, nombre TEXT NOT NULL, salario REAL NOT NULL); crea la plantilla.",
+      "Cada INSERT agrega UNA fila: INSERT INTO empleados VALUES (1, 'Ana Torres', 3200);. Repite para Luis y Marta.",
+      "Los textos van entre comillas simples: 'Ana Torres'. Los números, sin comillas: 3200."
+    ],
+    "solucion": "CREATE TABLE empleados (\n  id INTEGER PRIMARY KEY,\n  nombre TEXT NOT NULL,\n  salario REAL NOT NULL\n);\n\nINSERT INTO empleados VALUES (1, 'Ana Torres', 3200);\nINSERT INTO empleados VALUES (2, 'Luis Gomez', 2850);\nINSERT INTO empleados VALUES (3, 'Marta Ruiz', 3540);",
+    "objetivos": [
+      {
+        "descripcion": "La tabla 'empleados' existe en la base de datos",
+        "tipo": "verificacion",
+        "check_sql": "SELECT name FROM sqlite_master WHERE type='table' AND name='empleados'",
+        "filas_esperadas": [
+          [
+            "empleados"
+          ]
+        ]
+      },
+      {
+        "descripcion": "La tabla tiene exactamente 3 empleados",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM empleados",
+        "filas_esperadas": [
+          [
+            "3"
+          ]
+        ]
+      },
+      {
+        "descripcion": "Ana Torres (id=1) está registrada con salario 3200",
+        "tipo": "verificacion",
+        "check_sql": "SELECT nombre, salario FROM empleados WHERE id = 1",
+        "filas_esperadas": [
+          [
+            "Ana Torres",
+            "3200"
+          ]
+        ]
+      },
+      {
+        "descripcion": "Luis Gomez y Marta Ruiz están con sus salarios correctos (por id)",
+        "tipo": "verificacion",
+        "check_sql": "SELECT nombre, salario FROM empleados WHERE id > 1 ORDER BY id",
+        "orden_exacto": true,
+        "filas_esperadas": [
+          [
+            "Luis Gomez",
+            "2850"
+          ],
+          [
+            "Marta Ruiz",
+            "3540"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "-- Carga masiva de la central: lote CSV del turno (zona de staging)\nCREATE TABLE IF NOT EXISTS staging_lotes (\n  id INTEGER PRIMARY KEY,\n  origen TEXT NOT NULL,\n  registro TEXT NOT NULL,\n  bultos INTEGER NOT NULL\n);\nINSERT INTO staging_lotes VALUES (1, 'sucursal-norte', 'lote-1-A', 12);\nINSERT INTO staging_lotes VALUES (2, 'sucursal-sur', 'lote-1-B', 7);\nINSERT INTO staging_lotes VALUES (3, 'oficina-central', 'lote-1-C', 23);\nINSERT INTO staging_lotes VALUES (4, 'sucursal-este', 'lote-1-D', 15);",
+    "guiado": [
+      {
+        "titulo": "Crear la tabla",
+        "explicacion": "CREATE TABLE nombre (columna TIPO restricciones, ...) define la estructura. PRIMARY KEY identifica cada fila de forma única y NOT NULL prohíbe dejar el campo vacío. Tipos: INTEGER (enteros), TEXT (texto), REAL (decimales).",
+        "plantilla": "[[CREATE TABLE]] empleados (\n  id [[INTEGER PRIMARY KEY]],\n  nombre TEXT [[NOT NULL]],\n  salario [[REAL]] NOT NULL\n);"
+      },
+      {
+        "titulo": "Insertar a Ana",
+        "explicacion": "INSERT INTO tabla VALUES (...) añade UNA fila con los valores en el mismo orden que las columnas. El texto va entre comillas simples; los números, sin comillas.",
+        "plantilla": "[[INSERT INTO]] empleados [[VALUES]] (1, [['Ana Torres'|\"Ana Torres\"]], 3200);"
+      },
+      {
+        "titulo": "Insertar a Luis",
+        "explicacion": "Mismo patrón: id, nombre (texto entre comillas) y salario (número).",
+        "plantilla": "INSERT INTO empleados VALUES ([[2]], [['Luis Gomez'|\"Luis Gomez\"]], [[2850]]);"
+      },
+      {
+        "titulo": "Insertar a Marta",
+        "explicacion": "Ahora casi todo es tuyo: acuérdate del nombre de la tabla y de las comillas.",
+        "plantilla": "INSERT INTO [[empleados]] VALUES (3, [['Marta Ruiz'|\"Marta Ruiz\"]], [[3540]]);"
+      },
+      {
+        "titulo": "Comprobar la tabla",
+        "explicacion": "SELECT * FROM tabla muestra todas las columnas (*) de todas las filas. Es la forma de ver qué hay dentro.",
+        "plantilla": "[[SELECT]] [[*]] [[FROM]] empleados;"
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "titulo": "SELECT: leer la base",
+    "historia": "El área de riesgos necesita radiografiar a los clientes antes de la junta de accionistas. Tu jefe dice: «SELECT es el 80% de tu trabajo. Quien no sabe leer datos, no sirve».",
+    "briefing": "Ya existe la tabla clientes (id, nombre, ciudad, saldo) con 8 registros.\nEscribe consultas SELECT que devuelvan EXACTAMENTE los datos de cada objetivo.\nLos objetivos marcados 'en orden' exigen usar ORDER BY correctamente.",
+    "setup_sql": "CREATE TABLE clientes (\n  id INTEGER PRIMARY KEY,\n  nombre TEXT NOT NULL,\n  ciudad TEXT NOT NULL,\n  saldo REAL NOT NULL\n);\nINSERT INTO clientes VALUES (1,'Ana Torres','Madrid',5200);\nINSERT INTO clientes VALUES (2,'Bruno Diaz','Barcelona',4300);\nINSERT INTO clientes VALUES (3,'Carla Ruiz','Madrid',6100);\nINSERT INTO clientes VALUES (4,'Diego Paz','Valencia',1500);\nINSERT INTO clientes VALUES (5,'Elena Gil','Madrid',4800);\nINSERT INTO clientes VALUES (6,'Fabio Soto','Sevilla',9900);\nINSERT INTO clientes VALUES (7,'Gina Vela','Barcelona',2750);\nINSERT INTO clientes VALUES (8,'Hugo Rios','Valencia',7400);",
+    "sql_inicial": "-- Empieza así:\n-- SELECT * FROM clientes;\n-- y luego afina con WHERE / ORDER BY / LIMIT",
+    "xp_recompensa": 45,
+    "monedas_recompensa": 25,
+    "pistas": [
+      "Filtrar por ciudad: WHERE ciudad = 'Madrid'.",
+      "Los 3 mayores saldos: ORDER BY saldo DESC LIMIT 3.",
+      "Mayor o igual se escribe >= y el orden alfabético se logra con ORDER BY nombre (ASC es el valor por defecto)."
+    ],
+    "solucion": "SELECT nombre FROM clientes WHERE ciudad = 'Madrid';\n\nSELECT nombre, saldo FROM clientes ORDER BY saldo DESC LIMIT 3;\n\nSELECT nombre, ciudad FROM clientes WHERE saldo >= 5000 ORDER BY nombre;",
+    "objetivos": [
+      {
+        "descripcion": "Obtén el nombre de los clientes de Madrid",
+        "tipo": "consulta",
+        "orden_exacto": false,
+        "filas_esperadas": [
+          [
+            "Ana Torres"
+          ],
+          [
+            "Carla Ruiz"
+          ],
+          [
+            "Elena Gil"
+          ]
+        ]
+      },
+      {
+        "descripcion": "Los 3 clientes con mayor saldo: nombre y saldo, del mayor al menor",
+        "tipo": "consulta",
+        "orden_exacto": true,
+        "filas_esperadas": [
+          [
+            "Fabio Soto",
+            "9900"
+          ],
+          [
+            "Hugo Rios",
+            "7400"
+          ],
+          [
+            "Carla Ruiz",
+            "6100"
+          ]
+        ]
+      },
+      {
+        "descripcion": "Nombre y ciudad de clientes con saldo >= 5000, ordenados alfabéticamente",
+        "tipo": "consulta",
+        "orden_exacto": true,
+        "filas_esperadas": [
+          [
+            "Ana Torres",
+            "Madrid"
+          ],
+          [
+            "Carla Ruiz",
+            "Madrid"
+          ],
+          [
+            "Fabio Soto",
+            "Sevilla"
+          ],
+          [
+            "Hugo Rios",
+            "Valencia"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "-- Carga masiva de la central: lote CSV del turno (zona de staging)\nCREATE TABLE IF NOT EXISTS staging_lotes (\n  id INTEGER PRIMARY KEY,\n  origen TEXT NOT NULL,\n  registro TEXT NOT NULL,\n  bultos INTEGER NOT NULL\n);\nINSERT INTO staging_lotes VALUES (1, 'sucursal-norte', 'lote-2-A', 12);\nINSERT INTO staging_lotes VALUES (2, 'sucursal-sur', 'lote-2-B', 7);\nINSERT INTO staging_lotes VALUES (3, 'oficina-central', 'lote-2-C', 23);\nINSERT INTO staging_lotes VALUES (4, 'sucursal-este', 'lote-2-D', 15);",
+    "guiado": [
+      {
+        "titulo": "Filtrar con WHERE",
+        "explicacion": "SELECT columnas FROM tabla WHERE condición; devuelve solo las filas que cumplen la condición. Comparar con texto exige comillas simples.",
+        "plantilla": "[[SELECT]] nombre [[FROM]] clientes [[WHERE]] ciudad = [['Madrid'|\"Madrid\"]];"
+      },
+      {
+        "titulo": "Ordenar y limitar",
+        "explicacion": "ORDER BY columna ordena el resultado (ASC = ascendente, por defecto; DESC = descendente). LIMIT n devuelve solo las n primeras filas.",
+        "plantilla": "SELECT nombre, saldo FROM clientes [[ORDER BY]] saldo [[DESC]] [[LIMIT 3]];"
+      },
+      {
+        "titulo": "Filtro + orden",
+        "explicacion": "El orden de las cláusulas importa: SELECT, FROM, WHERE, ORDER BY. Operadores de comparación: =  <>  <  >  <=  >=",
+        "plantilla": "SELECT nombre, ciudad FROM clientes [[WHERE]] saldo [[>=]] 5000 [[ORDER BY]] nombre;"
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "titulo": "Filtrar como un profesional",
+    "historia": "Compras (procurement) envió un catálogo lleno de errores y medias verdades. Necesitan recortes quirúrgicos del inventario: solo Laptops baratas, solo lo que lleve 'Pro' en el nombre, solo lo agotado o regalado.",
+    "briefing": "Ya existe la tabla productos (id, nombre, categoria, precio, stock) con 12 registros.\nEscribe 3 consultas con WHERE combinado: comparaciones, LIKE y OR.",
+    "setup_sql": "CREATE TABLE productos (\n  id INTEGER PRIMARY KEY,\n  nombre TEXT NOT NULL,\n  categoria TEXT NOT NULL,\n  precio REAL NOT NULL,\n  stock INTEGER NOT NULL\n);\nINSERT INTO productos VALUES (1,'Laptop ProBook 14','Laptops',1450.50,8);\nINSERT INTO productos VALUES (2,'Laptop Ultra 15','Laptops',1899.99,3);\nINSERT INTO productos VALUES (3,'Laptop Air Pro 13','Laptops',1299.00,0);\nINSERT INTO productos VALUES (4,'Mouse Inalambrico','Perifericos',25.90,120);\nINSERT INTO productos VALUES (5,'Teclado Pro Mecanico','Perifericos',89.99,45);\nINSERT INTO productos VALUES (6,'Monitor 24 pulgadas','Perifericos',159.00,30);\nINSERT INTO productos VALUES (7,'Webcam Pro HD','Perifericos',59.50,0);\nINSERT INTO productos VALUES (8,'Cable HDMI','Accesorios',12.00,200);\nINSERT INTO productos VALUES (9,'Funda Laptop 13','Accesorios',35.00,80);\nINSERT INTO productos VALUES (10,'Hub USB Pro','Accesorios',45.50,0);\nINSERT INTO productos VALUES (11,'Audifonos Basicos','Perifericos',19.99,60);\nINSERT INTO productos VALUES (12,'Adaptador USB-C','Accesorios',29.00,150);",
+    "sql_inicial": "-- Herramientas de hoy:\n-- WHERE precio < 1500\n-- WHERE nombre LIKE '%Pro%'\n-- WHERE stock = 0 OR precio < 100",
+    "xp_recompensa": 45,
+    "monedas_recompensa": 30,
+    "pistas": [
+      "LIKE '%Pro%' busca 'Pro' en cualquier parte del nombre (el % es un comodín).",
+      "OR combina dos condiciones: WHERE stock = 0 OR precio < 100.",
+      "Pide solo las columnas que te piden: SELECT nombre, precio FROM productos WHERE ..."
+    ],
+    "solucion": "SELECT nombre, precio FROM productos WHERE categoria = 'Laptops' AND precio < 1500;\n\nSELECT nombre, stock FROM productos WHERE nombre LIKE '%Pro%';\n\nSELECT nombre, categoria FROM productos WHERE stock = 0 OR precio < 100;",
+    "objetivos": [
+      {
+        "descripcion": "Nombre y precio de las Laptops que cuestan menos de 1500",
+        "tipo": "consulta",
+        "orden_exacto": false,
+        "filas_esperadas": [
+          [
+            "Laptop ProBook 14",
+            "1450.5"
+          ],
+          [
+            "Laptop Air Pro 13",
+            "1299"
+          ]
+        ]
+      },
+      {
+        "descripcion": "Nombre y stock de los productos cuyo nombre contiene 'Pro' (usa LIKE)",
+        "tipo": "consulta",
+        "orden_exacto": false,
+        "filas_esperadas": [
+          [
+            "Laptop ProBook 14",
+            "8"
+          ],
+          [
+            "Laptop Air Pro 13",
+            "0"
+          ],
+          [
+            "Teclado Pro Mecanico",
+            "45"
+          ],
+          [
+            "Webcam Pro HD",
+            "0"
+          ],
+          [
+            "Hub USB Pro",
+            "0"
+          ]
+        ]
+      },
+      {
+        "descripcion": "Nombre y categoria de productos sin stock (stock = 0) O con precio menor a 100",
+        "tipo": "consulta",
+        "orden_exacto": false,
+        "filas_esperadas": [
+          [
+            "Laptop Air Pro 13",
+            "Laptops"
+          ],
+          [
+            "Mouse Inalambrico",
+            "Perifericos"
+          ],
+          [
+            "Teclado Pro Mecanico",
+            "Perifericos"
+          ],
+          [
+            "Webcam Pro HD",
+            "Perifericos"
+          ],
+          [
+            "Cable HDMI",
+            "Accesorios"
+          ],
+          [
+            "Funda Laptop 13",
+            "Accesorios"
+          ],
+          [
+            "Hub USB Pro",
+            "Accesorios"
+          ],
+          [
+            "Audifonos Basicos",
+            "Perifericos"
+          ],
+          [
+            "Adaptador USB-C",
+            "Accesorios"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "-- Carga masiva de la central: lote CSV del turno (zona de staging)\nCREATE TABLE IF NOT EXISTS staging_lotes (\n  id INTEGER PRIMARY KEY,\n  origen TEXT NOT NULL,\n  registro TEXT NOT NULL,\n  bultos INTEGER NOT NULL\n);\nINSERT INTO staging_lotes VALUES (1, 'sucursal-norte', 'lote-3-A', 12);\nINSERT INTO staging_lotes VALUES (2, 'sucursal-sur', 'lote-3-B', 7);\nINSERT INTO staging_lotes VALUES (3, 'oficina-central', 'lote-3-C', 23);\nINSERT INTO staging_lotes VALUES (4, 'sucursal-este', 'lote-3-D', 15);",
+    "guiado": [
+      {
+        "titulo": "Combinar con AND",
+        "explicacion": "AND exige que se cumplan las DOS condiciones a la vez.",
+        "plantilla": "SELECT nombre, precio FROM productos WHERE categoria = 'Laptops' [[AND]] precio [[<]] 1500;"
+      },
+      {
+        "titulo": "Buscar con LIKE",
+        "explicacion": "LIKE busca patrones en texto: % significa 'cualquier cosa'. '%Pro%' = contiene 'Pro' en cualquier posición.",
+        "plantilla": "SELECT nombre, stock FROM productos WHERE nombre [[LIKE]] [['%Pro%']];"
+      },
+      {
+        "titulo": "Combinar con OR",
+        "explicacion": "OR basta con que se cumpla UNA de las condiciones.",
+        "plantilla": "SELECT nombre, categoria FROM productos WHERE stock = 0 [[OR]] precio < 100;"
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "titulo": "Actualizar la realidad",
+    "historia": "Auditoría externa: los sueldos de la sucursal Norte llevan meses congelados por un error de planilla, hay una baja sin procesar y datos viejos por todas partes. Tú tienes el poder de UPDATE... y el de meterla con DELETE sin WHERE.",
+    "briefing": "Ya existe la tabla empleados_banco (id, nombre, sucursal, salario) con 8 registros.\n1. Sube el salario un 10% (salario * 1.1) SOLO a la sucursal 'Norte'.\n2. Borra a Elena Gil (id = 5): es la baja pendiente.\n3. NO toques al resto: Bruno Diaz debe seguir ganando 2800.",
+    "setup_sql": "CREATE TABLE empleados_banco (\n  id INTEGER PRIMARY KEY,\n  nombre TEXT NOT NULL,\n  sucursal TEXT NOT NULL,\n  salario REAL NOT NULL\n);\nINSERT INTO empleados_banco VALUES (1,'Ana Torres','Norte',3000);\nINSERT INTO empleados_banco VALUES (2,'Bruno Diaz','Sur',2800);\nINSERT INTO empleados_banco VALUES (3,'Carla Ruiz','Norte',3500);\nINSERT INTO empleados_banco VALUES (4,'Diego Paz','Este',2400);\nINSERT INTO empleados_banco VALUES (5,'Elena Gil','Sur',2000);\nINSERT INTO empleados_banco VALUES (6,'Fabio Soto','Norte',3100);\nINSERT INTO empleados_banco VALUES (7,'Gina Vela','Este',2600);\nINSERT INTO empleados_banco VALUES (8,'Hugo Rios','Sur',2700);",
+    "sql_inicial": "-- Cuidado: UPDATE/DELETE sin WHERE arrasan TODA la tabla.\n-- UPDATE empleados_banco SET salario = salario * 1.1 WHERE ...;",
+    "xp_recompensa": 50,
+    "monedas_recompensa": 30,
+    "pistas": [
+      "UPDATE empleados_banco SET salario = salario * 1.1 WHERE sucursal = 'Norte'; — el WHERE es lo que evita el desastre.",
+      "DELETE FROM empleados_banco WHERE id = 5; borra solo a Elena.",
+      "Puedes comprobar tu trabajo con SELECT * FROM empleados_banco; antes de dar la misión por terminada."
+    ],
+    "solucion": "UPDATE empleados_banco SET salario = salario * 1.1 WHERE sucursal = 'Norte';\n\nDELETE FROM empleados_banco WHERE id = 5;",
+    "objetivos": [
+      {
+        "descripcion": "Los 3 empleados de la sucursal Norte ganan un 10% más (Ana 3300, Carla 3850, Fabio 3410)",
+        "tipo": "verificacion",
+        "check_sql": "SELECT nombre, salario FROM empleados_banco WHERE sucursal = 'Norte' ORDER BY nombre",
+        "orden_exacto": true,
+        "filas_esperadas": [
+          [
+            "Ana Torres",
+            "3300"
+          ],
+          [
+            "Carla Ruiz",
+            "3850"
+          ],
+          [
+            "Fabio Soto",
+            "3410"
+          ]
+        ]
+      },
+      {
+        "descripcion": "Elena Gil fue eliminada de la plantilla (quedan 7 empleados y 0 con ese nombre)",
+        "tipo": "verificacion",
+        "check_sql": "SELECT (SELECT COUNT(*) FROM empleados_banco), (SELECT COUNT(*) FROM empleados_banco WHERE nombre = 'Elena Gil')",
+        "filas_esperadas": [
+          [
+            "7",
+            "0"
+          ]
+        ]
+      },
+      {
+        "descripcion": "El resto quedó intacto: Bruno Diaz sigue ganando 2800",
+        "tipo": "verificacion",
+        "check_sql": "SELECT salario FROM empleados_banco WHERE nombre = 'Bruno Diaz' AND (SELECT COUNT(*) FROM empleados_banco) = 7",
+        "filas_esperadas": [
+          [
+            "2800"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "-- Carga masiva de la central: lote CSV del turno (zona de staging)\nCREATE TABLE IF NOT EXISTS staging_lotes (\n  id INTEGER PRIMARY KEY,\n  origen TEXT NOT NULL,\n  registro TEXT NOT NULL,\n  bultos INTEGER NOT NULL\n);\nINSERT INTO staging_lotes VALUES (1, 'sucursal-norte', 'lote-4-A', 12);\nINSERT INTO staging_lotes VALUES (2, 'sucursal-sur', 'lote-4-B', 7);\nINSERT INTO staging_lotes VALUES (3, 'oficina-central', 'lote-4-C', 23);\nINSERT INTO staging_lotes VALUES (4, 'sucursal-este', 'lote-4-D', 15);",
+    "guiado": [
+      {
+        "titulo": "Mirar antes de tocar",
+        "explicacion": "Antes de modificar, haz un SELECT con el mismo WHERE: verás exactamente qué filas se verán afectadas.",
+        "plantilla": "SELECT * FROM empleados_banco [[WHERE]] sucursal = [['Norte'|\"Norte\"]];"
+      },
+      {
+        "titulo": "Subir el sueldo con UPDATE",
+        "explicacion": "UPDATE tabla SET columna = nuevo_valor WHERE condición. Sin WHERE cambiarías TODAS las filas. Aquí: salario * 1.1 = +10%.",
+        "plantilla": "[[UPDATE]] empleados_banco [[SET]] salario = salario [[* 1.1]] [[WHERE]] sucursal = 'Norte';"
+      },
+      {
+        "titulo": "Borrar con DELETE",
+        "explicacion": "DELETE FROM tabla WHERE condición elimina filas. Sin WHERE vaciarías la tabla entera.",
+        "plantilla": "[[DELETE FROM]] empleados_banco [[WHERE]] id = [[5]];"
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "titulo": "JOIN: unir las tablas",
+    "historia": "El banco guardaba clientes y cuentas en mundos separados. Cada mañana, alguien copiaba a mano qué cuenta era de quién. Hoy ese alguien eres tú... y decides automatizarlo con JOIN.",
+    "briefing": "Existen las tablas clientes (id, nombre, ciudad) y cuentas (id, cliente_id, tipo, saldo).\nLa columna cuentas.cliente_id apunta a clientes.id.\n1. Listar nombre del cliente y número de sus cuentas de tipo 'ahorro' (INNER JOIN).\n2. Encontrar clientes SIN ninguna cuenta (LEFT JOIN + IS NULL).\n3. Informe total: nombre y saldo de todas las cuentas, ordenado por saldo descendente.",
+    "setup_sql": "CREATE TABLE clientes (\n  id INTEGER PRIMARY KEY,\n  nombre TEXT NOT NULL,\n  ciudad TEXT NOT NULL\n);\nCREATE TABLE cuentas (\n  id INTEGER PRIMARY KEY,\n  cliente_id INTEGER NOT NULL,\n  tipo TEXT NOT NULL,\n  saldo REAL NOT NULL\n);\nINSERT INTO clientes VALUES (1,'Ana Torres','Madrid');\nINSERT INTO clientes VALUES (2,'Bruno Diaz','Barcelona');\nINSERT INTO clientes VALUES (3,'Carla Ruiz','Madrid');\nINSERT INTO clientes VALUES (4,'Diego Paz','Valencia');\nINSERT INTO clientes VALUES (5,'Elena Gil','Sevilla');\nINSERT INTO cuentas VALUES (101,1,'ahorro',5200);\nINSERT INTO cuentas VALUES (102,1,'corriente',900);\nINSERT INTO cuentas VALUES (103,2,'ahorro',4300);\nINSERT INTO cuentas VALUES (104,3,'corriente',6100);\nINSERT INTO cuentas VALUES (105,3,'ahorro',2250);\nINSERT INTO cuentas VALUES (106,4,'corriente',1500);",
+    "sql_inicial": "-- El patrón:\n-- SELECT c.nombre, cu.id FROM clientes c JOIN cuentas cu ON cu.cliente_id = c.id WHERE ...",
+    "xp_recompensa": 55,
+    "monedas_recompensa": 35,
+    "pistas": [
+      "SELECT c.nombre, cu.id FROM clientes c JOIN cuentas cu ON cu.cliente_id = c.id WHERE cu.tipo = 'ahorro';",
+      "Los clientes sin cuenta aparecen con LEFT JOIN: ... LEFT JOIN cuentas cu ON ... WHERE cu.id IS NULL.",
+      "Ordenar por una columna calculada: ORDER BY cu.saldo DESC."
+    ],
+    "solucion": "SELECT c.nombre, cu.id FROM clientes c JOIN cuentas cu ON cu.cliente_id = c.id WHERE cu.tipo = 'ahorro';\n\nSELECT c.nombre FROM clientes c LEFT JOIN cuentas cu ON cu.cliente_id = c.id WHERE cu.id IS NULL;\n\nSELECT c.nombre, cu.saldo FROM clientes c JOIN cuentas cu ON cu.cliente_id = c.id ORDER BY cu.saldo DESC;",
+    "objetivos": [
+      {
+        "descripcion": "Nombre del cliente y número de sus cuentas de tipo 'ahorro' (INNER JOIN)",
+        "tipo": "consulta",
+        "orden_exacto": false,
+        "filas_esperadas": [
+          [
+            "Ana Torres",
+            "101"
+          ],
+          [
+            "Bruno Diaz",
+            "103"
+          ],
+          [
+            "Carla Ruiz",
+            "105"
+          ]
+        ]
+      },
+      {
+        "descripcion": "El cliente que NO tiene ninguna cuenta (LEFT JOIN + IS NULL)",
+        "tipo": "consulta",
+        "orden_exacto": false,
+        "filas_esperadas": [
+          [
+            "Elena Gil"
+          ]
+        ]
+      },
+      {
+        "descripcion": "Nombre y saldo de todas las cuentas con cliente, ordenado por saldo descendente",
+        "tipo": "consulta",
+        "orden_exacto": true,
+        "filas_esperadas": [
+          [
+            "Carla Ruiz",
+            "6100"
+          ],
+          [
+            "Ana Torres",
+            "5200"
+          ],
+          [
+            "Bruno Diaz",
+            "4300"
+          ],
+          [
+            "Carla Ruiz",
+            "2250"
+          ],
+          [
+            "Diego Paz",
+            "1500"
+          ],
+          [
+            "Ana Torres",
+            "900"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "-- Carga masiva de la central: lote CSV del turno (zona de staging)\nCREATE TABLE IF NOT EXISTS staging_lotes (\n  id INTEGER PRIMARY KEY,\n  origen TEXT NOT NULL,\n  registro TEXT NOT NULL,\n  bultos INTEGER NOT NULL\n);\nINSERT INTO staging_lotes VALUES (1, 'sucursal-norte', 'lote-5-A', 12);\nINSERT INTO staging_lotes VALUES (2, 'sucursal-sur', 'lote-5-B', 7);\nINSERT INTO staging_lotes VALUES (3, 'oficina-central', 'lote-5-C', 23);\nINSERT INTO staging_lotes VALUES (4, 'sucursal-este', 'lote-5-D', 15);",
+    "guiado": [
+      {
+        "titulo": "INNER JOIN",
+        "explicacion": "JOIN une dos tablas; ON indica qué columnas coinciden (clave ajena = clave primaria). Los alias (c, cu) abrevian los nombres de tabla.",
+        "plantilla": "SELECT c.nombre, cu.id FROM clientes c [[JOIN]] cuentas cu [[ON]] cu.cliente_id = c.id WHERE cu.tipo = 'ahorro';"
+      },
+      {
+        "titulo": "LEFT JOIN + IS NULL",
+        "explicacion": "LEFT JOIN conserva todas las filas de la tabla izquierda aunque no tengan pareja; sus columnas de la derecha quedan NULL. IS NULL detecta justo esos casos (clientes sin cuentas).",
+        "plantilla": "SELECT c.nombre FROM clientes c [[LEFT JOIN]] cuentas cu ON cu.cliente_id = c.id WHERE cu.id [[IS NULL]];"
+      },
+      {
+        "titulo": "JOIN ordenado",
+        "explicacion": "Se puede ordenar el resultado de un JOIN con ORDER BY usando columnas de cualquiera de las dos tablas.",
+        "plantilla": "SELECT c.nombre, cu.saldo FROM clientes c JOIN cuentas cu ON cu.cliente_id = [[c.id]] ORDER BY cu.saldo [[DESC]];"
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "titulo": "Agregaciones: contar y sumar",
+    "historia": "Fin de trimestre. El director quiere una cifra: cuánto dinero se movió, por tipo de operación y por cuenta. Tú miras los 15.000 movimientos y sonríes: GROUP BY.",
+    "briefing": "Ya existe la tabla movimientos (id, cuenta_id, tipo, monto, fecha) con 15 registros.\n1. Por cada tipo: tipo, COUNT(*) y SUM(monto), ordenado por tipo (A-Z).\n2. Las cuentas que han movido más de 5000 en total: cuenta_id y SUM(monto),\n   ordenado por el total descendente (GROUP BY + HAVING).\n3. El monto promedio de los retiros, redondeado a 2 decimales (AVG + ROUND).",
+    "setup_sql": "CREATE TABLE movimientos (\n  id INTEGER PRIMARY KEY,\n  cuenta_id INTEGER NOT NULL,\n  tipo TEXT NOT NULL,\n  monto REAL NOT NULL,\n  fecha TEXT NOT NULL\n);\nINSERT INTO movimientos VALUES (1,10,'deposito',3000,'2026-01-05');\nINSERT INTO movimientos VALUES (2,11,'deposito',2500,'2026-01-06');\nINSERT INTO movimientos VALUES (3,12,'deposito',4000,'2026-01-07');\nINSERT INTO movimientos VALUES (4,10,'retiro',800,'2026-01-10');\nINSERT INTO movimientos VALUES (5,12,'retiro',1200,'2026-01-11');\nINSERT INTO movimientos VALUES (6,11,'retiro',900,'2026-01-12');\nINSERT INTO movimientos VALUES (7,10,'deposito',1500,'2026-01-15');\nINSERT INTO movimientos VALUES (8,12,'deposito',800,'2026-01-16');\nINSERT INTO movimientos VALUES (9,11,'deposito',700,'2026-01-17');\nINSERT INTO movimientos VALUES (10,10,'transferencia',1200,'2026-01-18');\nINSERT INTO movimientos VALUES (11,11,'transferencia',500,'2026-01-19');\nINSERT INTO movimientos VALUES (12,12,'retiro',600,'2026-01-20');\nINSERT INTO movimientos VALUES (13,13,'deposito',1000,'2026-01-21');\nINSERT INTO movimientos VALUES (14,13,'retiro',300,'2026-01-22');\nINSERT INTO movimientos VALUES (15,13,'deposito',400,'2026-01-23');",
+    "sql_inicial": "-- Herramientas: COUNT(*), SUM(monto), AVG(monto), ROUND(x, 2)\n-- GROUP BY tipo · GROUP BY cuenta_id HAVING SUM(monto) > 5000",
+    "xp_recompensa": 55,
+    "monedas_recompensa": 35,
+    "pistas": [
+      "SELECT tipo, COUNT(*), SUM(monto) FROM movimientos GROUP BY tipo ORDER BY tipo;",
+      "HAVING filtra los GRUPOS: GROUP BY cuenta_id HAVING SUM(monto) > 5000 ORDER BY SUM(monto) DESC.",
+      "El promedio de los retiros: SELECT ROUND(AVG(monto), 2) FROM movimientos WHERE tipo = 'retiro';"
+    ],
+    "solucion": "SELECT tipo, COUNT(*), SUM(monto) FROM movimientos GROUP BY tipo ORDER BY tipo;\n\nSELECT cuenta_id, SUM(monto) FROM movimientos GROUP BY cuenta_id HAVING SUM(monto) > 5000 ORDER BY SUM(monto) DESC;\n\nSELECT ROUND(AVG(monto), 2) FROM movimientos WHERE tipo = 'retiro';",
+    "objetivos": [
+      {
+        "descripcion": "Por cada tipo: tipo, número de movimientos y suma total (ordenado por tipo)",
+        "tipo": "consulta",
+        "orden_exacto": true,
+        "filas_esperadas": [
+          [
+            "deposito",
+            "8",
+            "13900"
+          ],
+          [
+            "retiro",
+            "5",
+            "3800"
+          ],
+          [
+            "transferencia",
+            "2",
+            "1700"
+          ]
+        ]
+      },
+      {
+        "descripcion": "Cuentas con más de 5000 movidos: cuenta_id y total, ordenado por total descendente",
+        "tipo": "consulta",
+        "orden_exacto": true,
+        "filas_esperadas": [
+          [
+            "12",
+            "6600"
+          ],
+          [
+            "10",
+            "6500"
+          ]
+        ]
+      },
+      {
+        "descripcion": "Monto promedio de los retiros redondeado a 2 decimales",
+        "tipo": "consulta",
+        "orden_exacto": false,
+        "filas_esperadas": [
+          [
+            "760"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "-- Carga masiva de la central: lote CSV del turno (zona de staging)\nCREATE TABLE IF NOT EXISTS staging_lotes (\n  id INTEGER PRIMARY KEY,\n  origen TEXT NOT NULL,\n  registro TEXT NOT NULL,\n  bultos INTEGER NOT NULL\n);\nINSERT INTO staging_lotes VALUES (1, 'sucursal-norte', 'lote-6-A', 12);\nINSERT INTO staging_lotes VALUES (2, 'sucursal-sur', 'lote-6-B', 7);\nINSERT INTO staging_lotes VALUES (3, 'oficina-central', 'lote-6-C', 23);\nINSERT INTO staging_lotes VALUES (4, 'sucursal-este', 'lote-6-D', 15);",
+    "guiado": [
+      {
+        "titulo": "Agrupar y resumir",
+        "explicacion": "GROUP BY agrupa las filas con el mismo valor; COUNT(*) cuenta filas de cada grupo y SUM(col) suma una columna.",
+        "plantilla": "SELECT tipo, [[COUNT(*)]], [[SUM(monto)]] FROM movimientos [[GROUP BY]] tipo ORDER BY tipo;"
+      },
+      {
+        "titulo": "Filtrar grupos con HAVING",
+        "explicacion": "WHERE filtra filas ANTES de agrupar; HAVING filtra los grupos YA calculados (por ejemplo, por su suma).",
+        "plantilla": "SELECT cuenta_id, SUM(monto) FROM movimientos GROUP BY cuenta_id [[HAVING]] SUM(monto) [[> 5000]] ORDER BY SUM(monto) DESC;"
+      },
+      {
+        "titulo": "Promedio y redondeo",
+        "explicacion": "AVG(col) calcula el promedio; ROUND(x, n) redondea x a n decimales.",
+        "plantilla": "SELECT [[ROUND]]([[AVG(monto)]], 2) FROM movimientos WHERE tipo = 'retiro';"
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "titulo": "Transacciones: todo o nada",
+    "historia": "Un apagón a mitad de una transferencia dejó a un cliente sin dinero y al banco sin registro. Desde entonces, la regla sagrada de Bancomax: BEGIN, luego COMMIT. O ROLLBACK y que no pase nada.",
+    "briefing": "Existen las tablas cuentas (id, titular, saldo) y transacciones (id, cuenta_origen,\ncuenta_destino, monto, fecha), que está vacía.\nEjecuta una TRANSFERENCIA de 500 de la cuenta 1 a la cuenta 2:\nBEGIN; UPDATE (resta 500 a la cuenta 1); UPDATE (suma 500 a la cuenta 2);\nINSERT del registro en transacciones; COMMIT;\nTodo en UNA transacción: si algo falla a medias, el dinero desaparece.",
+    "setup_sql": "CREATE TABLE cuentas (\n  id INTEGER PRIMARY KEY,\n  titular TEXT NOT NULL,\n  saldo REAL NOT NULL\n);\nINSERT INTO cuentas VALUES (1,'Ana Torres',5000);\nINSERT INTO cuentas VALUES (2,'Bruno Diaz',3000);\nINSERT INTO cuentas VALUES (3,'Carla Ruiz',8000);\nCREATE TABLE transacciones (\n  id INTEGER PRIMARY KEY,\n  cuenta_origen INTEGER NOT NULL,\n  cuenta_destino INTEGER NOT NULL,\n  monto REAL NOT NULL,\n  fecha TEXT NOT NULL\n);",
+    "sql_inicial": "-- La secuencia completa (puedes pegarla de una):\n-- BEGIN;\n-- UPDATE cuentas SET saldo = saldo - 500 WHERE id = 1;\n-- UPDATE cuentas SET saldo = saldo + 500 WHERE id = 2;\n-- INSERT INTO transacciones VALUES (1, 1, 2, 500, '2026-02-01');\n-- COMMIT;",
+    "xp_recompensa": 60,
+    "monedas_recompensa": 40,
+    "pistas": [
+      "Las dos UPDATE y el INSERT deben ir entre BEGIN; y COMMIT; en el mismo bloque.",
+      "INSERT INTO transacciones VALUES (1, 1, 2, 500, '2026-02-01'); registra la operación.",
+      "Si te equivocas a mitad de camino, puedes deshacerlo todo con ROLLBACK; y volver a empezar."
+    ],
+    "solucion": "BEGIN;\nUPDATE cuentas SET saldo = saldo - 500 WHERE id = 1;\nUPDATE cuentas SET saldo = saldo + 500 WHERE id = 2;\nINSERT INTO transacciones VALUES (1, 1, 2, 500, '2026-02-01');\nCOMMIT;",
+    "objetivos": [
+      {
+        "descripcion": "La cuenta 1 quedó con 4500 (5000 - 500)",
+        "tipo": "verificacion",
+        "check_sql": "SELECT saldo FROM cuentas WHERE id = 1",
+        "filas_esperadas": [
+          [
+            "4500"
+          ]
+        ]
+      },
+      {
+        "descripcion": "La cuenta 2 quedó con 3500 (3000 + 500)",
+        "tipo": "verificacion",
+        "check_sql": "SELECT saldo FROM cuentas WHERE id = 2",
+        "filas_esperadas": [
+          [
+            "3500"
+          ]
+        ]
+      },
+      {
+        "descripcion": "La transferencia quedó registrada en transacciones (origen 1, destino 2, monto 500)",
+        "tipo": "verificacion",
+        "check_sql": "SELECT cuenta_origen, cuenta_destino, monto FROM transacciones",
+        "filas_esperadas": [
+          [
+            "1",
+            "2",
+            "500"
+          ]
+        ]
+      },
+      {
+        "descripcion": "El dinero total del banco sigue siendo 16000 (nada se creó ni destruyó)",
+        "tipo": "verificacion",
+        "check_sql": "SELECT SUM(saldo) FROM cuentas WHERE (SELECT COUNT(*) FROM transacciones) >= 1",
+        "filas_esperadas": [
+          [
+            "16000"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "-- Carga masiva de la central: lote CSV del turno (zona de staging)\nCREATE TABLE IF NOT EXISTS staging_lotes (\n  id INTEGER PRIMARY KEY,\n  origen TEXT NOT NULL,\n  registro TEXT NOT NULL,\n  bultos INTEGER NOT NULL\n);\nINSERT INTO staging_lotes VALUES (1, 'sucursal-norte', 'lote-7-A', 12);\nINSERT INTO staging_lotes VALUES (2, 'sucursal-sur', 'lote-7-B', 7);\nINSERT INTO staging_lotes VALUES (3, 'oficina-central', 'lote-7-C', 23);\nINSERT INTO staging_lotes VALUES (4, 'sucursal-este', 'lote-7-D', 15);",
+    "guiado": [
+      {
+        "titulo": "Abrir la transacción",
+        "explicacion": "BEGIN abre una transacción: todo lo que hagas después es provisional hasta que hagas COMMIT (o lo deshagas con ROLLBACK).",
+        "plantilla": "[[BEGIN]];"
+      },
+      {
+        "titulo": "Restar a la cuenta origen",
+        "explicacion": "Primera mitad de la transferencia: sacamos 500 de la cuenta 1.",
+        "plantilla": "UPDATE cuentas SET saldo = saldo [[-]] 500 [[WHERE]] id = 1;"
+      },
+      {
+        "titulo": "Sumar a la cuenta destino",
+        "explicacion": "Segunda mitad: ingresamos esos 500 en la cuenta 2. Si una mitad falla y la otra no, el dinero se pierde: por eso existe la transacción.",
+        "plantilla": "UPDATE cuentas SET saldo = saldo [[+]] 500 WHERE id = [[2]];"
+      },
+      {
+        "titulo": "Registrar la transferencia",
+        "explicacion": "Dejamos constancia en la tabla transacciones: (id, origen, destino, monto, fecha).",
+        "plantilla": "INSERT INTO [[transacciones]] VALUES (1, 1, 2, 500, [['2026-02-01'|\"2026-02-01\"]]);"
+      },
+      {
+        "titulo": "Confirmar con COMMIT",
+        "explicacion": "COMMIT hace definitivos todos los cambios de la transacción. Sin él, la misión no cuenta como terminada.",
+        "plantilla": "[[COMMIT|END]];"
+      }
+    ]
+  },
+  {
+    "id": 8,
+    "titulo": "JEFE FINAL: el esquema Bancomax",
+    "historia": "El directorio te da la llave maestra: el banco entero se migra al sistema que TÚ construyas. Un esquema mal diseñado y cientos de sucursales caen con él. Es la prueba final: diseño, integridad, índices y un informe de dirección.",
+    "briefing": "La base de datos está VACÍA. Construye el esquema completo:\n1. Tabla clientes (id INTEGER PRIMARY KEY, nombre TEXT NOT NULL, ciudad TEXT NOT NULL).\n2. Tabla cuentas (id INTEGER PRIMARY KEY, cliente_id INTEGER NOT NULL REFERENCES clientes(id),\n   tipo TEXT NOT NULL, saldo REAL NOT NULL).\n3. Índice: CREATE INDEX idx_cuentas_cliente ON cuentas(cliente_id);\n4. Inserta 5 clientes: (1,'Ana Torres','Madrid'), (2,'Bruno Diaz','Barcelona'),\n   (3,'Carla Ruiz','Madrid'), (4,'Diego Paz','Valencia'), (5,'Elena Gil','Sevilla').\n5. Inserta 6 cuentas: (101,1,'ahorro',5200), (102,2,'corriente',4300), (103,3,'ahorro',6100),\n   (104,3,'corriente',900), (105,4,'corriente',1500), (106,1,'corriente',2250).\n6. Informe final (JOIN + GROUP BY + HAVING) como el que pide el objetivo.",
+    "setup_sql": "-- Mision 8: esquema vacio, todo depende de ti",
+    "sql_inicial": "-- Empieza por el esqueleto:\n-- CREATE TABLE clientes (...);\n-- CREATE TABLE cuentas (... REFERENCES clientes(id) ...);\n-- CREATE INDEX idx_cuentas_cliente ON cuentas(cliente_id);",
+    "xp_recompensa": 100,
+    "monedas_recompensa": 60,
+    "pistas": [
+      "La clave ajena se declara en la columna: cliente_id INTEGER NOT NULL REFERENCES clientes(id).",
+      "Los INSERT van en orden: primero clientes (los IDs 1..5) y luego sus cuentas.",
+      "Informe final: SELECT c.nombre, COUNT(cu.id), SUM(cu.saldo) FROM clientes c JOIN cuentas cu ON cu.cliente_id = c.id GROUP BY c.id, c.nombre HAVING COUNT(cu.id) > 1 OR SUM(cu.saldo) > 3000 ORDER BY SUM(cu.saldo) DESC;"
+    ],
+    "solucion": "CREATE TABLE clientes (\n  id INTEGER PRIMARY KEY,\n  nombre TEXT NOT NULL,\n  ciudad TEXT NOT NULL\n);\n\nCREATE TABLE cuentas (\n  id INTEGER PRIMARY KEY,\n  cliente_id INTEGER NOT NULL REFERENCES clientes(id),\n  tipo TEXT NOT NULL,\n  saldo REAL NOT NULL\n);\n\nCREATE INDEX idx_cuentas_cliente ON cuentas(cliente_id);\n\nINSERT INTO clientes VALUES (1,'Ana Torres','Madrid');\nINSERT INTO clientes VALUES (2,'Bruno Diaz','Barcelona');\nINSERT INTO clientes VALUES (3,'Carla Ruiz','Madrid');\nINSERT INTO clientes VALUES (4,'Diego Paz','Valencia');\nINSERT INTO clientes VALUES (5,'Elena Gil','Sevilla');\n\nINSERT INTO cuentas VALUES (101,1,'ahorro',5200);\nINSERT INTO cuentas VALUES (102,2,'corriente',4300);\nINSERT INTO cuentas VALUES (103,3,'ahorro',6100);\nINSERT INTO cuentas VALUES (104,3,'corriente',900);\nINSERT INTO cuentas VALUES (105,4,'corriente',1500);\nINSERT INTO cuentas VALUES (106,1,'corriente',2250);\n\nSELECT c.nombre, COUNT(cu.id), SUM(cu.saldo)\nFROM clientes c JOIN cuentas cu ON cu.cliente_id = c.id\nGROUP BY c.id, c.nombre\nHAVING COUNT(cu.id) > 1 OR SUM(cu.saldo) > 3000\nORDER BY SUM(cu.saldo) DESC;",
+    "objetivos": [
+      {
+        "descripcion": "Las tablas 'clientes' y 'cuentas' existen",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('clientes','cuentas')",
+        "filas_esperadas": [
+          [
+            "2"
+          ]
+        ]
+      },
+      {
+        "descripcion": "La tabla cuentas declara su clave ajena a clientes (REFERENCES clientes)",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='cuentas' AND sql LIKE '%REFERENCES clientes%'",
+        "filas_esperadas": [
+          [
+            "1"
+          ]
+        ]
+      },
+      {
+        "descripcion": "El índice idx_cuentas_cliente existe",
+        "tipo": "verificacion",
+        "check_sql": "SELECT name FROM sqlite_master WHERE type='index' AND name='idx_cuentas_cliente'",
+        "filas_esperadas": [
+          [
+            "idx_cuentas_cliente"
+          ]
+        ]
+      },
+      {
+        "descripcion": "Hay 5 clientes y 6 cuentas registradas",
+        "tipo": "verificacion",
+        "check_sql": "SELECT (SELECT COUNT(*) FROM clientes), (SELECT COUNT(*) FROM cuentas)",
+        "filas_esperadas": [
+          [
+            "5",
+            "6"
+          ]
+        ]
+      },
+      {
+        "descripcion": "INFORME FINAL: nombre, nº de cuentas y saldo total, solo clientes con más de\nuna cuenta o saldo total superior a 3000, ordenado por saldo total descendente",
+        "tipo": "consulta",
+        "orden_exacto": true,
+        "filas_esperadas": [
+          [
+            "Ana Torres",
+            "2",
+            "7450"
+          ],
+          [
+            "Carla Ruiz",
+            "2",
+            "7000"
+          ],
+          [
+            "Bruno Diaz",
+            "1",
+            "4300"
+          ]
+        ]
+      },
+      {
+        "descripcion": "El dinero total en cuentas es 20250",
+        "tipo": "verificacion",
+        "check_sql": "SELECT SUM(saldo) FROM cuentas",
+        "filas_esperadas": [
+          [
+            "20250"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "-- Carga masiva de la central: lote CSV del turno (zona de staging)\nCREATE TABLE IF NOT EXISTS staging_lotes (\n  id INTEGER PRIMARY KEY,\n  origen TEXT NOT NULL,\n  registro TEXT NOT NULL,\n  bultos INTEGER NOT NULL\n);\nINSERT INTO staging_lotes VALUES (1, 'sucursal-norte', 'lote-8-A', 12);\nINSERT INTO staging_lotes VALUES (2, 'sucursal-sur', 'lote-8-B', 7);\nINSERT INTO staging_lotes VALUES (3, 'oficina-central', 'lote-8-C', 23);\nINSERT INTO staging_lotes VALUES (4, 'sucursal-este', 'lote-8-D', 15);",
+    "guiado": [
+      {
+        "titulo": "Tabla clientes",
+        "explicacion": "Repasa CREATE TABLE: columnas, tipos y restricciones.",
+        "plantilla": "CREATE TABLE [[clientes]] (\n  id INTEGER [[PRIMARY KEY]],\n  nombre TEXT NOT NULL,\n  ciudad TEXT NOT NULL\n);"
+      },
+      {
+        "titulo": "Tabla cuentas con clave ajena",
+        "explicacion": "REFERENCES tabla(columna) declara una clave ajena: cliente_id solo podrá contener ids que existan en clientes.",
+        "plantilla": "CREATE TABLE cuentas (\n  id INTEGER PRIMARY KEY,\n  cliente_id INTEGER NOT NULL [[REFERENCES clientes(id)]],\n  tipo TEXT NOT NULL,\n  saldo [[REAL]] NOT NULL\n);"
+      },
+      {
+        "titulo": "Crear un índice",
+        "explicacion": "Un INDEX acelera las búsquedas por una columna (aquí, las cuentas de un cliente). Se crea con CREATE INDEX nombre ON tabla(columna).",
+        "plantilla": "CREATE [[INDEX]] idx_cuentas_cliente [[ON]] cuentas(cliente_id);"
+      },
+      {
+        "titulo": "Insertar los clientes",
+        "explicacion": "Un solo INSERT puede llevar varias filas separadas por comas.",
+        "plantilla": "[[INSERT INTO]] clientes [[VALUES]]\n  (1, 'Ana Torres', 'Madrid'),\n  (2, 'Bruno Diaz', 'Barcelona'),\n  (3, 'Carla Ruiz', 'Madrid'),\n  (4, 'Diego Paz', 'Valencia'),\n  (5, 'Elena Gil', 'Sevilla');"
+      },
+      {
+        "titulo": "Insertar las cuentas",
+        "explicacion": "Las claves ajenas están activas: cada cliente_id debe existir ya en clientes (por eso se insertaron antes).",
+        "plantilla": "INSERT INTO [[cuentas]] VALUES\n  (101, 1, 'ahorro', 5200),\n  (102, 2, 'corriente', 4300),\n  (103, 3, 'ahorro', 6100),\n  (104, 3, 'corriente', 900),\n  (105, 4, 'corriente', 1500),\n  (106, 1, 'corriente', 2250);"
+      },
+      {
+        "titulo": "Informe final",
+        "explicacion": "JOIN + GROUP BY + HAVING + ORDER BY juntos: el informe corporativo del jefe final.",
+        "plantilla": "SELECT c.nombre, COUNT(cu.id), SUM(cu.saldo)\nFROM clientes c [[JOIN]] cuentas cu ON cu.cliente_id = c.id\n[[GROUP BY]] c.id, c.nombre\n[[HAVING]] COUNT(cu.id) > 1 [[OR]] SUM(cu.saldo) > 3000\nORDER BY SUM(cu.saldo) DESC;"
+      }
+    ]
+  },
+  {
+    "id": 9,
+    "titulo": "Vistas para dirección",
+    "historia": "La dirección de Bancomax necesita ampliar las capacidades de su plataforma de datos.",
+    "briefing": "Crear vistas reutilizables para informes de dirección.\n\nEXTENSIÓN AVANZADA: prepara un CTE con WITH para calcular el total por sucursal y consulta ese resultado como tabla temporal. Compara el resultado con la vista resumen_sucursal.",
+    "setup_sql": "-- Escenario preparado para el encargo.",
+    "sql_inicial": "-- Revisa el encargo, ejecuta el SQL y comprueba los objetivos.",
+    "xp_recompensa": 65,
+    "monedas_recompensa": 20,
+    "pistas": [
+      "Identifica primero las tablas y restricciones necesarias.",
+      "Divide el trabajo en sentencias pequeñas y verifica cada cambio.",
+      "Comprueba el resultado con SELECT antes de cerrar el encargo.",
+      "WITH permite definir un CTE legible antes del SELECT principal.",
+      "Las vistas almacenan la consulta; un CTE organiza una consulta de una sola ejecución."
+    ],
+    "solucion": "CREATE TABLE ventas(id INTEGER PRIMARY KEY, sucursal TEXT, importe REAL); INSERT INTO ventas VALUES (1,'Norte',1200),(2,'Sur',900),(3,'Norte',700); CREATE VIEW resumen_sucursal AS SELECT sucursal, SUM(importe) total FROM ventas GROUP BY sucursal;",
+    "objetivos": [
+      {
+        "descripcion": "Crear vistas reutilizables para informes de dirección.",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM sqlite_master WHERE type='view' AND name='resumen_sucursal'",
+        "filas_esperadas": [
+          [
+            "1"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Preparar la estructura",
+        "explicacion": "Primero prepara las tablas y estructuras necesarias para el trabajo. Ejecuta este bloque y observa el esquema.",
+        "plantilla": "CREATE TABLE ventas(id INTEGER PRIMARY KEY, sucursal TEXT, importe REAL);\nINSERT INTO ventas VALUES (1,'Norte',1200),(2,'Sur',900),(3,'Norte',700);"
+      },
+      {
+        "titulo": "Cargar y procesar datos",
+        "explicacion": "Ahora registra los datos y aplica la operación del encargo. Cada sentencia se ejecuta en la base SQLite real.",
+        "plantilla": "CREATE VIEW resumen_sucursal AS SELECT sucursal, SUM(importe) total FROM ventas GROUP BY sucursal;"
+      },
+      {
+        "titulo": "Informe con CTE (WITH)",
+        "explicacion": "Construye un conjunto temporal por sucursal y consulta el total desde el CTE.",
+        "plantilla": "WITH ventas_sucursal AS (SELECT sucursal, SUM(importe) AS total FROM ventas GROUP BY sucursal) SELECT sucursal, total FROM ventas_sucursal ORDER BY total DESC;"
+      }
+    ],
+    "campana": "clasico",
+    "aleatoria": false,
+    "jefe_final": false
+  },
+  {
+    "id": 10,
+    "titulo": "Auditoría de cambios",
+    "historia": "La dirección de Bancomax necesita ampliar las capacidades de su plataforma de datos.",
+    "briefing": "Automatizar la trazabilidad con triggers.\n\nEXTENSIÓN AVANZADA: estudia automatización con triggers. Un trigger puede escribir en la tabla de auditoría al insertar o actualizar un movimiento. En este laboratorio, la parte práctica de trigger está en los encargos DBA PostgreSQL del modo Banco; aquí se refuerza el diseño del registro de auditoría.",
+    "setup_sql": "-- Escenario preparado para el encargo.",
+    "sql_inicial": "-- Revisa el encargo, ejecuta el SQL y comprueba los objetivos.",
+    "xp_recompensa": 65,
+    "monedas_recompensa": 20,
+    "pistas": [
+      "Identifica primero las tablas y restricciones necesarias.",
+      "Divide el trabajo en sentencias pequeñas y verifica cada cambio.",
+      "Comprueba el resultado con SELECT antes de cerrar el encargo.",
+      "Una tabla de auditoría debe conservar el evento, el objeto afectado y la fecha.",
+      "Los triggers se ejecutan por un evento de INSERT, UPDATE o DELETE, según su definición."
+    ],
+    "solucion": "CREATE TABLE movimientos(id INTEGER PRIMARY KEY, cuenta TEXT, importe REAL); CREATE TABLE auditoria(id INTEGER PRIMARY KEY, evento TEXT); INSERT INTO movimientos VALUES (1,'CTA-100',250); INSERT INTO auditoria(evento) VALUES ('ALTA MOVIMIENTO');",
+    "objetivos": [
+      {
+        "descripcion": "Automatizar la trazabilidad con triggers.",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM auditoria WHERE evento='ALTA MOVIMIENTO'",
+        "filas_esperadas": [
+          [
+            "1"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Preparar la estructura",
+        "explicacion": "Primero prepara las tablas y estructuras necesarias para el trabajo. Ejecuta este bloque y observa el esquema.",
+        "plantilla": "CREATE TABLE movimientos(id INTEGER PRIMARY KEY, cuenta TEXT, importe REAL);\nCREATE TABLE auditoria(id INTEGER PRIMARY KEY, evento TEXT);"
+      },
+      {
+        "titulo": "Cargar y procesar datos",
+        "explicacion": "Ahora registra los datos y aplica la operación del encargo. Cada sentencia se ejecuta en la base SQLite real.",
+        "plantilla": "INSERT INTO movimientos VALUES (1,'CTA-100',250);\nINSERT INTO auditoria(evento) VALUES ('ALTA MOVIMIENTO');"
+      }
+    ],
+    "campana": "clasico",
+    "aleatoria": false,
+    "jefe_final": false
+  },
+  {
+    "id": 11,
+    "titulo": "Integridad referencial",
+    "historia": "La dirección de Bancomax necesita ampliar las capacidades de su plataforma de datos.",
+    "briefing": "Garantizar relaciones válidas entre clientes y tarjetas.\n\nEXTENSIÓN AVANZADA: revisa ON DELETE CASCADE y la diferencia entre una clave natural y una clave sustituta. Diseña relaciones que impidan tarjetas huérfanas y que tengan reglas explícitas al borrar un cliente.\n\nPRÁCTICA AVANZADA: el último paso demuestra ON DELETE CASCADE con un cliente temporal; comprueba que no deja tarjetas huérfanas.",
+    "setup_sql": "-- Escenario preparado para el encargo.",
+    "sql_inicial": "-- Revisa el encargo, ejecuta el SQL y comprueba los objetivos.",
+    "xp_recompensa": 65,
+    "monedas_recompensa": 20,
+    "pistas": [
+      "Identifica primero las tablas y restricciones necesarias.",
+      "Divide el trabajo en sentencias pequeñas y verifica cada cambio.",
+      "Comprueba el resultado con SELECT antes de cerrar el encargo.",
+      "ON DELETE CASCADE propaga el borrado del registro padre a las filas hijas.",
+      "Una clave sustituta (id) evita depender de identificadores del mundo real que pueden cambiar."
+    ],
+    "solucion": "PRAGMA foreign_keys=ON; CREATE TABLE clientes(id INTEGER PRIMARY KEY, nombre TEXT); CREATE TABLE tarjetas(id INTEGER PRIMARY KEY, cliente_id INTEGER REFERENCES clientes(id)); INSERT INTO clientes VALUES(1,'Nora Sol'); INSERT INTO tarjetas VALUES(10,1);",
+    "objetivos": [
+      {
+        "descripcion": "Garantizar relaciones válidas entre clientes y tarjetas.",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM tarjetas t JOIN clientes c ON c.id=t.cliente_id",
+        "filas_esperadas": [
+          [
+            "1"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Preparar la estructura",
+        "explicacion": "Primero prepara las tablas y estructuras necesarias para el trabajo. Ejecuta este bloque y observa el esquema.",
+        "plantilla": "PRAGMA foreign_keys=ON;\nCREATE TABLE clientes(id INTEGER PRIMARY KEY, nombre TEXT);"
+      },
+      {
+        "titulo": "Cargar y procesar datos",
+        "explicacion": "Ahora registra los datos y aplica la operación del encargo. Cada sentencia se ejecuta en la base SQLite real.",
+        "plantilla": "CREATE TABLE tarjetas(id INTEGER PRIMARY KEY, cliente_id INTEGER REFERENCES clientes(id) ON DELETE CASCADE);\nINSERT INTO clientes VALUES(1,'Nora Sol');"
+      },
+      {
+        "titulo": "Comprobar el resultado",
+        "explicacion": "Termina el procedimiento y revisa los objetivos y las tablas actualizadas.",
+        "plantilla": "INSERT INTO tarjetas VALUES(10,1);"
+      },
+      {
+        "titulo": "Comprobar ON DELETE CASCADE",
+        "explicacion": "Crea un segundo cliente con tarjeta, elimina ese cliente y observa que la fila hija desaparece automáticamente. La tarjeta original de Nora debe permanecer.",
+        "plantilla": "INSERT INTO clientes VALUES(2,'Eva Luz');\nINSERT INTO tarjetas VALUES(11,2);\nDELETE FROM clientes WHERE id=2;\nSELECT COUNT(*) AS tarjetas_huerfanas FROM tarjetas WHERE id=11;"
+      }
+    ],
+    "campana": "clasico",
+    "aleatoria": false,
+    "jefe_final": false
+  },
+  {
+    "id": 12,
+    "titulo": "Índices y rendimiento",
+    "historia": "La dirección de Bancomax necesita ampliar las capacidades de su plataforma de datos.",
+    "briefing": "Crear índices para acelerar búsquedas frecuentes.\n\nEXTENSIÓN AVANZADA: compara el índice normal con un índice parcial (por ejemplo, solo operaciones pendientes) y estudia EXPLAIN QUERY PLAN antes y después. Usa ANALYZE cuando cambien mucho los datos para actualizar estadísticas.\n\nPRÁCTICA AVANZADA: crea un índice parcial y lee EXPLAIN QUERY PLAN. El optimizador puede elegir SCAN en tablas pequeñas; interpreta el plan con criterio.",
+    "setup_sql": "-- Escenario preparado para el encargo.",
+    "sql_inicial": "-- Revisa el encargo, ejecuta el SQL y comprueba los objetivos.",
+    "xp_recompensa": 65,
+    "monedas_recompensa": 20,
+    "pistas": [
+      "Identifica primero las tablas y restricciones necesarias.",
+      "Divide el trabajo en sentencias pequeñas y verifica cada cambio.",
+      "Comprueba el resultado con SELECT antes de cerrar el encargo.",
+      "Un índice compuesto sigue el orden de las columnas que filtra u ordena la consulta.",
+      "Un índice parcial contiene solo filas que cumplen un WHERE.",
+      "EXPLAIN QUERY PLAN muestra si SQLite recorre toda la tabla o utiliza un índice."
+    ],
+    "solucion": "CREATE TABLE operaciones(id INTEGER PRIMARY KEY, referencia TEXT, importe REAL); INSERT INTO operaciones VALUES(1,'OP-A',20),(2,'OP-B',40); CREATE INDEX idx_operaciones_ref ON operaciones(referencia);",
+    "objetivos": [
+      {
+        "descripcion": "Crear índices para acelerar búsquedas frecuentes.",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='idx_operaciones_ref'",
+        "filas_esperadas": [
+          [
+            "1"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Preparar la estructura",
+        "explicacion": "Primero prepara las tablas y estructuras necesarias para el trabajo. Ejecuta este bloque y observa el esquema.",
+        "plantilla": "CREATE TABLE operaciones(id INTEGER PRIMARY KEY, referencia TEXT, importe REAL);\nINSERT INTO operaciones VALUES(1,'OP-A',20),(2,'OP-B',40);"
+      },
+      {
+        "titulo": "Cargar y procesar datos",
+        "explicacion": "Ahora registra los datos y aplica la operación del encargo. Cada sentencia se ejecuta en la base SQLite real.",
+        "plantilla": "CREATE INDEX idx_operaciones_ref ON operaciones(referencia);"
+      },
+      {
+        "titulo": "Índice parcial y plan de consulta",
+        "explicacion": "Crea un índice que solo incluya operaciones positivas, actualiza las estadísticas y observa el plan. Con una tabla diminuta el optimizador podría preferir un recorrido completo: importa más interpretar el plan que forzar un índice.",
+        "plantilla": "CREATE INDEX idx_operaciones_positivas ON operaciones(referencia) WHERE importe > 0;\nANALYZE;\nEXPLAIN QUERY PLAN SELECT id, referencia, importe FROM operaciones WHERE importe > 0 AND referencia='OP-A';"
+      }
+    ],
+    "campana": "clasico",
+    "aleatoria": false,
+    "jefe_final": false
+  },
+  {
+    "id": 13,
+    "titulo": "Importación y depuración",
+    "historia": "La dirección de Bancomax necesita ampliar las capacidades de su plataforma de datos.",
+    "briefing": "Depurar duplicados y preparar cargas de datos.\n\nEXTENSIÓN AVANZADA: deduplica lotes con ROW_NUMBER() OVER (PARTITION BY ... ORDER BY ...), conserva el registro más reciente y practica INSERT ... ON CONFLICT DO UPDATE para repetir cargas sin duplicar filas.\n\nPRÁCTICA AVANZADA: ROW_NUMBER() OVER (PARTITION BY ...) permite elegir una fila por grupo; ON CONFLICT convierte la carga en una operación idempotente.",
+    "setup_sql": "-- Escenario preparado para el encargo.",
+    "sql_inicial": "-- Revisa el encargo, ejecuta el SQL y comprueba los objetivos.",
+    "xp_recompensa": 65,
+    "monedas_recompensa": 20,
+    "pistas": [
+      "Identifica primero las tablas y restricciones necesarias.",
+      "Divide el trabajo en sentencias pequeñas y verifica cada cambio.",
+      "Comprueba el resultado con SELECT antes de cerrar el encargo.",
+      "ROW_NUMBER permite numerar las filas dentro de cada grupo.",
+      "UPSERT con ON CONFLICT actualiza o ignora la fila cuando una clave única ya existe.",
+      "Una carga idempotente puede ejecutarse varias veces sin duplicar el resultado."
+    ],
+    "solucion": "CREATE TABLE lote(origen TEXT, codigo TEXT, importe REAL); INSERT INTO lote VALUES ('sucursal1','A1',20),('sucursal1','A1',20),('sucursal2','B2',35); CREATE TABLE lote_limpio AS SELECT DISTINCT * FROM lote;",
+    "objetivos": [
+      {
+        "descripcion": "Depurar duplicados y preparar cargas de datos.",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM lote_limpio",
+        "filas_esperadas": [
+          [
+            "2"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Preparar la estructura",
+        "explicacion": "Primero prepara las tablas y estructuras necesarias para el trabajo. Ejecuta este bloque y observa el esquema.",
+        "plantilla": "CREATE TABLE lote(origen TEXT, codigo TEXT, importe REAL);\nINSERT INTO lote VALUES ('sucursal1','A1',20),('sucursal1','A1',20),('sucursal2','B2',35);"
+      },
+      {
+        "titulo": "Cargar y procesar datos",
+        "explicacion": "Ahora registra los datos y aplica la operación del encargo. Cada sentencia se ejecuta en la base SQLite real.",
+        "plantilla": "CREATE TABLE lote_limpio AS SELECT DISTINCT * FROM lote;"
+      },
+      {
+        "titulo": "Deduplicar con ROW_NUMBER()",
+        "explicacion": "Numera las filas dentro de cada combinación de origen y código. Conserva la fila número uno para cada grupo; el resultado se obtiene con SQL, no con código externo.",
+        "plantilla": "WITH filas AS (\n SELECT origen, codigo, importe,\n        ROW_NUMBER() OVER (PARTITION BY origen, codigo ORDER BY rowid DESC) AS numero\n FROM lote\n)\nSELECT origen, codigo, importe FROM filas WHERE numero=1 ORDER BY origen, codigo;"
+      },
+      {
+        "titulo": "Carga idempotente con UPSERT",
+        "explicacion": "Crea una clave única por sucursal y código. Ejecuta una carga repetible: la segunda vez actualiza el importe en lugar de crear duplicados.",
+        "plantilla": "CREATE TABLE lote_resumen (origen TEXT NOT NULL, codigo TEXT NOT NULL, importe REAL NOT NULL, PRIMARY KEY(origen,codigo));\nINSERT INTO lote_resumen VALUES ('sucursal1','A1',25),('sucursal2','B2',35)\nON CONFLICT(origen,codigo) DO UPDATE SET importe=excluded.importe;\nINSERT INTO lote_resumen VALUES ('sucursal1','A1',30)\nON CONFLICT(origen,codigo) DO UPDATE SET importe=excluded.importe;\nSELECT * FROM lote_resumen ORDER BY origen,codigo;"
+      }
+    ],
+    "campana": "clasico",
+    "aleatoria": false,
+    "jefe_final": false
+  },
+  {
+    "id": 14,
+    "titulo": "Permisos y privacidad",
+    "historia": "La dirección de Bancomax necesita ampliar las capacidades de su plataforma de datos.",
+    "briefing": "Diseñar vistas con exposición mínima de datos personales.\n\nEXTENSIÓN AVANZADA: protege la aplicación con consultas parametrizadas. Nunca concatenes valores del usuario dentro del SQL. En SQLite la separación de roles GRANT/REVOKE no existe como en PostgreSQL; usa vistas de exposición mínima y controla permisos en la capa de conexión.",
+    "setup_sql": "-- Escenario preparado para el encargo.",
+    "sql_inicial": "-- Revisa el encargo, ejecuta el SQL y comprueba los objetivos.",
+    "xp_recompensa": 65,
+    "monedas_recompensa": 20,
+    "pistas": [
+      "Identifica primero las tablas y restricciones necesarias.",
+      "Divide el trabajo en sentencias pequeñas y verifica cada cambio.",
+      "Comprueba el resultado con SELECT antes de cerrar el encargo.",
+      "Una vista puede ocultar columnas confidenciales y exponer solo los campos necesarios.",
+      "En consultas parametrizadas, el SQL se mantiene fijo y los valores se envían aparte (por ejemplo, ? en SQLite o $1 en PostgreSQL).",
+      "Aplica mínimo privilegio en la aplicación y en los permisos del motor cuando el motor los soporte."
+    ],
+    "solucion": "CREATE TABLE empleados(id INTEGER PRIMARY KEY, nombre TEXT, salario REAL, rol TEXT); INSERT INTO empleados VALUES(1,'Eva Mar',3000,'RRHH'),(2,'Leo Paz',2800,'CAJA'); CREATE VIEW directorio_publico AS SELECT id,nombre,rol FROM empleados;",
+    "objetivos": [
+      {
+        "descripcion": "Diseñar vistas con exposición mínima de datos personales.",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM pragma_table_info('directorio_publico')",
+        "filas_esperadas": [
+          [
+            "3"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Preparar la estructura",
+        "explicacion": "Primero prepara las tablas y estructuras necesarias para el trabajo. Ejecuta este bloque y observa el esquema.",
+        "plantilla": "CREATE TABLE empleados(id INTEGER PRIMARY KEY, nombre TEXT, salario REAL, rol TEXT);\nINSERT INTO empleados VALUES(1,'Eva Mar',3000,'RRHH'),(2,'Leo Paz',2800,'CAJA');"
+      },
+      {
+        "titulo": "Cargar y procesar datos",
+        "explicacion": "Ahora registra los datos y aplica la operación del encargo. Cada sentencia se ejecuta en la base SQLite real.",
+        "plantilla": "CREATE VIEW directorio_publico AS SELECT id,nombre,rol FROM empleados;"
+      }
+    ],
+    "campana": "clasico",
+    "aleatoria": false,
+    "jefe_final": false
+  },
+  {
+    "id": 101,
+    "titulo": "Leer el registro de clientes",
+    "historia": "Primer turno en el centro de datos. La supervisora te enseña el registro KYC y te pide una extracción sencilla para que aprendas a leer las tablas antes de tocar información bancaria.",
+    "briefing": "Muestra el nombre y el documento de cada cliente registrado. El laboratorio ya contiene la tabla y sus datos. No filtres ni modifiques nada todavía.",
+    "setup_sql": "CREATE TABLE clientes_banco (\n  id_cliente INTEGER PRIMARY KEY,\n  nombre TEXT NOT NULL,\n  dni TEXT NOT NULL UNIQUE,\n  score_crediticio INTEGER NOT NULL,\n  estado_kyc TEXT NOT NULL,\n  sucursal TEXT NOT NULL\n);\nINSERT INTO clientes_banco VALUES\n(1,'Mara Vega','DOC-100',780,'VALIDADO','Norte'),\n(2,'Joel Cruz','DOC-101',620,'PENDIENTE','Norte'),\n(3,'Nora Gil','DOC-102',480,'VALIDADO','Sur'),\n(4,'Luis Pena','DOC-103',710,'PENDIENTE','Sur');",
+    "sql_inicial": "-- Construye el SQL con los bloques. Escribe tú los nombres de tablas, columnas y valores.\n",
+    "xp_recompensa": 80,
+    "monedas_recompensa": 22,
+    "pistas": [
+      "SELECT define qué columnas devuelves.",
+      "FROM indica la tabla de origen.",
+      "No necesitas escribir el nombre de la base: el laboratorio ya está conectado."
+    ],
+    "solucion": "SELECT nombre, dni FROM clientes_banco;",
+    "objetivos": [
+      {
+        "descripcion": "Devolver los cuatro clientes y sus documentos",
+        "tipo": "consulta",
+        "check_sql": "",
+        "filas_esperadas": [
+          [
+            "Mara Vega",
+            "DOC-100"
+          ],
+          [
+            "Joel Cruz",
+            "DOC-101"
+          ],
+          [
+            "Nora Gil",
+            "DOC-102"
+          ],
+          [
+            "Luis Pena",
+            "DOC-103"
+          ]
+        ],
+        "orden_exacto": false
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Programa SQL visual",
+        "explicacion": "El modo Banco usa el IDE visual de fragmentos SQL. Construye el código y ejecuta sentencia a sentencia.",
+        "plantilla": "-- Misión resuelta en el constructor visual SQL."
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": false,
+    "jefe_final": false,
+    "motor": "sqlite"
+  },
+  {
+    "id": 102,
+    "titulo": "Filtrar expedientes de riesgo",
+    "historia": "La supervisora de cumplimiento informa que la sucursal Norte necesita revisar expedientes con score suficiente. El informe debe excluir cualquier registro que no cumpla ambas reglas.",
+    "briefing": "Devuelve nombre, sucursal y score únicamente para los expedientes de Norte con score de 650 o más. Usa WHERE y AND.",
+    "setup_sql": "CREATE TABLE expedientes (\n id INTEGER PRIMARY KEY, nombre TEXT NOT NULL, sucursal TEXT NOT NULL,\n score_crediticio INTEGER NOT NULL, estado TEXT NOT NULL\n);\nINSERT INTO expedientes VALUES\n(1,'Mara Vega','Norte',780,'APROBADO'),\n(2,'Joel Cruz','Norte',620,'REVISION'),\n(3,'Nora Gil','Sur',810,'APROBADO'),\n(4,'Luis Pena','Norte',705,'APROBADO'),\n(5,'Eva Sol','Centro',690,'PENDIENTE');",
+    "sql_inicial": "-- Construye el SQL con los bloques. Escribe tú los nombres de tablas, columnas y valores.\n",
+    "xp_recompensa": 80,
+    "monedas_recompensa": 22,
+    "pistas": [
+      "WHERE filtra filas antes de devolverlas.",
+      "AND exige que las dos condiciones sean verdaderas.",
+      "Los textos van entre comillas simples."
+    ],
+    "solucion": "SELECT nombre, sucursal, score_crediticio FROM expedientes WHERE sucursal='Norte' AND score_crediticio >= 650;",
+    "objetivos": [
+      {
+        "descripcion": "Solo deben aparecer Mara Vega y Luis Pena",
+        "tipo": "consulta",
+        "check_sql": "",
+        "filas_esperadas": [
+          [
+            "Mara Vega",
+            "Norte",
+            "780"
+          ],
+          [
+            "Luis Pena",
+            "Norte",
+            "705"
+          ]
+        ],
+        "orden_exacto": false
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Programa SQL visual",
+        "explicacion": "El modo Banco usa el IDE visual de fragmentos SQL. Construye el código y ejecuta sentencia a sentencia.",
+        "plantilla": "-- Misión resuelta en el constructor visual SQL."
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": false,
+    "jefe_final": false,
+    "motor": "sqlite"
+  },
+  {
+    "id": 103,
+    "titulo": "Preparar el ranking de saldos",
+    "historia": "El director de sucursales necesita un extracto rápido con las tres cuentas de mayor saldo para preparar una revisión de liquidez.",
+    "briefing": "Muestra número de cuenta y saldo, ordenados de mayor a menor, y limita el resultado a tres filas. No cambies los saldos.",
+    "setup_sql": "CREATE TABLE cuentas (\n id_cuenta INTEGER PRIMARY KEY, numero_cuenta TEXT NOT NULL,\n saldo NUMERIC(14,2) NOT NULL, estado TEXT NOT NULL\n);\nINSERT INTO cuentas VALUES\n(1,'CTA-001',950.00,'activa'),(2,'CTA-002',8400.00,'activa'),\n(3,'CTA-003',4200.00,'bloqueada'),(4,'CTA-004',12600.00,'activa'),\n(5,'CTA-005',3100.00,'activa');",
+    "sql_inicial": "-- Construye el SQL con los bloques. Escribe tú los nombres de tablas, columnas y valores.\n",
+    "xp_recompensa": 80,
+    "monedas_recompensa": 22,
+    "pistas": [
+      "ORDER BY ordena el conjunto.",
+      "DESC significa descendente; LIMIT recorta filas.",
+      "El motor no garantiza orden si no lo pides explícitamente."
+    ],
+    "solucion": "SELECT numero_cuenta, saldo FROM cuentas ORDER BY saldo DESC LIMIT 3;",
+    "objetivos": [
+      {
+        "descripcion": "El top 3 debe estar ordenado por saldo descendente",
+        "tipo": "consulta",
+        "check_sql": "",
+        "filas_esperadas": [
+          [
+            "CTA-004",
+            "12600"
+          ],
+          [
+            "CTA-002",
+            "8400"
+          ],
+          [
+            "CTA-003",
+            "4200"
+          ]
+        ],
+        "orden_exacto": true
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Programa SQL visual",
+        "explicacion": "El modo Banco usa el IDE visual de fragmentos SQL. Construye el código y ejecuta sentencia a sentencia.",
+        "plantilla": "-- Misión resuelta en el constructor visual SQL."
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": false,
+    "jefe_final": false,
+    "motor": "sqlite"
+  },
+  {
+    "id": 104,
+    "titulo": "Registrar un nuevo cliente",
+    "historia": "La oficina comercial acaba de verificar un nuevo cliente. El registro debe entrar en la tabla existente y respetar los campos obligatorios y las restricciones de unicidad.",
+    "briefing": "Inserta el cliente Joel Cruz con documento DOC-104 y correo joel@bancomax.test. No crees otra tabla: el esquema ya existe.",
+    "setup_sql": "CREATE TABLE clientes_banco (\n id_cliente INTEGER PRIMARY KEY, nombre TEXT NOT NULL,\n dni TEXT NOT NULL UNIQUE, email TEXT NOT NULL UNIQUE,\n estado_kyc TEXT NOT NULL DEFAULT 'PENDIENTE'\n);\nINSERT INTO clientes_banco VALUES\n(1,'Mara Vega','DOC-100','mara@bancomax.test','VALIDADO');",
+    "sql_inicial": "-- Construye el SQL con los bloques. Escribe tú los nombres de tablas, columnas y valores.\n",
+    "xp_recompensa": 80,
+    "monedas_recompensa": 22,
+    "pistas": [
+      "INSERT INTO indica la tabla destino.",
+      "VALUES contiene los valores en el mismo orden que las columnas listadas.",
+      "UNIQUE impide repetir el documento o el correo."
+    ],
+    "solucion": "INSERT INTO clientes_banco (id_cliente,nombre,dni,email,estado_kyc) VALUES (2,'Joel Cruz','DOC-104','joel@bancomax.test','VALIDADO');",
+    "objetivos": [
+      {
+        "descripcion": "El nuevo documento debe quedar registrado una sola vez",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM clientes_banco WHERE dni='DOC-104'",
+        "filas_esperadas": [
+          [
+            "1"
+          ]
+        ],
+        "orden_exacto": false
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Programa SQL visual",
+        "explicacion": "El modo Banco usa el IDE visual de fragmentos SQL. Construye el código y ejecuta sentencia a sentencia.",
+        "plantilla": "-- Misión resuelta en el constructor visual SQL."
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": false,
+    "jefe_final": false,
+    "motor": "sqlite"
+  },
+  {
+    "id": 105,
+    "titulo": "Bloquear una cuenta reportada",
+    "historia": "El área antifraude reportó actividad sospechosa en la cuenta CTA-103. Debes cambiar su estado sin afectar las demás cuentas.",
+    "briefing": "Actualiza el estado de la cuenta con id_cuenta 103 a BLOQUEADA. Usa WHERE para limitar el cambio a un único registro.",
+    "setup_sql": "CREATE TABLE cuentas (\n id_cuenta INTEGER PRIMARY KEY, numero_cuenta TEXT NOT NULL,\n saldo NUMERIC(14,2) NOT NULL, estado TEXT NOT NULL\n);\nINSERT INTO cuentas VALUES\n(101,'CTA-101',800.00,'activa'),(102,'CTA-102',1500.00,'activa'),\n(103,'CTA-103',2400.00,'activa'),(104,'CTA-104',350.00,'activa');",
+    "sql_inicial": "-- Construye el SQL con los bloques. Escribe tú los nombres de tablas, columnas y valores.\n",
+    "xp_recompensa": 80,
+    "monedas_recompensa": 22,
+    "pistas": [
+      "UPDATE indica la tabla que vas a modificar.",
+      "SET define el nuevo valor.",
+      "Antes de ejecutar, revisa el mismo WHERE con un SELECT."
+    ],
+    "solucion": "UPDATE cuentas SET estado='BLOQUEADA' WHERE id_cuenta=103;",
+    "objetivos": [
+      {
+        "descripcion": "La cuenta 103 queda bloqueada y las otras tres siguen activas",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM cuentas WHERE id_cuenta=103 AND estado='BLOQUEADA'",
+        "filas_esperadas": [
+          [
+            "1"
+          ]
+        ],
+        "orden_exacto": false
+      },
+      {
+        "descripcion": "La cuenta objetivo debe quedar bloqueada y las otras tres conservarse activas.",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM cuentas WHERE (id_cuenta=103 AND estado='BLOQUEADA') OR (id_cuenta<>103 AND estado='activa')",
+        "filas_esperadas": [
+          [
+            "4"
+          ]
+        ],
+        "orden_exacto": false
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Programa SQL visual",
+        "explicacion": "El modo Banco usa el IDE visual de fragmentos SQL. Construye el código y ejecuta sentencia a sentencia.",
+        "plantilla": "-- Misión resuelta en el constructor visual SQL."
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": false,
+    "jefe_final": false,
+    "motor": "sqlite"
+  },
+  {
+    "id": 106,
+    "titulo": "Retirar tarjetas vencidas canceladas",
+    "historia": "Operaciones detectó tarjetas canceladas cuyo plazo de conservación terminó. El supervisor exige eliminar solo las filas que cumplen las dos condiciones, sin tocar tarjetas activas ni cancelaciones recientes.",
+    "briefing": "Elimina las tarjetas con estado CANCELADA y fecha de vencimiento anterior al 1 de enero de 2026.",
+    "setup_sql": "CREATE TABLE tarjetas (\n id_tarjeta INTEGER PRIMARY KEY, numero TEXT NOT NULL UNIQUE,\n estado TEXT NOT NULL, fecha_vencimiento DATE NOT NULL\n);\nINSERT INTO tarjetas VALUES\n(1,'4111-0001','CANCELADA','2025-01-01'),\n(2,'4111-0002','CANCELADA','2027-01-01'),\n(3,'4111-0003','ACTIVA','2024-06-01');",
+    "sql_inicial": "-- Construye el SQL con los bloques. Escribe tú los nombres de tablas, columnas y valores.\n",
+    "xp_recompensa": 80,
+    "monedas_recompensa": 22,
+    "pistas": [
+      "DELETE FROM elimina filas de una tabla.",
+      "Combina condiciones con AND.",
+      "No ejecutes un DELETE sin comprobar primero el WHERE."
+    ],
+    "solucion": "DELETE FROM tarjetas WHERE estado='CANCELADA' AND fecha_vencimiento < '2026-01-01';",
+    "objetivos": [
+      {
+        "descripcion": "La tarjeta vencida cancelada se elimina",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM tarjetas WHERE id_tarjeta=1",
+        "filas_esperadas": [
+          [
+            "0"
+          ]
+        ],
+        "orden_exacto": false
+      },
+      {
+        "descripcion": "Las otras tarjetas permanecen",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM tarjetas",
+        "filas_esperadas": [
+          [
+            "2"
+          ]
+        ],
+        "orden_exacto": false
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Programa SQL visual",
+        "explicacion": "El modo Banco usa el IDE visual de fragmentos SQL. Construye el código y ejecuta sentencia a sentencia.",
+        "plantilla": "-- Misión resuelta en el constructor visual SQL."
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": false,
+    "jefe_final": false,
+    "motor": "sqlite"
+  },
+  {
+    "id": 107,
+    "titulo": "Diseñar la tabla de beneficiarios",
+    "historia": "La dirección lanza una función nueva y no existe una tabla para los beneficiarios. Aquí no hay esquema preparado: tú defines la estructura, las reglas de calidad y los primeros registros.",
+    "briefing": "Crea beneficiarios con id_beneficiario como clave primaria, nombre y documento obligatorios, documento único, porcentaje entre 1 y 100 y activo con valor predeterminado 1. Inserta a dos beneficiarios.",
+    "setup_sql": "-- ESQUEMA VACÍO: esta misión exige crear la tabla desde cero.",
+    "sql_inicial": "-- Construye el SQL con los bloques. Escribe tú los nombres de tablas, columnas y valores.\n",
+    "xp_recompensa": 80,
+    "monedas_recompensa": 22,
+    "pistas": [
+      "CREATE TABLE define columnas y tipos.",
+      "PRIMARY KEY identifica cada fila; NOT NULL exige el dato.",
+      "UNIQUE evita documentos repetidos; CHECK impone un rango; DEFAULT asigna un valor si se omite."
+    ],
+    "solucion": "CREATE TABLE beneficiarios (\n id_beneficiario INTEGER PRIMARY KEY,\n nombre TEXT NOT NULL,\n documento TEXT NOT NULL UNIQUE,\n porcentaje INTEGER NOT NULL CHECK (porcentaje BETWEEN 1 AND 100),\n activo INTEGER NOT NULL DEFAULT 1\n);\nINSERT INTO beneficiarios (id_beneficiario,nombre,documento,porcentaje)\nVALUES (1,'Ana Sol','BEN-001',60),(2,'Luis Mar','BEN-002',40);",
+    "objetivos": [
+      {
+        "descripcion": "Crear la tabla y registrar los dos beneficiarios",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM beneficiarios",
+        "filas_esperadas": [
+          [
+            "2"
+          ]
+        ],
+        "orden_exacto": false
+      },
+      {
+        "descripcion": "La regla CHECK debe estar definida",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM pragma_table_info('beneficiarios') WHERE name='porcentaje'",
+        "filas_esperadas": [
+          [
+            "1"
+          ]
+        ],
+        "orden_exacto": false
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Programa SQL visual",
+        "explicacion": "El modo Banco usa el IDE visual de fragmentos SQL. Construye el código y ejecuta sentencia a sentencia.",
+        "plantilla": "-- Misión resuelta en el constructor visual SQL."
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": false,
+    "jefe_final": false,
+    "motor": "sqlite"
+  },
+  {
+    "id": 108,
+    "titulo": "Relacionar clientes con sus cuentas",
+    "historia": "El supervisor necesita una lista de cuentas que identifique a su titular. Los nombres están en clientes_banco y los saldos en cuentas: la relación se realiza mediante la clave de cliente.",
+    "briefing": "Devuelve el nombre del cliente, el id de cuenta y el saldo. Usa INNER JOIN y relaciona ambas tablas por id_cliente.",
+    "setup_sql": "CREATE TABLE clientes_banco (id_cliente INTEGER PRIMARY KEY,nombre TEXT NOT NULL);\nCREATE TABLE cuentas (id_cuenta INTEGER PRIMARY KEY,id_cliente INTEGER NOT NULL REFERENCES clientes_banco(id_cliente),tipo TEXT NOT NULL,saldo NUMERIC(14,2) NOT NULL);\nINSERT INTO clientes_banco VALUES (1,'Mara Vega'),(2,'Joel Cruz'),(3,'Nora Gil');\nINSERT INTO cuentas VALUES (1001,1,'ahorro',1500),(1002,1,'corriente',600),(1003,2,'ahorro',900);",
+    "sql_inicial": "-- Construye el SQL con los bloques. Escribe tú los nombres de tablas, columnas y valores.\n",
+    "xp_recompensa": 80,
+    "monedas_recompensa": 22,
+    "pistas": [
+      "INNER JOIN devuelve solo filas con coincidencia.",
+      "ON expresa la igualdad entre la clave primaria y la clave foránea.",
+      "Usa alias para distinguir las columnas de cada tabla."
+    ],
+    "solucion": "SELECT cl.nombre, cu.id_cuenta, cu.saldo FROM clientes_banco cl INNER JOIN cuentas cu ON cu.id_cliente=cl.id_cliente;",
+    "objetivos": [
+      {
+        "descripcion": "Relacionar los tres registros de cuenta con su titular",
+        "tipo": "consulta",
+        "check_sql": "",
+        "filas_esperadas": [
+          [
+            "Mara Vega",
+            "1001",
+            "1500"
+          ],
+          [
+            "Mara Vega",
+            "1002",
+            "600"
+          ],
+          [
+            "Joel Cruz",
+            "1003",
+            "900"
+          ]
+        ],
+        "orden_exacto": false
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Programa SQL visual",
+        "explicacion": "El modo Banco usa el IDE visual de fragmentos SQL. Construye el código y ejecuta sentencia a sentencia.",
+        "plantilla": "-- Misión resuelta en el constructor visual SQL."
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": false,
+    "jefe_final": false,
+    "motor": "sqlite"
+  },
+  {
+    "id": 109,
+    "titulo": "Detectar clientes sin cuenta",
+    "historia": "Experiencia de cliente ha detectado expedientes completos que todavía no tienen una cuenta abierta. Necesitamos contactar solo a esas personas.",
+    "briefing": "Usa LEFT JOIN para conservar todos los clientes y filtra los que no tienen coincidencia en cuentas.",
+    "setup_sql": "CREATE TABLE clientes_banco (id_cliente INTEGER PRIMARY KEY,nombre TEXT NOT NULL);\nCREATE TABLE cuentas (id_cuenta INTEGER PRIMARY KEY,id_cliente INTEGER NOT NULL REFERENCES clientes_banco(id_cliente));\nINSERT INTO clientes_banco VALUES (1,'Mara Vega'),(2,'Joel Cruz'),(3,'Nora Gil'),(4,'Luis Pena');\nINSERT INTO cuentas VALUES (1001,1),(1002,2),(1003,4);",
+    "sql_inicial": "-- Construye el SQL con los bloques. Escribe tú los nombres de tablas, columnas y valores.\n",
+    "xp_recompensa": 80,
+    "monedas_recompensa": 22,
+    "pistas": [
+      "LEFT JOIN conserva todas las filas de la tabla izquierda.",
+      "Las columnas del lado derecho aparecen como NULL cuando no hay coincidencia.",
+      "WHERE ... IS NULL encuentra los registros sin relación."
+    ],
+    "solucion": "SELECT cl.nombre FROM clientes_banco cl LEFT JOIN cuentas cu ON cu.id_cliente=cl.id_cliente WHERE cu.id_cuenta IS NULL;",
+    "objetivos": [
+      {
+        "descripcion": "Identificar los clientes que no tienen ninguna cuenta",
+        "tipo": "consulta",
+        "check_sql": "",
+        "filas_esperadas": [
+          [
+            "Nora Gil"
+          ]
+        ],
+        "orden_exacto": false
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Programa SQL visual",
+        "explicacion": "El modo Banco usa el IDE visual de fragmentos SQL. Construye el código y ejecuta sentencia a sentencia.",
+        "plantilla": "-- Misión resuelta en el constructor visual SQL."
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": false,
+    "jefe_final": false,
+    "motor": "sqlite"
+  },
+  {
+    "id": 110,
+    "titulo": "Consolidar operaciones por sucursal",
+    "historia": "La directora financiera quiere un resumen de operaciones. Debes agrupar los movimientos por sucursal, calcular cuántas operaciones hubo y su importe total, y ocultar los grupos pequeños.",
+    "briefing": "Devuelve sucursal, cantidad de operaciones y total. Agrupa por sucursal, usa HAVING para conservar totales de 100 o más y ordena el total de mayor a menor.",
+    "setup_sql": "CREATE TABLE transacciones (id INTEGER PRIMARY KEY,sucursal TEXT NOT NULL,tipo TEXT NOT NULL,monto NUMERIC(14,2) NOT NULL);\nINSERT INTO transacciones VALUES\n(1,'Norte','deposito',120),(2,'Norte','retiro',80),(3,'Centro','deposito',200),(4,'Centro','transferencia',100),(5,'Sur','retiro',40);",
+    "sql_inicial": "-- Construye el SQL con los bloques. Escribe tú los nombres de tablas, columnas y valores.\n",
+    "xp_recompensa": 80,
+    "monedas_recompensa": 22,
+    "pistas": [
+      "COUNT cuenta filas y SUM suma importes.",
+      "GROUP BY crea grupos por sucursal.",
+      "WHERE filtra filas antes de agrupar; HAVING filtra grupos después."
+    ],
+    "solucion": "SELECT sucursal, COUNT(*) AS operaciones, SUM(monto) AS total FROM transacciones GROUP BY sucursal HAVING SUM(monto) >= 100 ORDER BY total DESC;",
+    "objetivos": [
+      {
+        "descripcion": "El resumen debe mostrar Centro y Norte",
+        "tipo": "consulta",
+        "check_sql": "",
+        "filas_esperadas": [
+          [
+            "Centro",
+            "2",
+            "300"
+          ],
+          [
+            "Norte",
+            "2",
+            "200"
+          ]
+        ],
+        "orden_exacto": true
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Programa SQL visual",
+        "explicacion": "El modo Banco usa el IDE visual de fragmentos SQL. Construye el código y ejecuta sentencia a sentencia.",
+        "plantilla": "-- Misión resuelta en el constructor visual SQL."
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": false,
+    "jefe_final": false,
+    "motor": "sqlite"
+  },
+  {
+    "id": 111,
+    "titulo": "Cruzar señales de riesgo",
+    "historia": "El analista de riesgo quiere una lista de clientes que tengan un préstamo moroso o un score menor de 500. Las dos señales están en tablas y consultas distintas; no deben repetirse clientes.",
+    "briefing": "Usa una subconsulta IN para localizar prestatarios morosos y UNION para combinarla con los clientes de score bajo.",
+    "setup_sql": "CREATE TABLE clientes_banco (id_cliente INTEGER PRIMARY KEY,nombre TEXT NOT NULL,score_crediticio INTEGER NOT NULL);\nCREATE TABLE prestamos (id_prestamo INTEGER PRIMARY KEY,id_cliente INTEGER NOT NULL REFERENCES clientes_banco(id_cliente),estado TEXT NOT NULL);\nINSERT INTO clientes_banco VALUES (1,'Mara Vega',720),(2,'Joel Cruz',480),(3,'Nora Gil',650),(4,'Luis Pena',450);\nINSERT INTO prestamos VALUES (10,1,'moroso'),(11,4,'moroso'),(12,3,'vigente');",
+    "sql_inicial": "-- Construye el SQL con los bloques. Escribe tú los nombres de tablas, columnas y valores.\n",
+    "xp_recompensa": 80,
+    "monedas_recompensa": 22,
+    "pistas": [
+      "IN puede recibir el resultado de un SELECT.",
+      "Una subconsulta se evalúa dentro de la consulta principal.",
+      "UNION combina conjuntos compatibles y elimina duplicados."
+    ],
+    "solucion": "SELECT nombre FROM clientes_banco WHERE id_cliente IN (SELECT id_cliente FROM prestamos WHERE estado='moroso') UNION SELECT nombre FROM clientes_banco WHERE score_crediticio < 500;",
+    "objetivos": [
+      {
+        "descripcion": "Unificar las tres personas señaladas sin duplicados",
+        "tipo": "consulta",
+        "check_sql": "",
+        "filas_esperadas": [
+          [
+            "Mara Vega"
+          ],
+          [
+            "Joel Cruz"
+          ],
+          [
+            "Luis Pena"
+          ]
+        ],
+        "orden_exacto": false
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Programa SQL visual",
+        "explicacion": "El modo Banco usa el IDE visual de fragmentos SQL. Construye el código y ejecuta sentencia a sentencia.",
+        "plantilla": "-- Misión resuelta en el constructor visual SQL."
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": false,
+    "jefe_final": false,
+    "motor": "sqlite"
+  },
+  {
+    "id": 112,
+    "titulo": "Publicar una vista para dirección",
+    "historia": "El informe de saldos se repite todas las mañanas. La dirección quiere una vista reutilizable que muestre el total de cuentas y el saldo consolidado de cada cliente, incluso si todavía no tiene una cuenta.",
+    "briefing": "Crea la vista resumen_cliente mediante LEFT JOIN, GROUP BY, COUNT, SUM y COALESCE. Después consulta el nombre y saldo_total desde la vista.",
+    "setup_sql": "CREATE TABLE clientes_banco (id_cliente INTEGER PRIMARY KEY,nombre TEXT NOT NULL);\nCREATE TABLE cuentas (id_cuenta INTEGER PRIMARY KEY,id_cliente INTEGER NOT NULL REFERENCES clientes_banco(id_cliente),saldo NUMERIC(14,2) NOT NULL);\nINSERT INTO clientes_banco VALUES (1,'Mara Vega'),(2,'Joel Cruz'),(3,'Nora Gil');\nINSERT INTO cuentas VALUES (1001,1,1500),(1002,1,500),(1003,2,900);",
+    "sql_inicial": "-- Construye el SQL con los bloques. Escribe tú los nombres de tablas, columnas y valores.\n",
+    "xp_recompensa": 80,
+    "monedas_recompensa": 22,
+    "pistas": [
+      "CREATE VIEW guarda la consulta con un nombre reutilizable.",
+      "LEFT JOIN conserva clientes sin cuentas.",
+      "COALESCE cambia NULL por 0 en el total."
+    ],
+    "solucion": "CREATE VIEW resumen_cliente AS\nSELECT cl.id_cliente, cl.nombre, COUNT(cu.id_cuenta) AS total_cuentas,\n       COALESCE(SUM(cu.saldo),0) AS saldo_total\nFROM clientes_banco cl\nLEFT JOIN cuentas cu ON cu.id_cliente=cl.id_cliente\nGROUP BY cl.id_cliente, cl.nombre;\nSELECT nombre, saldo_total FROM resumen_cliente;",
+    "objetivos": [
+      {
+        "descripcion": "La vista resumen_cliente debe existir",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM sqlite_master WHERE type='view' AND name='resumen_cliente'",
+        "filas_esperadas": [
+          [
+            "1"
+          ]
+        ],
+        "orden_exacto": false
+      },
+      {
+        "descripcion": "El saldo consolidado de Mara Vega debe ser 2000",
+        "tipo": "verificacion",
+        "check_sql": "SELECT saldo_total FROM resumen_cliente WHERE nombre='Mara Vega'",
+        "filas_esperadas": [
+          [
+            "2000"
+          ]
+        ],
+        "orden_exacto": false
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Programa SQL visual",
+        "explicacion": "El modo Banco usa el IDE visual de fragmentos SQL. Construye el código y ejecuta sentencia a sentencia.",
+        "plantilla": "-- Misión resuelta en el constructor visual SQL."
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": false,
+    "jefe_final": false,
+    "motor": "sqlite"
+  },
+  {
+    "id": 113,
+    "titulo": "Normalizar el núcleo de cuentas",
+    "historia": "La nueva sucursal abre sin base de datos. La arquitecta te entrega el modelo verbal: sucursales, clientes y cuentas son entidades separadas, relacionadas mediante claves. Debes construir el esquema desde cero.",
+    "briefing": "Crea sucursales, clientes_banco y cuentas. Define PK, FK, NOT NULL, UNIQUE y CHECK. Inserta dos sucursales, dos clientes y tres cuentas. Evita duplicar los datos de sucursal en cada cuenta.",
+    "setup_sql": "-- ESQUEMA VACÍO: debes construir la infraestructura relacional completa.",
+    "sql_inicial": "-- Construye el SQL con los bloques. Escribe tú los nombres de tablas, columnas y valores.\n",
+    "xp_recompensa": 80,
+    "monedas_recompensa": 22,
+    "pistas": [
+      "Una entidad se almacena en su propia tabla.",
+      "Las PK identifican filas; las FK conectan entidades.",
+      "Evita duplicar atributos de sucursal dentro de clientes o cuentas."
+    ],
+    "solucion": "CREATE TABLE sucursales (\n id_sucursal INTEGER PRIMARY KEY,\n nombre TEXT NOT NULL UNIQUE,\n ciudad TEXT NOT NULL\n);\nCREATE TABLE clientes_banco (\n id_cliente INTEGER PRIMARY KEY,\n id_sucursal INTEGER NOT NULL REFERENCES sucursales(id_sucursal),\n nombre TEXT NOT NULL,\n dni TEXT NOT NULL UNIQUE\n);\nCREATE TABLE cuentas (\n id_cuenta INTEGER PRIMARY KEY,\n id_cliente INTEGER NOT NULL REFERENCES clientes_banco(id_cliente),\n numero_cuenta TEXT NOT NULL UNIQUE,\n saldo NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK (saldo >= 0),\n estado TEXT NOT NULL DEFAULT 'activa'\n);\nINSERT INTO sucursales VALUES (1,'Centro','San Juan'),(2,'Norte','Bayamon');\nINSERT INTO clientes_banco VALUES (1,1,'Mara Vega','DOC-001'),(2,2,'Joel Cruz','DOC-002');\nINSERT INTO cuentas VALUES (1001,1,'CTA-1001',1200,'activa'),(1002,1,'CTA-1002',450,'activa'),(1003,2,'CTA-1003',900,'bloqueada');",
+    "objetivos": [
+      {
+        "descripcion": "Deben existir las tres entidades y tres cuentas relacionadas",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM cuentas cu JOIN clientes_banco cl ON cl.id_cliente=cu.id_cliente JOIN sucursales s ON s.id_sucursal=cl.id_sucursal",
+        "filas_esperadas": [
+          [
+            "3"
+          ]
+        ],
+        "orden_exacto": false
+      },
+      {
+        "descripcion": "La infraestructura debe contener tres tablas propias",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('sucursales','clientes_banco','cuentas')",
+        "filas_esperadas": [
+          [
+            "3"
+          ]
+        ],
+        "orden_exacto": false
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Programa SQL visual",
+        "explicacion": "El modo Banco usa el IDE visual de fragmentos SQL. Construye el código y ejecuta sentencia a sentencia.",
+        "plantilla": "-- Misión resuelta en el constructor visual SQL."
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": false,
+    "jefe_final": false,
+    "motor": "sqlite"
+  },
+  {
+    "id": 114,
+    "titulo": "Ejecutar una transferencia atómica",
+    "historia": "Tesorería detectó que un proceso anterior descontó dinero de una cuenta sin acreditarlo en la cuenta de destino. Debes demostrar el principio de todo o nada con una transacción SQL.",
+    "briefing": "Transfiere 250 desde la cuenta 1 hacia la cuenta 2: abre la transacción, actualiza ambos saldos, registra el retiro y el depósito y confirma con COMMIT.",
+    "setup_sql": "CREATE TABLE cuentas (\n id_cuenta INTEGER PRIMARY KEY, numero_cuenta TEXT NOT NULL,\n saldo NUMERIC(14,2) NOT NULL CHECK (saldo>=0), estado TEXT NOT NULL\n);\nCREATE TABLE transacciones (\n id_transaccion INTEGER PRIMARY KEY, id_cuenta INTEGER NOT NULL REFERENCES cuentas(id_cuenta),\n tipo TEXT NOT NULL, monto NUMERIC(14,2) NOT NULL CHECK (monto>0), cuenta_destino INTEGER\n);\nINSERT INTO cuentas VALUES (1,'CTA-ORIGEN',1000,'ACTIVA'),(2,'CTA-DESTINO',500,'ACTIVA');",
+    "sql_inicial": "-- Construye el SQL con los bloques. Escribe tú los nombres de tablas, columnas y valores.\n",
+    "xp_recompensa": 80,
+    "monedas_recompensa": 22,
+    "pistas": [
+      "BEGIN abre la transacción.",
+      "Los dos UPDATE y el INSERT deben ejecutarse dentro del mismo bloque transaccional.",
+      "COMMIT confirma todos los cambios; ROLLBACK deshace todos los cambios pendientes."
+    ],
+    "solucion": "BEGIN;\nUPDATE cuentas SET saldo=saldo-250 WHERE id_cuenta=1 AND estado='ACTIVA';\nUPDATE cuentas SET saldo=saldo+250 WHERE id_cuenta=2 AND estado='ACTIVA';\nINSERT INTO transacciones (id_transaccion,id_cuenta,tipo,monto,cuenta_destino)\nVALUES (1,1,'retiro',250,2),(2,2,'deposito',250,1);\nCOMMIT;",
+    "objetivos": [
+      {
+        "descripcion": "Los saldos finales deben ser 750 y 750",
+        "tipo": "verificacion",
+        "check_sql": "SELECT saldo FROM cuentas ORDER BY id_cuenta",
+        "filas_esperadas": [
+          [
+            "750"
+          ],
+          [
+            "750"
+          ]
+        ],
+        "orden_exacto": true
+      },
+      {
+        "descripcion": "El libro de movimientos debe registrar las dos caras de la transferencia",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM transacciones",
+        "filas_esperadas": [
+          [
+            "2"
+          ]
+        ],
+        "orden_exacto": false
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Programa SQL visual",
+        "explicacion": "El modo Banco usa el IDE visual de fragmentos SQL. Construye el código y ejecuta sentencia a sentencia.",
+        "plantilla": "-- Misión resuelta en el constructor visual SQL."
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": false,
+    "jefe_final": false,
+    "motor": "sqlite"
+  },
+  {
+    "id": 115,
+    "titulo": "Informe consolidado de depósitos",
+    "historia": "El equipo de dirección recibió cifras contradictorias sobre los depósitos de clientes. La base PostgreSQL está vacía y necesitan un informe reproducible antes del cierre del día.",
+    "briefing": "Genera un informe por cliente con JOIN, SUM, GROUP BY y HAVING. La dirección necesita el total depositado por cada titular.",
+    "setup_sql": "DROP SCHEMA IF EXISTS bank_m115 CASCADE;\nCREATE SCHEMA bank_m115;\nSET search_path TO bank_m115;",
+    "sql_inicial": "-- Ordena los bloques SQL y ejecuta el programa paso a paso.",
+    "xp_recompensa": 95,
+    "monedas_recompensa": 28,
+    "pistas": [
+      "Identifica qué objeto SQL o metadato del catálogo de PostgreSQL demuestra que resolviste el incidente.",
+      "Prueba la operación en un esquema aislado y verifica el resultado con SELECT."
+    ],
+    "solucion": "CREATE TABLE clientes (\n    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    nombre TEXT NOT NULL\n);\nCREATE TABLE depositos (\n    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    cliente_id BIGINT NOT NULL REFERENCES clientes(id),\n    importe NUMERIC(14,2) NOT NULL CHECK (importe > 0),\n    registrado_en TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nINSERT INTO clientes (nombre) VALUES ('Mara Vega'), ('Joel Cruz');\nINSERT INTO depositos (cliente_id, importe) VALUES (1, 300), (1, 200), (2, 100);\nCREATE VIEW resumen_depositos AS\nSELECT c.id, c.nombre, SUM(d.importe) AS total_depositado\nFROM clientes c\nJOIN depositos d ON d.cliente_id = c.id\nGROUP BY c.id, c.nombre\nHAVING SUM(d.importe) >= 100;\nSELECT nombre, total_depositado\nFROM resumen_depositos\nORDER BY total_depositado DESC;",
+    "objetivos": [
+      {
+        "descripcion": "Consolidar los depósitos de Mara Vega con una vista de agregación.",
+        "tipo": "verificacion",
+        "check_sql": "SELECT total_depositado FROM resumen_depositos WHERE nombre='Mara Vega'",
+        "filas_esperadas": [
+          [
+            "500"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Diseña la solución SQL",
+        "explicacion": "Esta misión DBA se resuelve en el tablero de bloques, ejecutando SQL real en PostgreSQL.",
+        "plantilla": "[[SELECT]] 1;"
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": false,
+    "jefe_final": false,
+    "motor": "postgres"
+  },
+  {
+    "id": 116,
+    "titulo": "Índices y diagnóstico EXPLAIN",
+    "historia": "Las consultas del extracto de movimientos están tardando demasiado en horas pico. El equipo de operaciones te entrega una tabla de movimientos sin índice útil y pide medir el cambio antes de aprobarlo.",
+    "briefing": "Las búsquedas del extracto por cuenta y fecha se han vuelto lentas. Crea un índice compuesto y examina el plan de ejecución con EXPLAIN.",
+    "setup_sql": "DROP SCHEMA IF EXISTS bank_m116 CASCADE;\nCREATE SCHEMA bank_m116;\nSET search_path TO bank_m116;",
+    "sql_inicial": "-- Ordena los bloques SQL y ejecuta el programa paso a paso.",
+    "xp_recompensa": 125,
+    "monedas_recompensa": 36,
+    "pistas": [
+      "Identifica qué objeto SQL o metadato del catálogo de PostgreSQL demuestra que resolviste el incidente.",
+      "Prueba la operación en un esquema aislado y verifica el resultado con SELECT."
+    ],
+    "solucion": "CREATE TABLE movimientos (\n    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    cuenta_id BIGINT NOT NULL,\n    fecha DATE NOT NULL,\n    importe NUMERIC(14,2) NOT NULL,\n    referencia TEXT NOT NULL\n);\nINSERT INTO movimientos (cuenta_id, fecha, importe, referencia)\nSELECT (n % 50) + 1, DATE '2026-01-01' + (n % 300), (n % 900) + 1, 'MOV-' || n\nFROM generate_series(1, 2500) AS serie(n);\nCREATE INDEX idx_mov_cuenta_fecha\nON movimientos (cuenta_id, fecha DESC)\nINCLUDE (importe);\nANALYZE movimientos;\nEXPLAIN (ANALYZE, BUFFERS, COSTS OFF)\nSELECT fecha, importe\nFROM movimientos\nWHERE cuenta_id = 7 AND fecha >= DATE '2026-06-01'\nORDER BY fecha DESC;",
+    "objetivos": [
+      {
+        "descripcion": "Crear el índice compuesto para cuenta y fecha.",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM pg_indexes WHERE schemaname=current_schema() AND indexname='idx_mov_cuenta_fecha'",
+        "filas_esperadas": [
+          [
+            "1"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Diseña la solución SQL",
+        "explicacion": "Esta misión DBA se resuelve en el tablero de bloques, ejecutando SQL real en PostgreSQL.",
+        "plantilla": "[[SELECT]] 1;"
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": false,
+    "jefe_final": false,
+    "motor": "postgres"
+  },
+  {
+    "id": 117,
+    "titulo": "Auditoría automática con trigger",
+    "historia": "Una cuenta cambió de saldo y nadie pudo explicar quién dejó el ajuste. Auditoría exige que cada modificación quede registrada automáticamente, incluso cuando la realiza un proceso nocturno.",
+    "briefing": "Los cambios de saldo deben dejar evidencia sin depender de que el operador recuerde insertar una fila de auditoría. Implementa una función y un trigger PL/pgSQL.",
+    "setup_sql": "DROP SCHEMA IF EXISTS bank_m117 CASCADE;\nCREATE SCHEMA bank_m117;\nSET search_path TO bank_m117;",
+    "sql_inicial": "-- Ordena los bloques SQL y ejecuta el programa paso a paso.",
+    "xp_recompensa": 115,
+    "monedas_recompensa": 32,
+    "pistas": [
+      "Identifica qué objeto SQL o metadato del catálogo de PostgreSQL demuestra que resolviste el incidente.",
+      "Prueba la operación en un esquema aislado y verifica el resultado con SELECT."
+    ],
+    "solucion": "CREATE TABLE cuentas (\n    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    saldo NUMERIC(14,2) NOT NULL CHECK (saldo >= 0)\n);\nCREATE TABLE auditoria_saldos (\n    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    cuenta_id BIGINT NOT NULL,\n    saldo_anterior NUMERIC(14,2) NOT NULL,\n    saldo_nuevo NUMERIC(14,2) NOT NULL,\n    cambiado_en TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()\n);\nCREATE OR REPLACE FUNCTION registrar_cambio_saldo()\nRETURNS TRIGGER\nLANGUAGE plpgsql\nAS $$\nBEGIN\n    INSERT INTO auditoria_saldos (cuenta_id, saldo_anterior, saldo_nuevo)\n    VALUES (OLD.id, OLD.saldo, NEW.saldo);\n    RETURN NEW;\nEND;\n$$;\nCREATE TRIGGER trg_auditar_saldo\nAFTER UPDATE OF saldo ON cuentas\nFOR EACH ROW\nWHEN (OLD.saldo IS DISTINCT FROM NEW.saldo)\nEXECUTE FUNCTION registrar_cambio_saldo();\nINSERT INTO cuentas (saldo) VALUES (1000);\nUPDATE cuentas SET saldo = 1250 WHERE id = 1;",
+    "objetivos": [
+      {
+        "descripcion": "Registrar automáticamente el cambio de saldo mediante el trigger.",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM auditoria_saldos WHERE saldo_anterior=1000 AND saldo_nuevo=1250",
+        "filas_esperadas": [
+          [
+            "1"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Diseña la solución SQL",
+        "explicacion": "Esta misión DBA se resuelve en el tablero de bloques, ejecutando SQL real en PostgreSQL.",
+        "plantilla": "[[SELECT]] 1;"
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": false,
+    "jefe_final": false,
+    "motor": "postgres"
+  },
+  {
+    "id": 118,
+    "titulo": "Seguridad por filas con RLS",
+    "historia": "Una revisión interna descubrió que empleados de una sucursal pueden consultar registros de otra. Debes aislar la lectura por contexto de sucursal y demostrar que la política se aplica en la sesión.",
+    "briefing": "El personal de cada sucursal solo debe consultar los clientes de su propia sucursal. Activa Row-Level Security y define una política vinculada al contexto de sesión.",
+    "setup_sql": "DROP SCHEMA IF EXISTS bank_m118 CASCADE;\nCREATE SCHEMA bank_m118;\nSET search_path TO bank_m118;",
+    "sql_inicial": "-- Ordena los bloques SQL y ejecuta el programa paso a paso.",
+    "xp_recompensa": 120,
+    "monedas_recompensa": 34,
+    "pistas": [
+      "Identifica qué objeto SQL o metadato del catálogo de PostgreSQL demuestra que resolviste el incidente.",
+      "Prueba la operación en un esquema aislado y verifica el resultado con SELECT."
+    ],
+    "solucion": "CREATE TABLE clientes (\n    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    sucursal_id INTEGER NOT NULL,\n    nombre TEXT NOT NULL,\n    documento TEXT NOT NULL\n);\nINSERT INTO clientes (sucursal_id, nombre, documento)\nVALUES (10, 'Mara Vega', 'ID-10'), (10, 'Joel Cruz', 'ID-11'), (20, 'Nora Gil', 'ID-20');\nALTER TABLE clientes ENABLE ROW LEVEL SECURITY;\nALTER TABLE clientes FORCE ROW LEVEL SECURITY;\nCREATE POLICY clientes_por_sucursal\nON clientes\nFOR ALL\nUSING (sucursal_id = current_setting('app.sucursal_id', true)::INTEGER)\nWITH CHECK (sucursal_id = current_setting('app.sucursal_id', true)::INTEGER);\nSELECT set_config('app.sucursal_id', '10', false);\nSELECT id, nombre FROM clientes ORDER BY id;",
+    "objetivos": [
+      {
+        "descripcion": "Mostrar únicamente los dos clientes de la sucursal 10 en la sesión actual.",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM clientes",
+        "filas_esperadas": [
+          [
+            "2"
+          ]
+        ]
+      },
+      {
+        "descripcion": "Dejar registrada la política de seguridad por filas en PostgreSQL.",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM pg_policies WHERE schemaname=current_schema() AND tablename='clientes' AND policyname='clientes_por_sucursal'",
+        "filas_esperadas": [
+          [
+            "1"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Diseña la solución SQL",
+        "explicacion": "Esta misión DBA se resuelve en el tablero de bloques, ejecutando SQL real en PostgreSQL.",
+        "plantilla": "[[SELECT]] 1;"
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": false,
+    "jefe_final": false,
+    "motor": "postgres"
+  },
+  {
+    "id": 119,
+    "titulo": "Carga idempotente de extractos",
+    "historia": "El proveedor de pagos reenvió el mismo lote varias veces después de un corte de red. La carga debe aceptar reintentos sin duplicar referencias y conservar el dato más reciente.",
+    "briefing": "El proveedor reenvía lotes con referencias repetidas. Limpia el staging, conserva el registro más reciente por referencia y evita duplicados en la tabla final.",
+    "setup_sql": "DROP SCHEMA IF EXISTS bank_m119 CASCADE;\nCREATE SCHEMA bank_m119;\nSET search_path TO bank_m119;",
+    "sql_inicial": "-- Ordena los bloques SQL y ejecuta el programa paso a paso.",
+    "xp_recompensa": 115,
+    "monedas_recompensa": 32,
+    "pistas": [
+      "Identifica qué objeto SQL o metadato del catálogo de PostgreSQL demuestra que resolviste el incidente.",
+      "Prueba la operación en un esquema aislado y verifica el resultado con SELECT."
+    ],
+    "solucion": "CREATE TABLE staging_extracto (\n    referencia TEXT NOT NULL,\n    importe NUMERIC(14,2) NOT NULL,\n    recibido_en TIMESTAMPTZ NOT NULL\n);\nCREATE TABLE extracto_limpio (\n    referencia TEXT PRIMARY KEY,\n    importe NUMERIC(14,2) NOT NULL,\n    recibido_en TIMESTAMPTZ NOT NULL\n);\nINSERT INTO staging_extracto VALUES\n('A-1', 20, '2026-12-01 10:00+00'),\n('A-1', 22, '2026-12-01 11:00+00'),\n('B-2', 45, '2026-12-01 10:30+00');\nINSERT INTO extracto_limpio (referencia, importe, recibido_en)\nSELECT DISTINCT ON (referencia) referencia, importe, recibido_en\nFROM staging_extracto\nORDER BY referencia, recibido_en DESC\nON CONFLICT (referencia) DO UPDATE\nSET importe = EXCLUDED.importe,\n    recibido_en = EXCLUDED.recibido_en;",
+    "objetivos": [
+      {
+        "descripcion": "Importar dos referencias únicas y conservar el último valor recibido.",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM extracto_limpio",
+        "filas_esperadas": [
+          [
+            "2"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Diseña la solución SQL",
+        "explicacion": "Esta misión DBA se resuelve en el tablero de bloques, ejecutando SQL real en PostgreSQL.",
+        "plantilla": "[[SELECT]] 1;"
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": false,
+    "jefe_final": false,
+    "motor": "postgres"
+  },
+  {
+    "id": 120,
+    "titulo": "Recuperación con SAVEPOINT",
+    "historia": "Durante una ventana de mantenimiento se aplicó un ajuste parcial que no debía confirmarse. Debes regresar a un punto seguro, conservar el cambio válido y cerrar la transacción correctamente.",
+    "briefing": "Una operación de mantenimiento calcula un saldo incorrecto. Usa transacción, SAVEPOINT y ROLLBACK TO para revertir solo la parte insegura y confirmar el ajuste válido.",
+    "setup_sql": "DROP SCHEMA IF EXISTS bank_m120 CASCADE;\nCREATE SCHEMA bank_m120;\nSET search_path TO bank_m120;",
+    "sql_inicial": "-- Ordena los bloques SQL y ejecuta el programa paso a paso.",
+    "xp_recompensa": 130,
+    "monedas_recompensa": 38,
+    "pistas": [
+      "Identifica qué objeto SQL o metadato del catálogo de PostgreSQL demuestra que resolviste el incidente.",
+      "Prueba la operación en un esquema aislado y verifica el resultado con SELECT."
+    ],
+    "solucion": "CREATE TABLE saldos (\n    cuenta_id BIGINT PRIMARY KEY,\n    saldo NUMERIC(14,2) NOT NULL CHECK (saldo >= 0)\n);\nINSERT INTO saldos VALUES (501, 400);\nBEGIN;\nSAVEPOINT antes_de_ajuste;\nUPDATE saldos SET saldo = 0 WHERE cuenta_id = 501;\nROLLBACK TO SAVEPOINT antes_de_ajuste;\nUPDATE saldos SET saldo = saldo + 50 WHERE cuenta_id = 501;\nCOMMIT;",
+    "objetivos": [
+      {
+        "descripcion": "Restaurar el saldo tras el cambio erróneo y confirmar el ajuste correcto.",
+        "tipo": "verificacion",
+        "check_sql": "SELECT saldo FROM saldos WHERE cuenta_id=501",
+        "filas_esperadas": [
+          [
+            "450"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Diseña la solución SQL",
+        "explicacion": "Esta misión DBA se resuelve en el tablero de bloques, ejecutando SQL real en PostgreSQL.",
+        "plantilla": "[[SELECT]] 1;"
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": false,
+    "jefe_final": false,
+    "motor": "postgres"
+  },
+  {
+    "id": 121,
+    "titulo": "Modelo relacional y restricciones",
+    "historia": "El banco va a integrar nuevas sucursales y productos. Antes de migrar información, la arquitectura exige un núcleo relacional con reglas que impidan saldos imposibles, cuentas huérfanas y referencias duplicadas.",
+    "briefing": "Diseña el núcleo de cuentas con integridad referencial, restricciones de negocio, claves compuestas e índices parciales para cuentas activas.",
+    "setup_sql": "DROP SCHEMA IF EXISTS bank_m121 CASCADE;\nCREATE SCHEMA bank_m121;\nSET search_path TO bank_m121;",
+    "sql_inicial": "-- Ordena los bloques SQL y ejecuta el programa paso a paso.",
+    "xp_recompensa": 130,
+    "monedas_recompensa": 38,
+    "pistas": [
+      "Identifica qué objeto SQL o metadato del catálogo de PostgreSQL demuestra que resolviste el incidente.",
+      "Prueba la operación en un esquema aislado y verifica el resultado con SELECT."
+    ],
+    "solucion": "CREATE TABLE clientes (\n    cliente_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    documento TEXT NOT NULL UNIQUE,\n    nombre TEXT NOT NULL\n);\nCREATE TABLE cuentas (\n    cuenta_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    cliente_id BIGINT NOT NULL REFERENCES clientes(cliente_id),\n    numero_cuenta TEXT NOT NULL UNIQUE,\n    saldo NUMERIC(14,2) NOT NULL CHECK (saldo >= 0),\n    estado TEXT NOT NULL CHECK (estado IN ('ACTIVA','BLOQUEADA','CERRADA')),\n    UNIQUE (cliente_id, cuenta_id)\n);\nCREATE TABLE movimientos (\n    movimiento_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    cuenta_id BIGINT NOT NULL REFERENCES cuentas(cuenta_id),\n    referencia TEXT NOT NULL,\n    importe NUMERIC(14,2) NOT NULL CHECK (importe > 0),\n    creado_en TIMESTAMPTZ NOT NULL DEFAULT now(),\n    UNIQUE (cuenta_id, referencia)\n);\nCREATE INDEX idx_cuentas_activas_cliente\nON cuentas (cliente_id) WHERE estado = 'ACTIVA';\nINSERT INTO clientes (documento, nombre) VALUES ('DOC-001','Mara Vega');\nINSERT INTO cuentas (cliente_id, numero_cuenta, saldo, estado)\nVALUES (1, '00010001', 1500, 'ACTIVA');",
+    "objetivos": [
+      {
+        "descripcion": "Crear relaciones y restricciones y materializar el índice parcial.",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM pg_indexes WHERE schemaname=current_schema() AND indexname='idx_cuentas_activas_cliente'",
+        "filas_esperadas": [
+          [
+            "1"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Diseña la solución SQL",
+        "explicacion": "Esta misión DBA se resuelve en el tablero de bloques, ejecutando SQL real en PostgreSQL.",
+        "plantilla": "[[SELECT]] 1;"
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": false,
+    "jefe_final": false,
+    "motor": "postgres"
+  },
+  {
+    "id": 122,
+    "titulo": "JEFE FINAL: reconstrucción completa de BANCOMAX",
+    "historia": "La sede central de Bancomax abrirá su plataforma en un centro de datos nuevo. No hay tablas ni datos: la dirección te entrega el modelo empresarial del curso y te encarga levantar el banco completo, verificar sus relaciones y publicar un panel para dirección.",
+    "briefing": "Construye las cinco tablas del esquema BANCOMAX: sucursales, clientes_banco, cuentas, transacciones y prestamos. Añade claves primarias y foráneas, tipos, reglas CHECK/UNIQUE/DEFAULT e índices. Carga datos coherentes y crea una vista materializada con un CTE y una función de ventana para clasificar cuentas por sucursal.",
+    "setup_sql": "DROP SCHEMA IF EXISTS bank_m122 CASCADE;\nCREATE SCHEMA bank_m122;\nSET search_path TO bank_m122;",
+    "sql_inicial": "-- Ordena los bloques SQL y ejecuta el programa paso a paso.",
+    "xp_recompensa": 180,
+    "monedas_recompensa": 55,
+    "pistas": [
+      "Construye primero las tablas padre (sucursales y clientes_banco), después las tablas que contienen sus claves foráneas.",
+      "NUMERIC(14,2) es más adecuado que FLOAT para cantidades monetarias.",
+      "Usa CHECK para estados y rangos; NOT NULL, UNIQUE y DEFAULT para calidad de datos.",
+      "La vista materializada combina CTE, JOIN, GROUP BY, COALESCE y RANK() OVER (PARTITION BY ...)."
+    ],
+    "solucion": "CREATE TABLE sucursales (\n id_sucursal BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n nombre VARCHAR(80) NOT NULL UNIQUE,\n ciudad VARCHAR(80) NOT NULL,\n gerente VARCHAR(100),\n fecha_apertura DATE NOT NULL\n);\nCREATE TABLE clientes_banco (\n id_cliente BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n nombre VARCHAR(100) NOT NULL,\n dni VARCHAR(20) NOT NULL UNIQUE,\n email VARCHAR(150) NOT NULL UNIQUE,\n telefono VARCHAR(20),\n score_crediticio INTEGER CHECK (score_crediticio BETWEEN 0 AND 850),\n fecha_alta DATE NOT NULL DEFAULT CURRENT_DATE\n);\nCREATE TABLE cuentas (\n id_cuenta BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n id_cliente BIGINT NOT NULL REFERENCES clientes_banco(id_cliente),\n id_sucursal BIGINT NOT NULL REFERENCES sucursales(id_sucursal),\n tipo VARCHAR(10) NOT NULL CHECK (tipo IN ('ahorro','corriente','plazo')),\n moneda CHAR(3) NOT NULL DEFAULT 'EUR',\n saldo NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK (saldo >= 0),\n estado VARCHAR(10) NOT NULL DEFAULT 'activa' CHECK (estado IN ('activa','bloqueada','cerrada')),\n creada_en TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nCREATE TABLE transacciones (\n id_transaccion BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n id_cuenta BIGINT NOT NULL REFERENCES cuentas(id_cuenta),\n tipo VARCHAR(15) NOT NULL CHECK (tipo IN ('deposito','retiro','transferencia','comision')),\n monto NUMERIC(14,2) NOT NULL CHECK (monto > 0),\n cuenta_destino BIGINT REFERENCES cuentas(id_cuenta),\n descripcion VARCHAR(200),\n fecha TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nCREATE TABLE prestamos (\n id_prestamo BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n id_cliente BIGINT NOT NULL REFERENCES clientes_banco(id_cliente),\n monto NUMERIC(14,2) NOT NULL CHECK (monto > 0),\n tasa_interes NUMERIC(5,2) NOT NULL CHECK (tasa_interes BETWEEN 0 AND 100),\n plazos INTEGER NOT NULL CHECK (plazos > 0),\n pagado NUMERIC(14,2) NOT NULL DEFAULT 0,\n estado VARCHAR(12) NOT NULL DEFAULT 'vigente' CHECK (estado IN ('vigente','pagado','moroso','cancelado'))\n);\nCREATE INDEX idx_cuentas_cliente ON cuentas(id_cliente);\nCREATE INDEX idx_trans_cuenta_fecha ON transacciones(id_cuenta,fecha DESC);\nCREATE INDEX idx_prestamos_cliente ON prestamos(id_cliente);\nINSERT INTO sucursales (nombre,ciudad,gerente,fecha_apertura) VALUES\n('Centro','San Juan','Eva Mar','2018-01-10'),('Norte','Bayamon','Leo Paz','2020-06-15'),('Sur','Ponce','Mia Sol','2019-03-20');\nINSERT INTO clientes_banco (nombre,dni,email,telefono,score_crediticio) VALUES\n('Mara Vega','DOC-001','mara@bancomax.test','787-555-0101',780),\n('Joel Cruz','DOC-002','joel@bancomax.test','787-555-0102',620),\n('Nora Gil','DOC-003','nora@bancomax.test','787-555-0103',480),\n('Luis Pena','DOC-004','luis@bancomax.test','787-555-0104',710);\nINSERT INTO cuentas (id_cliente,id_sucursal,tipo,moneda,saldo,estado) VALUES\n(1,1,'ahorro','EUR',1200,'activa'),(1,2,'corriente','EUR',700,'activa'),\n(2,1,'corriente','EUR',800,'activa'),(3,3,'ahorro','EUR',400,'bloqueada'),\n(4,2,'plazo','EUR',1000,'activa');\nINSERT INTO transacciones (id_cuenta,tipo,monto,cuenta_destino,descripcion) VALUES\n(1,'deposito',200,NULL,'Ingreso inicial'),(1,'retiro',50,NULL,'Pago servicio'),\n(2,'transferencia',100,3,'Transferencia interna'),(3,'deposito',100,NULL,'Ingreso efectivo'),\n(4,'comision',15,NULL,'Comision mensual'),(5,'deposito',300,NULL,'Aporte plazo');\nINSERT INTO prestamos (id_cliente,monto,tasa_interes,plazos,pagado,estado) VALUES\n(1,5000,5.5,24,1200,'vigente'),(3,3000,8.2,36,400,'moroso');\nCREATE MATERIALIZED VIEW panel_control AS\nWITH resumen AS (\n SELECT c.id_cuenta, cl.nombre AS cliente, s.nombre AS sucursal,\n        c.saldo, c.estado, COALESCE(SUM(t.monto),0) AS volumen_movimientos\n FROM cuentas c\n JOIN clientes_banco cl ON cl.id_cliente=c.id_cliente\n JOIN sucursales s ON s.id_sucursal=c.id_sucursal\n LEFT JOIN transacciones t ON t.id_cuenta=c.id_cuenta\n GROUP BY c.id_cuenta,cl.nombre,s.nombre,c.saldo,c.estado\n)\nSELECT id_cuenta,cliente,sucursal,saldo,estado,volumen_movimientos,\n       RANK() OVER (PARTITION BY sucursal ORDER BY saldo DESC) AS rango_sucursal\nFROM resumen;\nREFRESH MATERIALIZED VIEW panel_control;",
+    "objetivos": [
+      {
+        "descripcion": "Deben existir las cinco tablas esenciales del esquema BANCOMAX",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=current_schema() AND table_name IN ('sucursales','clientes_banco','cuentas','transacciones','prestamos')",
+        "filas_esperadas": [
+          [
+            "5"
+          ]
+        ],
+        "orden_exacto": false
+      },
+      {
+        "descripcion": "El panel debe incluir las cinco cuentas registradas",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM panel_control",
+        "filas_esperadas": [
+          [
+            "5"
+          ]
+        ],
+        "orden_exacto": false
+      },
+      {
+        "descripcion": "La suma de saldos del panel debe cuadrar con las cuentas",
+        "tipo": "verificacion",
+        "check_sql": "SELECT SUM(saldo) FROM panel_control",
+        "filas_esperadas": [
+          [
+            "4100"
+          ]
+        ],
+        "orden_exacto": false
+      },
+      {
+        "descripcion": "Los tres índices de acceso deben estar creados",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM pg_indexes WHERE schemaname=current_schema() AND indexname IN ('idx_cuentas_cliente','idx_trans_cuenta_fecha','idx_prestamos_cliente')",
+        "filas_esperadas": [
+          [
+            "3"
+          ]
+        ],
+        "orden_exacto": false
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Diseña la solución SQL",
+        "explicacion": "Esta misión DBA se resuelve en el tablero de bloques, ejecutando SQL real en PostgreSQL.",
+        "plantilla": "[[SELECT]] 1;"
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": false,
+    "jefe_final": true,
+    "motor": "postgres"
+  },
+  {
+    "id": 123,
+    "titulo": "Contrato: deduplicación con ON CONFLICT",
+    "historia": "Un proveedor reenvió el mismo alta de cliente. Debes hacer que la importación pueda repetirse sin duplicar personas.",
+    "briefing": "Aplica una clave natural y una inserción idempotente con ON CONFLICT DO NOTHING.",
+    "setup_sql": "DROP SCHEMA IF EXISTS bank_m123 CASCADE;\nCREATE SCHEMA bank_m123;\nSET search_path TO bank_m123;",
+    "sql_inicial": "-- Ordena los bloques SQL y ejecuta el programa paso a paso.",
+    "xp_recompensa": 45,
+    "monedas_recompensa": 18,
+    "pistas": [
+      "Identifica qué objeto SQL o metadato del catálogo de PostgreSQL demuestra que resolviste el incidente.",
+      "Prueba la operación en un esquema aislado y verifica el resultado con SELECT."
+    ],
+    "solucion": "CREATE TABLE clientes (\n    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    documento TEXT NOT NULL UNIQUE,\n    nombre TEXT NOT NULL\n);\nINSERT INTO clientes (documento, nombre) VALUES ('D-1','Ana Sol');\nINSERT INTO clientes (documento, nombre) VALUES ('D-1','Ana Sol')\nON CONFLICT (documento) DO NOTHING;",
+    "objetivos": [
+      {
+        "descripcion": "Conservar una única fila para el documento repetido.",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM clientes WHERE documento='D-1'",
+        "filas_esperadas": [
+          [
+            "1"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Diseña la solución SQL",
+        "explicacion": "Esta misión DBA se resuelve en el tablero de bloques, ejecutando SQL real en PostgreSQL.",
+        "plantilla": "[[SELECT]] 1;"
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": true,
+    "jefe_final": false,
+    "motor": "postgres"
+  },
+  {
+    "id": 124,
+    "titulo": "Contrato: alerta de saldo mínimo",
+    "historia": "El motor de monitorización debe detectar cuentas por debajo del umbral y dejar una vista que consuma el equipo de riesgo.",
+    "briefing": "Clasifica saldos mediante CASE y publica una vista de alertas.",
+    "setup_sql": "DROP SCHEMA IF EXISTS bank_m124 CASCADE;\nCREATE SCHEMA bank_m124;\nSET search_path TO bank_m124;",
+    "sql_inicial": "-- Ordena los bloques SQL y ejecuta el programa paso a paso.",
+    "xp_recompensa": 48,
+    "monedas_recompensa": 18,
+    "pistas": [
+      "Identifica qué objeto SQL o metadato del catálogo de PostgreSQL demuestra que resolviste el incidente.",
+      "Prueba la operación en un esquema aislado y verifica el resultado con SELECT."
+    ],
+    "solucion": "CREATE TABLE cuentas (\n    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    titular TEXT NOT NULL,\n    saldo NUMERIC(14,2) NOT NULL\n);\nINSERT INTO cuentas (titular, saldo) VALUES ('Nora', 20), ('Luis', 900), ('Paz', 75);\nCREATE VIEW alertas_saldo AS\nSELECT id, titular, saldo,\n       CASE WHEN saldo < 50 THEN 'CRITICO' ELSE 'REVISION' END AS prioridad\nFROM cuentas\nWHERE saldo < 100;",
+    "objetivos": [
+      {
+        "descripcion": "Detectar las dos cuentas inferiores a 100.",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM alertas_saldo",
+        "filas_esperadas": [
+          [
+            "2"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Diseña la solución SQL",
+        "explicacion": "Esta misión DBA se resuelve en el tablero de bloques, ejecutando SQL real en PostgreSQL.",
+        "plantilla": "[[SELECT]] 1;"
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": true,
+    "jefe_final": false,
+    "motor": "postgres"
+  },
+  {
+    "id": 125,
+    "titulo": "Contrato: transferencias idempotentes",
+    "historia": "Un mensaje de transferencia llegó dos veces desde el canal digital. La segunda entrega no debe duplicar el movimiento.",
+    "briefing": "Usa una referencia de idempotencia única y ON CONFLICT para evitar el doble registro.",
+    "setup_sql": "DROP SCHEMA IF EXISTS bank_m125 CASCADE;\nCREATE SCHEMA bank_m125;\nSET search_path TO bank_m125;",
+    "sql_inicial": "-- Ordena los bloques SQL y ejecuta el programa paso a paso.",
+    "xp_recompensa": 52,
+    "monedas_recompensa": 20,
+    "pistas": [
+      "Identifica qué objeto SQL o metadato del catálogo de PostgreSQL demuestra que resolviste el incidente.",
+      "Prueba la operación en un esquema aislado y verifica el resultado con SELECT."
+    ],
+    "solucion": "CREATE TABLE transferencias (\n    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    clave_idempotencia TEXT NOT NULL UNIQUE,\n    cuenta_origen BIGINT NOT NULL,\n    cuenta_destino BIGINT NOT NULL,\n    importe NUMERIC(14,2) NOT NULL CHECK (importe > 0)\n);\nINSERT INTO transferencias (clave_idempotencia, cuenta_origen, cuenta_destino, importe)\nVALUES ('TX-2026-0001', 10, 20, 150);\nINSERT INTO transferencias (clave_idempotencia, cuenta_origen, cuenta_destino, importe)\nVALUES ('TX-2026-0001', 10, 20, 150)\nON CONFLICT (clave_idempotencia) DO NOTHING;",
+    "objetivos": [
+      {
+        "descripcion": "Registrar una sola vez la transferencia repetida.",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM transferencias",
+        "filas_esperadas": [
+          [
+            "1"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Diseña la solución SQL",
+        "explicacion": "Esta misión DBA se resuelve en el tablero de bloques, ejecutando SQL real en PostgreSQL.",
+        "plantilla": "[[SELECT]] 1;"
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": true,
+    "jefe_final": false,
+    "motor": "postgres"
+  },
+  {
+    "id": 126,
+    "titulo": "Contrato: reclamaciones en JSONB",
+    "historia": "Atención al cliente recibe reclamaciones con atributos variables. Necesitas almacenar el documento y extraer el motivo con operadores JSONB.",
+    "briefing": "Crea una tabla JSONB y una vista que exponga el identificador y el motivo.",
+    "setup_sql": "DROP SCHEMA IF EXISTS bank_m126 CASCADE;\nCREATE SCHEMA bank_m126;\nSET search_path TO bank_m126;",
+    "sql_inicial": "-- Ordena los bloques SQL y ejecuta el programa paso a paso.",
+    "xp_recompensa": 55,
+    "monedas_recompensa": 21,
+    "pistas": [
+      "Identifica qué objeto SQL o metadato del catálogo de PostgreSQL demuestra que resolviste el incidente.",
+      "Prueba la operación en un esquema aislado y verifica el resultado con SELECT."
+    ],
+    "solucion": "CREATE TABLE reclamaciones (\n    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    payload JSONB NOT NULL,\n    recibido_en TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nINSERT INTO reclamaciones (payload) VALUES\n('{\"cliente\":\"Nora\",\"motivo\":\"cargo duplicado\",\"canal\":\"WEB\"}'::jsonb),\n('{\"cliente\":\"Leo\",\"motivo\":\"tarjeta retenida\",\"canal\":\"ATM\"}'::jsonb);\nCREATE VIEW bandeja_reclamaciones AS\nSELECT id, payload->>'cliente' AS cliente,\n       payload->>'motivo' AS motivo,\n       payload->>'canal' AS canal\nFROM reclamaciones;",
+    "objetivos": [
+      {
+        "descripcion": "Exponer dos reclamaciones con el motivo extraído de JSONB.",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM bandeja_reclamaciones WHERE motivo IS NOT NULL",
+        "filas_esperadas": [
+          [
+            "2"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Diseña la solución SQL",
+        "explicacion": "Esta misión DBA se resuelve en el tablero de bloques, ejecutando SQL real en PostgreSQL.",
+        "plantilla": "[[SELECT]] 1;"
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": true,
+    "jefe_final": false,
+    "motor": "postgres"
+  },
+  {
+    "id": 127,
+    "titulo": "Contrato: liquidación de cajeros",
+    "historia": "La tesorería necesita el total de efectivo por sucursal y el desglose por cajero en una sola salida.",
+    "briefing": "Utiliza GROUPING SETS para producir subtotales y total general.",
+    "setup_sql": "DROP SCHEMA IF EXISTS bank_m127 CASCADE;\nCREATE SCHEMA bank_m127;\nSET search_path TO bank_m127;",
+    "sql_inicial": "-- Ordena los bloques SQL y ejecuta el programa paso a paso.",
+    "xp_recompensa": 58,
+    "monedas_recompensa": 22,
+    "pistas": [
+      "Identifica qué objeto SQL o metadato del catálogo de PostgreSQL demuestra que resolviste el incidente.",
+      "Prueba la operación en un esquema aislado y verifica el resultado con SELECT."
+    ],
+    "solucion": "CREATE TABLE arqueos_cajero (\n    sucursal TEXT NOT NULL,\n    cajero TEXT NOT NULL,\n    efectivo NUMERIC(14,2) NOT NULL\n);\nINSERT INTO arqueos_cajero VALUES\n('CENTRO','ATM-01',500),('CENTRO','ATM-02',300),('PUERTO','ATM-03',200);\nCREATE VIEW resumen_arqueos AS\nSELECT sucursal, cajero, SUM(efectivo) AS total_efectivo,\n       GROUPING(sucursal) AS es_total_general\nFROM arqueos_cajero\nGROUP BY GROUPING SETS ((sucursal, cajero), (sucursal), ());",
+    "objetivos": [
+      {
+        "descripcion": "Calcular el total general de efectivo de los cajeros.",
+        "tipo": "verificacion",
+        "check_sql": "SELECT total_efectivo FROM resumen_arqueos WHERE es_total_general=1",
+        "filas_esperadas": [
+          [
+            "1000"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Diseña la solución SQL",
+        "explicacion": "Esta misión DBA se resuelve en el tablero de bloques, ejecutando SQL real en PostgreSQL.",
+        "plantilla": "[[SELECT]] 1;"
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": true,
+    "jefe_final": false,
+    "motor": "postgres"
+  },
+  {
+    "id": 128,
+    "titulo": "Contrato: renovación de depósitos",
+    "historia": "La mesa de inversiones debe localizar depósitos que vencen en los próximos 30 días y calcular su nueva fecha con intervalos SQL.",
+    "briefing": "Filtra por rango temporal y crea una vista de depósitos candidatos a renovación.",
+    "setup_sql": "DROP SCHEMA IF EXISTS bank_m128 CASCADE;\nCREATE SCHEMA bank_m128;\nSET search_path TO bank_m128;",
+    "sql_inicial": "-- Ordena los bloques SQL y ejecuta el programa paso a paso.",
+    "xp_recompensa": 55,
+    "monedas_recompensa": 21,
+    "pistas": [
+      "Identifica qué objeto SQL o metadato del catálogo de PostgreSQL demuestra que resolviste el incidente.",
+      "Prueba la operación en un esquema aislado y verifica el resultado con SELECT."
+    ],
+    "solucion": "CREATE TABLE depositos_plazo (\n    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    capital NUMERIC(14,2) NOT NULL,\n    vence_el DATE NOT NULL,\n    renovar BOOLEAN NOT NULL\n);\nINSERT INTO depositos_plazo (capital, vence_el, renovar) VALUES\n(1000, CURRENT_DATE + INTERVAL '10 days', TRUE),\n(2000, CURRENT_DATE + INTERVAL '60 days', TRUE),\n(500, CURRENT_DATE + INTERVAL '20 days', FALSE);\nCREATE VIEW candidatos_renovacion AS\nSELECT id, capital, vence_el, vence_el + INTERVAL '1 year' AS nueva_fecha\nFROM depositos_plazo\nWHERE renovar AND vence_el BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '30 days';",
+    "objetivos": [
+      {
+        "descripcion": "Seleccionar únicamente el depósito que cumple fecha y consentimiento.",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM candidatos_renovacion",
+        "filas_esperadas": [
+          [
+            "1"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Diseña la solución SQL",
+        "explicacion": "Esta misión DBA se resuelve en el tablero de bloques, ejecutando SQL real en PostgreSQL.",
+        "plantilla": "[[SELECT]] 1;"
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": true,
+    "jefe_final": false,
+    "motor": "postgres"
+  },
+  {
+    "id": 129,
+    "titulo": "Contrato: analítica por canal con FILTER",
+    "historia": "El director digital quiere ver en una fila las operaciones por canal y cuántas fueron rechazadas.",
+    "briefing": "Usa agregaciones FILTER para construir métricas condicionales sin varias consultas.",
+    "setup_sql": "DROP SCHEMA IF EXISTS bank_m129 CASCADE;\nCREATE SCHEMA bank_m129;\nSET search_path TO bank_m129;",
+    "sql_inicial": "-- Ordena los bloques SQL y ejecuta el programa paso a paso.",
+    "xp_recompensa": 58,
+    "monedas_recompensa": 22,
+    "pistas": [
+      "Identifica qué objeto SQL o metadato del catálogo de PostgreSQL demuestra que resolviste el incidente.",
+      "Prueba la operación en un esquema aislado y verifica el resultado con SELECT."
+    ],
+    "solucion": "CREATE TABLE actividad_canal (\n    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    canal TEXT NOT NULL,\n    estado TEXT NOT NULL\n);\nINSERT INTO actividad_canal (canal, estado) VALUES\n('WEB','OK'),('WEB','RECHAZADA'),('WEB','OK'),('MOVIL','OK'),('ATM','RECHAZADA');\nCREATE VIEW metricas_canales AS\nSELECT canal,\n       COUNT(*) AS operaciones,\n       COUNT(*) FILTER (WHERE estado='RECHAZADA') AS rechazadas\nFROM actividad_canal\nGROUP BY canal;",
+    "objetivos": [
+      {
+        "descripcion": "Contar una operación rechazada en el canal WEB.",
+        "tipo": "verificacion",
+        "check_sql": "SELECT rechazadas FROM metricas_canales WHERE canal='WEB'",
+        "filas_esperadas": [
+          [
+            "1"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Diseña la solución SQL",
+        "explicacion": "Esta misión DBA se resuelve en el tablero de bloques, ejecutando SQL real en PostgreSQL.",
+        "plantilla": "[[SELECT]] 1;"
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": true,
+    "jefe_final": false,
+    "motor": "postgres"
+  },
+  {
+    "id": 130,
+    "titulo": "Contrato: revisión de usuarios inactivos",
+    "historia": "Seguridad solicita localizar usuarios sin actividad reciente y moverlos a revisión sin bloquear los que iniciaron sesión recientemente.",
+    "briefing": "Aplica UPDATE con intervalo y RETURNING para observar las filas modificadas.",
+    "setup_sql": "DROP SCHEMA IF EXISTS bank_m130 CASCADE;\nCREATE SCHEMA bank_m130;\nSET search_path TO bank_m130;",
+    "sql_inicial": "-- Ordena los bloques SQL y ejecuta el programa paso a paso.",
+    "xp_recompensa": 60,
+    "monedas_recompensa": 23,
+    "pistas": [
+      "Identifica qué objeto SQL o metadato del catálogo de PostgreSQL demuestra que resolviste el incidente.",
+      "Prueba la operación en un esquema aislado y verifica el resultado con SELECT."
+    ],
+    "solucion": "CREATE TABLE usuarios (\n    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    usuario TEXT NOT NULL,\n    estado TEXT NOT NULL,\n    ultimo_acceso DATE NOT NULL\n);\nINSERT INTO usuarios (usuario, estado, ultimo_acceso) VALUES\n('u_antiguo','ACTIVO', DATE '2024-01-01'),\n('u_reciente','ACTIVO', CURRENT_DATE - 30);\nUPDATE usuarios\nSET estado='REVISION'\nWHERE ultimo_acceso < CURRENT_DATE - INTERVAL '365 days'\nRETURNING id, usuario, estado;",
+    "objetivos": [
+      {
+        "descripcion": "Pasar a revisión solo al usuario con más de un año de inactividad.",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM usuarios WHERE estado='REVISION'",
+        "filas_esperadas": [
+          [
+            "1"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Diseña la solución SQL",
+        "explicacion": "Esta misión DBA se resuelve en el tablero de bloques, ejecutando SQL real en PostgreSQL.",
+        "plantilla": "[[SELECT]] 1;"
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": true,
+    "jefe_final": false,
+    "motor": "postgres"
+  },
+  {
+    "id": 131,
+    "titulo": "Contrato: ciclo de vida de cheques",
+    "historia": "Un cheque no puede pasar directamente de emitido a cobrado sin registrar su estado. Refuerza el modelo con restricciones y un historial.",
+    "briefing": "Define un CHECK de estados, una clave única y registra el evento de cobro.",
+    "setup_sql": "DROP SCHEMA IF EXISTS bank_m131 CASCADE;\nCREATE SCHEMA bank_m131;\nSET search_path TO bank_m131;",
+    "sql_inicial": "-- Ordena los bloques SQL y ejecuta el programa paso a paso.",
+    "xp_recompensa": 60,
+    "monedas_recompensa": 23,
+    "pistas": [
+      "Identifica qué objeto SQL o metadato del catálogo de PostgreSQL demuestra que resolviste el incidente.",
+      "Prueba la operación en un esquema aislado y verifica el resultado con SELECT."
+    ],
+    "solucion": "CREATE TABLE cheques (\n    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    numero TEXT NOT NULL UNIQUE,\n    estado TEXT NOT NULL CHECK (estado IN ('EMITIDO','EN_PROCESO','COBRADO','ANULADO')),\n    importe NUMERIC(14,2) NOT NULL CHECK (importe > 0)\n);\nCREATE TABLE historial_cheques (\n    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    cheque_id BIGINT NOT NULL REFERENCES cheques(id),\n    estado TEXT NOT NULL,\n    registrado_en TIMESTAMPTZ NOT NULL DEFAULT now()\n);\nINSERT INTO cheques (numero, estado, importe) VALUES ('CH-01','EMITIDO',100);\nUPDATE cheques SET estado='COBRADO' WHERE numero='CH-01';\nINSERT INTO historial_cheques (cheque_id, estado) SELECT id, estado FROM cheques WHERE numero='CH-01';",
+    "objetivos": [
+      {
+        "descripcion": "Conservar el cheque cobrado y su evento de historial.",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM historial_cheques WHERE estado='COBRADO'",
+        "filas_esperadas": [
+          [
+            "1"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Diseña la solución SQL",
+        "explicacion": "Esta misión DBA se resuelve en el tablero de bloques, ejecutando SQL real en PostgreSQL.",
+        "plantilla": "[[SELECT]] 1;"
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": true,
+    "jefe_final": false,
+    "motor": "postgres"
+  },
+  {
+    "id": 132,
+    "titulo": "Contrato: riesgo de crédito con ventanas",
+    "historia": "Riesgo necesita comparar la deuda de cada solicitante con el promedio de su segmento y ordenar casos por carga financiera.",
+    "briefing": "Combina CTE, AVG OVER y RANK para producir un conjunto de revisión.",
+    "setup_sql": "DROP SCHEMA IF EXISTS bank_m132 CASCADE;\nCREATE SCHEMA bank_m132;\nSET search_path TO bank_m132;",
+    "sql_inicial": "-- Ordena los bloques SQL y ejecuta el programa paso a paso.",
+    "xp_recompensa": 65,
+    "monedas_recompensa": 24,
+    "pistas": [
+      "Identifica qué objeto SQL o metadato del catálogo de PostgreSQL demuestra que resolviste el incidente.",
+      "Prueba la operación en un esquema aislado y verifica el resultado con SELECT."
+    ],
+    "solucion": "CREATE TABLE solicitudes_credito (\n    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    segmento TEXT NOT NULL,\n    ingresos NUMERIC(14,2) NOT NULL,\n    deuda NUMERIC(14,2) NOT NULL\n);\nINSERT INTO solicitudes_credito (segmento, ingresos, deuda) VALUES\n('A',3000,500),('A',2500,1800),('A',4000,600),('B',2000,1500);\nCREATE VIEW analisis_riesgo AS\nWITH ratios AS (\n    SELECT id, segmento, ingresos, deuda,\n           deuda / NULLIF(ingresos,0) AS ratio_deuda,\n           AVG(deuda / NULLIF(ingresos,0)) OVER (PARTITION BY segmento) AS media_segmento\n    FROM solicitudes_credito\n)\nSELECT id, segmento, ratio_deuda, media_segmento,\n       RANK() OVER (PARTITION BY segmento ORDER BY ratio_deuda DESC) AS puesto\nFROM ratios;",
+    "objetivos": [
+      {
+        "descripcion": "Identificar los dos casos cuyo ratio de deuda supera 0.5.",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM analisis_riesgo WHERE ratio_deuda > 0.5",
+        "filas_esperadas": [
+          [
+            "2"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Diseña la solución SQL",
+        "explicacion": "Esta misión DBA se resuelve en el tablero de bloques, ejecutando SQL real en PostgreSQL.",
+        "plantilla": "[[SELECT]] 1;"
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": true,
+    "jefe_final": false,
+    "motor": "postgres"
+  },
+  {
+    "id": 133,
+    "titulo": "Contrato: archivo histórico particionado",
+    "historia": "La tabla de operaciones crece cada mes. Separa el histórico por año para mejorar mantenimiento y consultas por periodo.",
+    "briefing": "Crea una tabla particionada por rango, añade una partición histórica y carga los movimientos.",
+    "setup_sql": "DROP SCHEMA IF EXISTS bank_m133 CASCADE;\nCREATE SCHEMA bank_m133;\nSET search_path TO bank_m133;",
+    "sql_inicial": "-- Ordena los bloques SQL y ejecuta el programa paso a paso.",
+    "xp_recompensa": 70,
+    "monedas_recompensa": 26,
+    "pistas": [
+      "Identifica qué objeto SQL o metadato del catálogo de PostgreSQL demuestra que resolviste el incidente.",
+      "Prueba la operación en un esquema aislado y verifica el resultado con SELECT."
+    ],
+    "solucion": "CREATE TABLE operaciones (\n    id BIGINT NOT NULL,\n    fecha DATE NOT NULL,\n    importe NUMERIC(14,2) NOT NULL,\n    PRIMARY KEY (id, fecha)\n) PARTITION BY RANGE (fecha);\nCREATE TABLE operaciones_2022 PARTITION OF operaciones\nFOR VALUES FROM ('2022-01-01') TO ('2023-01-01');\nCREATE TABLE operaciones_2026 PARTITION OF operaciones\nFOR VALUES FROM ('2026-01-01') TO ('2027-01-01');\nINSERT INTO operaciones (id, fecha, importe) VALUES\n(1,'2022-02-01',10),(2,'2026-04-01',20);\nCREATE INDEX idx_operaciones_fecha ON operaciones (fecha);",
+    "objetivos": [
+      {
+        "descripcion": "Guardar una fila en la partición 2022 y otra en 2026.",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM operaciones_2022",
+        "filas_esperadas": [
+          [
+            "1"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Diseña la solución SQL",
+        "explicacion": "Esta misión DBA se resuelve en el tablero de bloques, ejecutando SQL real en PostgreSQL.",
+        "plantilla": "[[SELECT]] 1;"
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": true,
+    "jefe_final": false,
+    "motor": "postgres"
+  },
+  {
+    "id": 134,
+    "titulo": "Contrato: control de calidad de lotes",
+    "historia": "Un archivo contiene referencias vacías y valores repetidos. Procesa solo filas válidas, rechaza las inválidas y devuelve lo que fue aceptado.",
+    "briefing": "Usa CTE, INSERT SELECT, ON CONFLICT y RETURNING como flujo de ingestión seguro.",
+    "setup_sql": "DROP SCHEMA IF EXISTS bank_m134 CASCADE;\nCREATE SCHEMA bank_m134;\nSET search_path TO bank_m134;",
+    "sql_inicial": "-- Ordena los bloques SQL y ejecuta el programa paso a paso.",
+    "xp_recompensa": 75,
+    "monedas_recompensa": 28,
+    "pistas": [
+      "Identifica qué objeto SQL o metadato del catálogo de PostgreSQL demuestra que resolviste el incidente.",
+      "Prueba la operación en un esquema aislado y verifica el resultado con SELECT."
+    ],
+    "solucion": "CREATE TABLE lote_entrada (\n    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    referencia TEXT,\n    importe NUMERIC(14,2)\n);\nCREATE TABLE lote_aceptado (\n    referencia TEXT PRIMARY KEY,\n    importe NUMERIC(14,2) NOT NULL\n);\nCREATE TABLE lote_rechazado (\n    id BIGINT PRIMARY KEY,\n    referencia TEXT,\n    motivo TEXT NOT NULL\n);\nINSERT INTO lote_entrada (referencia, importe) VALUES ('A-1',20),('',30),('C-3',40),('A-1',20);\nWITH validos AS (\n    SELECT DISTINCT ON (referencia) referencia, importe\n    FROM lote_entrada\n    WHERE NULLIF(TRIM(referencia),'') IS NOT NULL AND importe > 0\n    ORDER BY referencia, id DESC\n)\nINSERT INTO lote_aceptado (referencia, importe)\nSELECT referencia, importe FROM validos WHERE true\nON CONFLICT (referencia) DO UPDATE SET importe=EXCLUDED.importe;\nINSERT INTO lote_rechazado (id, referencia, motivo)\nSELECT id, referencia, 'REFERENCIA_VACIA'\nFROM lote_entrada\nWHERE NULLIF(TRIM(referencia),'') IS NULL;",
+    "objetivos": [
+      {
+        "descripcion": "Aceptar dos referencias únicas y registrar una fila inválida.",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM lote_rechazado",
+        "filas_esperadas": [
+          [
+            "1"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "",
+    "guiado": [
+      {
+        "titulo": "Diseña la solución SQL",
+        "explicacion": "Esta misión DBA se resuelve en el tablero de bloques, ejecutando SQL real en PostgreSQL.",
+        "plantilla": "[[SELECT]] 1;"
+      }
+    ],
+    "campana": "banco",
+    "aleatoria": true,
+    "jefe_final": false,
+    "motor": "postgres",
+    "catalogo_completo": true
+  }
+]

@@ -1,0 +1,778 @@
+[
+  {
+    "id": 1,
+    "titulo": "Tu primera tabla",
+    "historia": "Primer día en Bancomax. El director de RRHH te lanza un cuaderno vacío: «En este banco no apuntamos nada a mano. Crea la plantilla de empleados TÚ mismo, en SQL, o no cobras».",
+    "briefing": "La base de datos está VACÍA. Tu tarea:\n1. Crea una tabla 'empleados' con las columnas:\n   id INTEGER PRIMARY KEY, nombre TEXT NOT NULL, salario REAL NOT NULL.\n2. Inserta exactamente 3 empleados:\n   (1, 'Ana Torres', 3200) · (2, 'Luis Gomez', 2850) · (3, 'Marta Ruiz', 3540).\nPulsa EJECUTAR tras escribir tu SQL y mira cómo la base reacciona en vivo.",
+    "setup_sql": "-- Mision 1: la base de datos empieza vacia",
+    "sql_inicial": "-- Pista de estructura:\n-- CREATE TABLE empleados (...);\n-- INSERT INTO empleados VALUES (...);",
+    "xp_recompensa": 40,
+    "monedas_recompensa": 25,
+    "pistas": [
+      "CREATE TABLE empleados (id INTEGER PRIMARY KEY, nombre TEXT NOT NULL, salario REAL NOT NULL); crea la plantilla.",
+      "Cada INSERT agrega UNA fila: INSERT INTO empleados VALUES (1, 'Ana Torres', 3200);. Repite para Luis y Marta.",
+      "Los textos van entre comillas simples: 'Ana Torres'. Los números, sin comillas: 3200."
+    ],
+    "solucion": "CREATE TABLE empleados (\n  id INTEGER PRIMARY KEY,\n  nombre TEXT NOT NULL,\n  salario REAL NOT NULL\n);\n\nINSERT INTO empleados VALUES (1, 'Ana Torres', 3200);\nINSERT INTO empleados VALUES (2, 'Luis Gomez', 2850);\nINSERT INTO empleados VALUES (3, 'Marta Ruiz', 3540);",
+    "objetivos": [
+      {
+        "descripcion": "La tabla 'empleados' existe en la base de datos",
+        "tipo": "verificacion",
+        "check_sql": "SELECT name FROM sqlite_master WHERE type='table' AND name='empleados'",
+        "filas_esperadas": [
+          [
+            "empleados"
+          ]
+        ]
+      },
+      {
+        "descripcion": "La tabla tiene exactamente 3 empleados",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM empleados",
+        "filas_esperadas": [
+          [
+            "3"
+          ]
+        ]
+      },
+      {
+        "descripcion": "Ana Torres (id=1) está registrada con salario 3200",
+        "tipo": "verificacion",
+        "check_sql": "SELECT nombre, salario FROM empleados WHERE id = 1",
+        "filas_esperadas": [
+          [
+            "Ana Torres",
+            "3200"
+          ]
+        ]
+      },
+      {
+        "descripcion": "Luis Gomez y Marta Ruiz están con sus salarios correctos (por id)",
+        "tipo": "verificacion",
+        "check_sql": "SELECT nombre, salario FROM empleados WHERE id > 1 ORDER BY id",
+        "orden_exacto": true,
+        "filas_esperadas": [
+          [
+            "Luis Gomez",
+            "2850"
+          ],
+          [
+            "Marta Ruiz",
+            "3540"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "-- Carga masiva de la central: lote CSV del turno (zona de staging)\nCREATE TABLE IF NOT EXISTS staging_lotes (\n  id INTEGER PRIMARY KEY,\n  origen TEXT NOT NULL,\n  registro TEXT NOT NULL,\n  bultos INTEGER NOT NULL\n);\nINSERT INTO staging_lotes VALUES (1, 'sucursal-norte', 'lote-1-A', 12);\nINSERT INTO staging_lotes VALUES (2, 'sucursal-sur', 'lote-1-B', 7);\nINSERT INTO staging_lotes VALUES (3, 'oficina-central', 'lote-1-C', 23);\nINSERT INTO staging_lotes VALUES (4, 'sucursal-este', 'lote-1-D', 15);",
+    "guiado": [
+      {
+        "titulo": "Crear la tabla",
+        "explicacion": "CREATE TABLE nombre (columna TIPO restricciones, ...) define la estructura. PRIMARY KEY identifica cada fila de forma única y NOT NULL prohíbe dejar el campo vacío. Tipos: INTEGER (enteros), TEXT (texto), REAL (decimales).",
+        "plantilla": "[[CREATE TABLE]] empleados (\n  id [[INTEGER PRIMARY KEY]],\n  nombre TEXT [[NOT NULL]],\n  salario [[REAL]] NOT NULL\n);"
+      },
+      {
+        "titulo": "Insertar a Ana",
+        "explicacion": "INSERT INTO tabla VALUES (...) añade UNA fila con los valores en el mismo orden que las columnas. El texto va entre comillas simples; los números, sin comillas.",
+        "plantilla": "[[INSERT INTO]] empleados [[VALUES]] (1, [['Ana Torres'|\"Ana Torres\"]], 3200);"
+      },
+      {
+        "titulo": "Insertar a Luis",
+        "explicacion": "Mismo patrón: id, nombre (texto entre comillas) y salario (número).",
+        "plantilla": "INSERT INTO empleados VALUES ([[2]], [['Luis Gomez'|\"Luis Gomez\"]], [[2850]]);"
+      },
+      {
+        "titulo": "Insertar a Marta",
+        "explicacion": "Ahora casi todo es tuyo: acuérdate del nombre de la tabla y de las comillas.",
+        "plantilla": "INSERT INTO [[empleados]] VALUES (3, [['Marta Ruiz'|\"Marta Ruiz\"]], [[3540]]);"
+      },
+      {
+        "titulo": "Comprobar la tabla",
+        "explicacion": "SELECT * FROM tabla muestra todas las columnas (*) de todas las filas. Es la forma de ver qué hay dentro.",
+        "plantilla": "[[SELECT]] [[*]] [[FROM]] empleados;"
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "titulo": "SELECT: leer la base",
+    "historia": "El área de riesgos necesita radiografiar a los clientes antes de la junta de accionistas. Tu jefe dice: «SELECT es el 80% de tu trabajo. Quien no sabe leer datos, no sirve».",
+    "briefing": "Ya existe la tabla clientes (id, nombre, ciudad, saldo) con 8 registros.\nEscribe consultas SELECT que devuelvan EXACTAMENTE los datos de cada objetivo.\nLos objetivos marcados 'en orden' exigen usar ORDER BY correctamente.",
+    "setup_sql": "CREATE TABLE clientes (\n  id INTEGER PRIMARY KEY,\n  nombre TEXT NOT NULL,\n  ciudad TEXT NOT NULL,\n  saldo REAL NOT NULL\n);\nINSERT INTO clientes VALUES (1,'Ana Torres','Madrid',5200);\nINSERT INTO clientes VALUES (2,'Bruno Diaz','Barcelona',4300);\nINSERT INTO clientes VALUES (3,'Carla Ruiz','Madrid',6100);\nINSERT INTO clientes VALUES (4,'Diego Paz','Valencia',1500);\nINSERT INTO clientes VALUES (5,'Elena Gil','Madrid',4800);\nINSERT INTO clientes VALUES (6,'Fabio Soto','Sevilla',9900);\nINSERT INTO clientes VALUES (7,'Gina Vela','Barcelona',2750);\nINSERT INTO clientes VALUES (8,'Hugo Rios','Valencia',7400);",
+    "sql_inicial": "-- Empieza así:\n-- SELECT * FROM clientes;\n-- y luego afina con WHERE / ORDER BY / LIMIT",
+    "xp_recompensa": 45,
+    "monedas_recompensa": 25,
+    "pistas": [
+      "Filtrar por ciudad: WHERE ciudad = 'Madrid'.",
+      "Los 3 mayores saldos: ORDER BY saldo DESC LIMIT 3.",
+      "Mayor o igual se escribe >= y el orden alfabético se logra con ORDER BY nombre (ASC es el valor por defecto)."
+    ],
+    "solucion": "SELECT nombre FROM clientes WHERE ciudad = 'Madrid';\n\nSELECT nombre, saldo FROM clientes ORDER BY saldo DESC LIMIT 3;\n\nSELECT nombre, ciudad FROM clientes WHERE saldo >= 5000 ORDER BY nombre;",
+    "objetivos": [
+      {
+        "descripcion": "Obtén el nombre de los clientes de Madrid",
+        "tipo": "consulta",
+        "orden_exacto": false,
+        "filas_esperadas": [
+          [
+            "Ana Torres"
+          ],
+          [
+            "Carla Ruiz"
+          ],
+          [
+            "Elena Gil"
+          ]
+        ]
+      },
+      {
+        "descripcion": "Los 3 clientes con mayor saldo: nombre y saldo, del mayor al menor",
+        "tipo": "consulta",
+        "orden_exacto": true,
+        "filas_esperadas": [
+          [
+            "Fabio Soto",
+            "9900"
+          ],
+          [
+            "Hugo Rios",
+            "7400"
+          ],
+          [
+            "Carla Ruiz",
+            "6100"
+          ]
+        ]
+      },
+      {
+        "descripcion": "Nombre y ciudad de clientes con saldo >= 5000, ordenados alfabéticamente",
+        "tipo": "consulta",
+        "orden_exacto": true,
+        "filas_esperadas": [
+          [
+            "Ana Torres",
+            "Madrid"
+          ],
+          [
+            "Carla Ruiz",
+            "Madrid"
+          ],
+          [
+            "Fabio Soto",
+            "Sevilla"
+          ],
+          [
+            "Hugo Rios",
+            "Valencia"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "-- Carga masiva de la central: lote CSV del turno (zona de staging)\nCREATE TABLE IF NOT EXISTS staging_lotes (\n  id INTEGER PRIMARY KEY,\n  origen TEXT NOT NULL,\n  registro TEXT NOT NULL,\n  bultos INTEGER NOT NULL\n);\nINSERT INTO staging_lotes VALUES (1, 'sucursal-norte', 'lote-2-A', 12);\nINSERT INTO staging_lotes VALUES (2, 'sucursal-sur', 'lote-2-B', 7);\nINSERT INTO staging_lotes VALUES (3, 'oficina-central', 'lote-2-C', 23);\nINSERT INTO staging_lotes VALUES (4, 'sucursal-este', 'lote-2-D', 15);",
+    "guiado": [
+      {
+        "titulo": "Filtrar con WHERE",
+        "explicacion": "SELECT columnas FROM tabla WHERE condición; devuelve solo las filas que cumplen la condición. Comparar con texto exige comillas simples.",
+        "plantilla": "[[SELECT]] nombre [[FROM]] clientes [[WHERE]] ciudad = [['Madrid'|\"Madrid\"]];"
+      },
+      {
+        "titulo": "Ordenar y limitar",
+        "explicacion": "ORDER BY columna ordena el resultado (ASC = ascendente, por defecto; DESC = descendente). LIMIT n devuelve solo las n primeras filas.",
+        "plantilla": "SELECT nombre, saldo FROM clientes [[ORDER BY]] saldo [[DESC]] [[LIMIT 3]];"
+      },
+      {
+        "titulo": "Filtro + orden",
+        "explicacion": "El orden de las cláusulas importa: SELECT, FROM, WHERE, ORDER BY. Operadores de comparación: =  <>  <  >  <=  >=",
+        "plantilla": "SELECT nombre, ciudad FROM clientes [[WHERE]] saldo [[>=]] 5000 [[ORDER BY]] nombre;"
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "titulo": "Filtrar como un profesional",
+    "historia": "Compras (procurement) envió un catálogo lleno de errores y medias verdades. Necesitan recortes quirúrgicos del inventario: solo Laptops baratas, solo lo que lleve 'Pro' en el nombre, solo lo agotado o regalado.",
+    "briefing": "Ya existe la tabla productos (id, nombre, categoria, precio, stock) con 12 registros.\nEscribe 3 consultas con WHERE combinado: comparaciones, LIKE y OR.",
+    "setup_sql": "CREATE TABLE productos (\n  id INTEGER PRIMARY KEY,\n  nombre TEXT NOT NULL,\n  categoria TEXT NOT NULL,\n  precio REAL NOT NULL,\n  stock INTEGER NOT NULL\n);\nINSERT INTO productos VALUES (1,'Laptop ProBook 14','Laptops',1450.50,8);\nINSERT INTO productos VALUES (2,'Laptop Ultra 15','Laptops',1899.99,3);\nINSERT INTO productos VALUES (3,'Laptop Air Pro 13','Laptops',1299.00,0);\nINSERT INTO productos VALUES (4,'Mouse Inalambrico','Perifericos',25.90,120);\nINSERT INTO productos VALUES (5,'Teclado Pro Mecanico','Perifericos',89.99,45);\nINSERT INTO productos VALUES (6,'Monitor 24 pulgadas','Perifericos',159.00,30);\nINSERT INTO productos VALUES (7,'Webcam Pro HD','Perifericos',59.50,0);\nINSERT INTO productos VALUES (8,'Cable HDMI','Accesorios',12.00,200);\nINSERT INTO productos VALUES (9,'Funda Laptop 13','Accesorios',35.00,80);\nINSERT INTO productos VALUES (10,'Hub USB Pro','Accesorios',45.50,0);\nINSERT INTO productos VALUES (11,'Audifonos Basicos','Perifericos',19.99,60);\nINSERT INTO productos VALUES (12,'Adaptador USB-C','Accesorios',29.00,150);",
+    "sql_inicial": "-- Herramientas de hoy:\n-- WHERE precio < 1500\n-- WHERE nombre LIKE '%Pro%'\n-- WHERE stock = 0 OR precio < 100",
+    "xp_recompensa": 45,
+    "monedas_recompensa": 30,
+    "pistas": [
+      "LIKE '%Pro%' busca 'Pro' en cualquier parte del nombre (el % es un comodín).",
+      "OR combina dos condiciones: WHERE stock = 0 OR precio < 100.",
+      "Pide solo las columnas que te piden: SELECT nombre, precio FROM productos WHERE ..."
+    ],
+    "solucion": "SELECT nombre, precio FROM productos WHERE categoria = 'Laptops' AND precio < 1500;\n\nSELECT nombre, stock FROM productos WHERE nombre LIKE '%Pro%';\n\nSELECT nombre, categoria FROM productos WHERE stock = 0 OR precio < 100;",
+    "objetivos": [
+      {
+        "descripcion": "Nombre y precio de las Laptops que cuestan menos de 1500",
+        "tipo": "consulta",
+        "orden_exacto": false,
+        "filas_esperadas": [
+          [
+            "Laptop ProBook 14",
+            "1450.5"
+          ],
+          [
+            "Laptop Air Pro 13",
+            "1299"
+          ]
+        ]
+      },
+      {
+        "descripcion": "Nombre y stock de los productos cuyo nombre contiene 'Pro' (usa LIKE)",
+        "tipo": "consulta",
+        "orden_exacto": false,
+        "filas_esperadas": [
+          [
+            "Laptop ProBook 14",
+            "8"
+          ],
+          [
+            "Laptop Air Pro 13",
+            "0"
+          ],
+          [
+            "Teclado Pro Mecanico",
+            "45"
+          ],
+          [
+            "Webcam Pro HD",
+            "0"
+          ],
+          [
+            "Hub USB Pro",
+            "0"
+          ]
+        ]
+      },
+      {
+        "descripcion": "Nombre y categoria de productos sin stock (stock = 0) O con precio menor a 100",
+        "tipo": "consulta",
+        "orden_exacto": false,
+        "filas_esperadas": [
+          [
+            "Laptop Air Pro 13",
+            "Laptops"
+          ],
+          [
+            "Mouse Inalambrico",
+            "Perifericos"
+          ],
+          [
+            "Teclado Pro Mecanico",
+            "Perifericos"
+          ],
+          [
+            "Webcam Pro HD",
+            "Perifericos"
+          ],
+          [
+            "Cable HDMI",
+            "Accesorios"
+          ],
+          [
+            "Funda Laptop 13",
+            "Accesorios"
+          ],
+          [
+            "Hub USB Pro",
+            "Accesorios"
+          ],
+          [
+            "Audifonos Basicos",
+            "Perifericos"
+          ],
+          [
+            "Adaptador USB-C",
+            "Accesorios"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "-- Carga masiva de la central: lote CSV del turno (zona de staging)\nCREATE TABLE IF NOT EXISTS staging_lotes (\n  id INTEGER PRIMARY KEY,\n  origen TEXT NOT NULL,\n  registro TEXT NOT NULL,\n  bultos INTEGER NOT NULL\n);\nINSERT INTO staging_lotes VALUES (1, 'sucursal-norte', 'lote-3-A', 12);\nINSERT INTO staging_lotes VALUES (2, 'sucursal-sur', 'lote-3-B', 7);\nINSERT INTO staging_lotes VALUES (3, 'oficina-central', 'lote-3-C', 23);\nINSERT INTO staging_lotes VALUES (4, 'sucursal-este', 'lote-3-D', 15);",
+    "guiado": [
+      {
+        "titulo": "Combinar con AND",
+        "explicacion": "AND exige que se cumplan las DOS condiciones a la vez.",
+        "plantilla": "SELECT nombre, precio FROM productos WHERE categoria = 'Laptops' [[AND]] precio [[<]] 1500;"
+      },
+      {
+        "titulo": "Buscar con LIKE",
+        "explicacion": "LIKE busca patrones en texto: % significa 'cualquier cosa'. '%Pro%' = contiene 'Pro' en cualquier posición.",
+        "plantilla": "SELECT nombre, stock FROM productos WHERE nombre [[LIKE]] [['%Pro%']];"
+      },
+      {
+        "titulo": "Combinar con OR",
+        "explicacion": "OR basta con que se cumpla UNA de las condiciones.",
+        "plantilla": "SELECT nombre, categoria FROM productos WHERE stock = 0 [[OR]] precio < 100;"
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "titulo": "Actualizar la realidad",
+    "historia": "Auditoría externa: los sueldos de la sucursal Norte llevan meses congelados por un error de planilla, hay una baja sin procesar y datos viejos por todas partes. Tú tienes el poder de UPDATE... y el de meterla con DELETE sin WHERE.",
+    "briefing": "Ya existe la tabla empleados_banco (id, nombre, sucursal, salario) con 8 registros.\n1. Sube el salario un 10% (salario * 1.1) SOLO a la sucursal 'Norte'.\n2. Borra a Elena Gil (id = 5): es la baja pendiente.\n3. NO toques al resto: Bruno Diaz debe seguir ganando 2800.",
+    "setup_sql": "CREATE TABLE empleados_banco (\n  id INTEGER PRIMARY KEY,\n  nombre TEXT NOT NULL,\n  sucursal TEXT NOT NULL,\n  salario REAL NOT NULL\n);\nINSERT INTO empleados_banco VALUES (1,'Ana Torres','Norte',3000);\nINSERT INTO empleados_banco VALUES (2,'Bruno Diaz','Sur',2800);\nINSERT INTO empleados_banco VALUES (3,'Carla Ruiz','Norte',3500);\nINSERT INTO empleados_banco VALUES (4,'Diego Paz','Este',2400);\nINSERT INTO empleados_banco VALUES (5,'Elena Gil','Sur',2000);\nINSERT INTO empleados_banco VALUES (6,'Fabio Soto','Norte',3100);\nINSERT INTO empleados_banco VALUES (7,'Gina Vela','Este',2600);\nINSERT INTO empleados_banco VALUES (8,'Hugo Rios','Sur',2700);",
+    "sql_inicial": "-- Cuidado: UPDATE/DELETE sin WHERE arrasan TODA la tabla.\n-- UPDATE empleados_banco SET salario = salario * 1.1 WHERE ...;",
+    "xp_recompensa": 50,
+    "monedas_recompensa": 30,
+    "pistas": [
+      "UPDATE empleados_banco SET salario = salario * 1.1 WHERE sucursal = 'Norte'; — el WHERE es lo que evita el desastre.",
+      "DELETE FROM empleados_banco WHERE id = 5; borra solo a Elena.",
+      "Puedes comprobar tu trabajo con SELECT * FROM empleados_banco; antes de dar la misión por terminada."
+    ],
+    "solucion": "UPDATE empleados_banco SET salario = salario * 1.1 WHERE sucursal = 'Norte';\n\nDELETE FROM empleados_banco WHERE id = 5;",
+    "objetivos": [
+      {
+        "descripcion": "Los 3 empleados de la sucursal Norte ganan un 10% más (Ana 3300, Carla 3850, Fabio 3410)",
+        "tipo": "verificacion",
+        "check_sql": "SELECT nombre, salario FROM empleados_banco WHERE sucursal = 'Norte' ORDER BY nombre",
+        "orden_exacto": true,
+        "filas_esperadas": [
+          [
+            "Ana Torres",
+            "3300"
+          ],
+          [
+            "Carla Ruiz",
+            "3850"
+          ],
+          [
+            "Fabio Soto",
+            "3410"
+          ]
+        ]
+      },
+      {
+        "descripcion": "Elena Gil fue eliminada de la plantilla (quedan 7 empleados y 0 con ese nombre)",
+        "tipo": "verificacion",
+        "check_sql": "SELECT (SELECT COUNT(*) FROM empleados_banco), (SELECT COUNT(*) FROM empleados_banco WHERE nombre = 'Elena Gil')",
+        "filas_esperadas": [
+          [
+            "7",
+            "0"
+          ]
+        ]
+      },
+      {
+        "descripcion": "El resto quedó intacto: Bruno Diaz sigue ganando 2800",
+        "tipo": "verificacion",
+        "check_sql": "SELECT salario FROM empleados_banco WHERE nombre = 'Bruno Diaz' AND (SELECT COUNT(*) FROM empleados_banco) = 7",
+        "filas_esperadas": [
+          [
+            "2800"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "-- Carga masiva de la central: lote CSV del turno (zona de staging)\nCREATE TABLE IF NOT EXISTS staging_lotes (\n  id INTEGER PRIMARY KEY,\n  origen TEXT NOT NULL,\n  registro TEXT NOT NULL,\n  bultos INTEGER NOT NULL\n);\nINSERT INTO staging_lotes VALUES (1, 'sucursal-norte', 'lote-4-A', 12);\nINSERT INTO staging_lotes VALUES (2, 'sucursal-sur', 'lote-4-B', 7);\nINSERT INTO staging_lotes VALUES (3, 'oficina-central', 'lote-4-C', 23);\nINSERT INTO staging_lotes VALUES (4, 'sucursal-este', 'lote-4-D', 15);",
+    "guiado": [
+      {
+        "titulo": "Mirar antes de tocar",
+        "explicacion": "Antes de modificar, haz un SELECT con el mismo WHERE: verás exactamente qué filas se verán afectadas.",
+        "plantilla": "SELECT * FROM empleados_banco [[WHERE]] sucursal = [['Norte'|\"Norte\"]];"
+      },
+      {
+        "titulo": "Subir el sueldo con UPDATE",
+        "explicacion": "UPDATE tabla SET columna = nuevo_valor WHERE condición. Sin WHERE cambiarías TODAS las filas. Aquí: salario * 1.1 = +10%.",
+        "plantilla": "[[UPDATE]] empleados_banco [[SET]] salario = salario [[* 1.1]] [[WHERE]] sucursal = 'Norte';"
+      },
+      {
+        "titulo": "Borrar con DELETE",
+        "explicacion": "DELETE FROM tabla WHERE condición elimina filas. Sin WHERE vaciarías la tabla entera.",
+        "plantilla": "[[DELETE FROM]] empleados_banco [[WHERE]] id = [[5]];"
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "titulo": "JOIN: unir las tablas",
+    "historia": "El banco guardaba clientes y cuentas en mundos separados. Cada mañana, alguien copiaba a mano qué cuenta era de quién. Hoy ese alguien eres tú... y decides automatizarlo con JOIN.",
+    "briefing": "Existen las tablas clientes (id, nombre, ciudad) y cuentas (id, cliente_id, tipo, saldo).\nLa columna cuentas.cliente_id apunta a clientes.id.\n1. Listar nombre del cliente y número de sus cuentas de tipo 'ahorro' (INNER JOIN).\n2. Encontrar clientes SIN ninguna cuenta (LEFT JOIN + IS NULL).\n3. Informe total: nombre y saldo de todas las cuentas, ordenado por saldo descendente.",
+    "setup_sql": "CREATE TABLE clientes (\n  id INTEGER PRIMARY KEY,\n  nombre TEXT NOT NULL,\n  ciudad TEXT NOT NULL\n);\nCREATE TABLE cuentas (\n  id INTEGER PRIMARY KEY,\n  cliente_id INTEGER NOT NULL,\n  tipo TEXT NOT NULL,\n  saldo REAL NOT NULL\n);\nINSERT INTO clientes VALUES (1,'Ana Torres','Madrid');\nINSERT INTO clientes VALUES (2,'Bruno Diaz','Barcelona');\nINSERT INTO clientes VALUES (3,'Carla Ruiz','Madrid');\nINSERT INTO clientes VALUES (4,'Diego Paz','Valencia');\nINSERT INTO clientes VALUES (5,'Elena Gil','Sevilla');\nINSERT INTO cuentas VALUES (101,1,'ahorro',5200);\nINSERT INTO cuentas VALUES (102,1,'corriente',900);\nINSERT INTO cuentas VALUES (103,2,'ahorro',4300);\nINSERT INTO cuentas VALUES (104,3,'corriente',6100);\nINSERT INTO cuentas VALUES (105,3,'ahorro',2250);\nINSERT INTO cuentas VALUES (106,4,'corriente',1500);",
+    "sql_inicial": "-- El patrón:\n-- SELECT c.nombre, cu.id FROM clientes c JOIN cuentas cu ON cu.cliente_id = c.id WHERE ...",
+    "xp_recompensa": 55,
+    "monedas_recompensa": 35,
+    "pistas": [
+      "SELECT c.nombre, cu.id FROM clientes c JOIN cuentas cu ON cu.cliente_id = c.id WHERE cu.tipo = 'ahorro';",
+      "Los clientes sin cuenta aparecen con LEFT JOIN: ... LEFT JOIN cuentas cu ON ... WHERE cu.id IS NULL.",
+      "Ordenar por una columna calculada: ORDER BY cu.saldo DESC."
+    ],
+    "solucion": "SELECT c.nombre, cu.id FROM clientes c JOIN cuentas cu ON cu.cliente_id = c.id WHERE cu.tipo = 'ahorro';\n\nSELECT c.nombre FROM clientes c LEFT JOIN cuentas cu ON cu.cliente_id = c.id WHERE cu.id IS NULL;\n\nSELECT c.nombre, cu.saldo FROM clientes c JOIN cuentas cu ON cu.cliente_id = c.id ORDER BY cu.saldo DESC;",
+    "objetivos": [
+      {
+        "descripcion": "Nombre del cliente y número de sus cuentas de tipo 'ahorro' (INNER JOIN)",
+        "tipo": "consulta",
+        "orden_exacto": false,
+        "filas_esperadas": [
+          [
+            "Ana Torres",
+            "101"
+          ],
+          [
+            "Bruno Diaz",
+            "103"
+          ],
+          [
+            "Carla Ruiz",
+            "105"
+          ]
+        ]
+      },
+      {
+        "descripcion": "El cliente que NO tiene ninguna cuenta (LEFT JOIN + IS NULL)",
+        "tipo": "consulta",
+        "orden_exacto": false,
+        "filas_esperadas": [
+          [
+            "Elena Gil"
+          ]
+        ]
+      },
+      {
+        "descripcion": "Nombre y saldo de todas las cuentas con cliente, ordenado por saldo descendente",
+        "tipo": "consulta",
+        "orden_exacto": true,
+        "filas_esperadas": [
+          [
+            "Carla Ruiz",
+            "6100"
+          ],
+          [
+            "Ana Torres",
+            "5200"
+          ],
+          [
+            "Bruno Diaz",
+            "4300"
+          ],
+          [
+            "Carla Ruiz",
+            "2250"
+          ],
+          [
+            "Diego Paz",
+            "1500"
+          ],
+          [
+            "Ana Torres",
+            "900"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "-- Carga masiva de la central: lote CSV del turno (zona de staging)\nCREATE TABLE IF NOT EXISTS staging_lotes (\n  id INTEGER PRIMARY KEY,\n  origen TEXT NOT NULL,\n  registro TEXT NOT NULL,\n  bultos INTEGER NOT NULL\n);\nINSERT INTO staging_lotes VALUES (1, 'sucursal-norte', 'lote-5-A', 12);\nINSERT INTO staging_lotes VALUES (2, 'sucursal-sur', 'lote-5-B', 7);\nINSERT INTO staging_lotes VALUES (3, 'oficina-central', 'lote-5-C', 23);\nINSERT INTO staging_lotes VALUES (4, 'sucursal-este', 'lote-5-D', 15);",
+    "guiado": [
+      {
+        "titulo": "INNER JOIN",
+        "explicacion": "JOIN une dos tablas; ON indica qué columnas coinciden (clave ajena = clave primaria). Los alias (c, cu) abrevian los nombres de tabla.",
+        "plantilla": "SELECT c.nombre, cu.id FROM clientes c [[JOIN]] cuentas cu [[ON]] cu.cliente_id = c.id WHERE cu.tipo = 'ahorro';"
+      },
+      {
+        "titulo": "LEFT JOIN + IS NULL",
+        "explicacion": "LEFT JOIN conserva todas las filas de la tabla izquierda aunque no tengan pareja; sus columnas de la derecha quedan NULL. IS NULL detecta justo esos casos (clientes sin cuentas).",
+        "plantilla": "SELECT c.nombre FROM clientes c [[LEFT JOIN]] cuentas cu ON cu.cliente_id = c.id WHERE cu.id [[IS NULL]];"
+      },
+      {
+        "titulo": "JOIN ordenado",
+        "explicacion": "Se puede ordenar el resultado de un JOIN con ORDER BY usando columnas de cualquiera de las dos tablas.",
+        "plantilla": "SELECT c.nombre, cu.saldo FROM clientes c JOIN cuentas cu ON cu.cliente_id = [[c.id]] ORDER BY cu.saldo [[DESC]];"
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "titulo": "Agregaciones: contar y sumar",
+    "historia": "Fin de trimestre. El director quiere una cifra: cuánto dinero se movió, por tipo de operación y por cuenta. Tú miras los 15.000 movimientos y sonríes: GROUP BY.",
+    "briefing": "Ya existe la tabla movimientos (id, cuenta_id, tipo, monto, fecha) con 15 registros.\n1. Por cada tipo: tipo, COUNT(*) y SUM(monto), ordenado por tipo (A-Z).\n2. Las cuentas que han movido más de 5000 en total: cuenta_id y SUM(monto),\n   ordenado por el total descendente (GROUP BY + HAVING).\n3. El monto promedio de los retiros, redondeado a 2 decimales (AVG + ROUND).",
+    "setup_sql": "CREATE TABLE movimientos (\n  id INTEGER PRIMARY KEY,\n  cuenta_id INTEGER NOT NULL,\n  tipo TEXT NOT NULL,\n  monto REAL NOT NULL,\n  fecha TEXT NOT NULL\n);\nINSERT INTO movimientos VALUES (1,10,'deposito',3000,'2026-01-05');\nINSERT INTO movimientos VALUES (2,11,'deposito',2500,'2026-01-06');\nINSERT INTO movimientos VALUES (3,12,'deposito',4000,'2026-01-07');\nINSERT INTO movimientos VALUES (4,10,'retiro',800,'2026-01-10');\nINSERT INTO movimientos VALUES (5,12,'retiro',1200,'2026-01-11');\nINSERT INTO movimientos VALUES (6,11,'retiro',900,'2026-01-12');\nINSERT INTO movimientos VALUES (7,10,'deposito',1500,'2026-01-15');\nINSERT INTO movimientos VALUES (8,12,'deposito',800,'2026-01-16');\nINSERT INTO movimientos VALUES (9,11,'deposito',700,'2026-01-17');\nINSERT INTO movimientos VALUES (10,10,'transferencia',1200,'2026-01-18');\nINSERT INTO movimientos VALUES (11,11,'transferencia',500,'2026-01-19');\nINSERT INTO movimientos VALUES (12,12,'retiro',600,'2026-01-20');\nINSERT INTO movimientos VALUES (13,13,'deposito',1000,'2026-01-21');\nINSERT INTO movimientos VALUES (14,13,'retiro',300,'2026-01-22');\nINSERT INTO movimientos VALUES (15,13,'deposito',400,'2026-01-23');",
+    "sql_inicial": "-- Herramientas: COUNT(*), SUM(monto), AVG(monto), ROUND(x, 2)\n-- GROUP BY tipo · GROUP BY cuenta_id HAVING SUM(monto) > 5000",
+    "xp_recompensa": 55,
+    "monedas_recompensa": 35,
+    "pistas": [
+      "SELECT tipo, COUNT(*), SUM(monto) FROM movimientos GROUP BY tipo ORDER BY tipo;",
+      "HAVING filtra los GRUPOS: GROUP BY cuenta_id HAVING SUM(monto) > 5000 ORDER BY SUM(monto) DESC.",
+      "El promedio de los retiros: SELECT ROUND(AVG(monto), 2) FROM movimientos WHERE tipo = 'retiro';"
+    ],
+    "solucion": "SELECT tipo, COUNT(*), SUM(monto) FROM movimientos GROUP BY tipo ORDER BY tipo;\n\nSELECT cuenta_id, SUM(monto) FROM movimientos GROUP BY cuenta_id HAVING SUM(monto) > 5000 ORDER BY SUM(monto) DESC;\n\nSELECT ROUND(AVG(monto), 2) FROM movimientos WHERE tipo = 'retiro';",
+    "objetivos": [
+      {
+        "descripcion": "Por cada tipo: tipo, número de movimientos y suma total (ordenado por tipo)",
+        "tipo": "consulta",
+        "orden_exacto": true,
+        "filas_esperadas": [
+          [
+            "deposito",
+            "8",
+            "13900"
+          ],
+          [
+            "retiro",
+            "5",
+            "3800"
+          ],
+          [
+            "transferencia",
+            "2",
+            "1700"
+          ]
+        ]
+      },
+      {
+        "descripcion": "Cuentas con más de 5000 movidos: cuenta_id y total, ordenado por total descendente",
+        "tipo": "consulta",
+        "orden_exacto": true,
+        "filas_esperadas": [
+          [
+            "12",
+            "6600"
+          ],
+          [
+            "10",
+            "6500"
+          ]
+        ]
+      },
+      {
+        "descripcion": "Monto promedio de los retiros redondeado a 2 decimales",
+        "tipo": "consulta",
+        "orden_exacto": false,
+        "filas_esperadas": [
+          [
+            "760"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "-- Carga masiva de la central: lote CSV del turno (zona de staging)\nCREATE TABLE IF NOT EXISTS staging_lotes (\n  id INTEGER PRIMARY KEY,\n  origen TEXT NOT NULL,\n  registro TEXT NOT NULL,\n  bultos INTEGER NOT NULL\n);\nINSERT INTO staging_lotes VALUES (1, 'sucursal-norte', 'lote-6-A', 12);\nINSERT INTO staging_lotes VALUES (2, 'sucursal-sur', 'lote-6-B', 7);\nINSERT INTO staging_lotes VALUES (3, 'oficina-central', 'lote-6-C', 23);\nINSERT INTO staging_lotes VALUES (4, 'sucursal-este', 'lote-6-D', 15);",
+    "guiado": [
+      {
+        "titulo": "Agrupar y resumir",
+        "explicacion": "GROUP BY agrupa las filas con el mismo valor; COUNT(*) cuenta filas de cada grupo y SUM(col) suma una columna.",
+        "plantilla": "SELECT tipo, [[COUNT(*)]], [[SUM(monto)]] FROM movimientos [[GROUP BY]] tipo ORDER BY tipo;"
+      },
+      {
+        "titulo": "Filtrar grupos con HAVING",
+        "explicacion": "WHERE filtra filas ANTES de agrupar; HAVING filtra los grupos YA calculados (por ejemplo, por su suma).",
+        "plantilla": "SELECT cuenta_id, SUM(monto) FROM movimientos GROUP BY cuenta_id [[HAVING]] SUM(monto) [[> 5000]] ORDER BY SUM(monto) DESC;"
+      },
+      {
+        "titulo": "Promedio y redondeo",
+        "explicacion": "AVG(col) calcula el promedio; ROUND(x, n) redondea x a n decimales.",
+        "plantilla": "SELECT [[ROUND]]([[AVG(monto)]], 2) FROM movimientos WHERE tipo = 'retiro';"
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "titulo": "Transacciones: todo o nada",
+    "historia": "Un apagón a mitad de una transferencia dejó a un cliente sin dinero y al banco sin registro. Desde entonces, la regla sagrada de Bancomax: BEGIN, luego COMMIT. O ROLLBACK y que no pase nada.",
+    "briefing": "Existen las tablas cuentas (id, titular, saldo) y transacciones (id, cuenta_origen,\ncuenta_destino, monto, fecha), que está vacía.\nEjecuta una TRANSFERENCIA de 500 de la cuenta 1 a la cuenta 2:\nBEGIN; UPDATE (resta 500 a la cuenta 1); UPDATE (suma 500 a la cuenta 2);\nINSERT del registro en transacciones; COMMIT;\nTodo en UNA transacción: si algo falla a medias, el dinero desaparece.",
+    "setup_sql": "CREATE TABLE cuentas (\n  id INTEGER PRIMARY KEY,\n  titular TEXT NOT NULL,\n  saldo REAL NOT NULL\n);\nINSERT INTO cuentas VALUES (1,'Ana Torres',5000);\nINSERT INTO cuentas VALUES (2,'Bruno Diaz',3000);\nINSERT INTO cuentas VALUES (3,'Carla Ruiz',8000);\nCREATE TABLE transacciones (\n  id INTEGER PRIMARY KEY,\n  cuenta_origen INTEGER NOT NULL,\n  cuenta_destino INTEGER NOT NULL,\n  monto REAL NOT NULL,\n  fecha TEXT NOT NULL\n);",
+    "sql_inicial": "-- La secuencia completa (puedes pegarla de una):\n-- BEGIN;\n-- UPDATE cuentas SET saldo = saldo - 500 WHERE id = 1;\n-- UPDATE cuentas SET saldo = saldo + 500 WHERE id = 2;\n-- INSERT INTO transacciones VALUES (1, 1, 2, 500, '2026-02-01');\n-- COMMIT;",
+    "xp_recompensa": 60,
+    "monedas_recompensa": 40,
+    "pistas": [
+      "Las dos UPDATE y el INSERT deben ir entre BEGIN; y COMMIT; en el mismo bloque.",
+      "INSERT INTO transacciones VALUES (1, 1, 2, 500, '2026-02-01'); registra la operación.",
+      "Si te equivocas a mitad de camino, puedes deshacerlo todo con ROLLBACK; y volver a empezar."
+    ],
+    "solucion": "BEGIN;\nUPDATE cuentas SET saldo = saldo - 500 WHERE id = 1;\nUPDATE cuentas SET saldo = saldo + 500 WHERE id = 2;\nINSERT INTO transacciones VALUES (1, 1, 2, 500, '2026-02-01');\nCOMMIT;",
+    "objetivos": [
+      {
+        "descripcion": "La cuenta 1 quedó con 4500 (5000 - 500)",
+        "tipo": "verificacion",
+        "check_sql": "SELECT saldo FROM cuentas WHERE id = 1",
+        "filas_esperadas": [
+          [
+            "4500"
+          ]
+        ]
+      },
+      {
+        "descripcion": "La cuenta 2 quedó con 3500 (3000 + 500)",
+        "tipo": "verificacion",
+        "check_sql": "SELECT saldo FROM cuentas WHERE id = 2",
+        "filas_esperadas": [
+          [
+            "3500"
+          ]
+        ]
+      },
+      {
+        "descripcion": "La transferencia quedó registrada en transacciones (origen 1, destino 2, monto 500)",
+        "tipo": "verificacion",
+        "check_sql": "SELECT cuenta_origen, cuenta_destino, monto FROM transacciones",
+        "filas_esperadas": [
+          [
+            "1",
+            "2",
+            "500"
+          ]
+        ]
+      },
+      {
+        "descripcion": "El dinero total del banco sigue siendo 16000 (nada se creó ni destruyó)",
+        "tipo": "verificacion",
+        "check_sql": "SELECT SUM(saldo) FROM cuentas WHERE (SELECT COUNT(*) FROM transacciones) >= 1",
+        "filas_esperadas": [
+          [
+            "16000"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "-- Carga masiva de la central: lote CSV del turno (zona de staging)\nCREATE TABLE IF NOT EXISTS staging_lotes (\n  id INTEGER PRIMARY KEY,\n  origen TEXT NOT NULL,\n  registro TEXT NOT NULL,\n  bultos INTEGER NOT NULL\n);\nINSERT INTO staging_lotes VALUES (1, 'sucursal-norte', 'lote-7-A', 12);\nINSERT INTO staging_lotes VALUES (2, 'sucursal-sur', 'lote-7-B', 7);\nINSERT INTO staging_lotes VALUES (3, 'oficina-central', 'lote-7-C', 23);\nINSERT INTO staging_lotes VALUES (4, 'sucursal-este', 'lote-7-D', 15);",
+    "guiado": [
+      {
+        "titulo": "Abrir la transacción",
+        "explicacion": "BEGIN abre una transacción: todo lo que hagas después es provisional hasta que hagas COMMIT (o lo deshagas con ROLLBACK).",
+        "plantilla": "[[BEGIN]];"
+      },
+      {
+        "titulo": "Restar a la cuenta origen",
+        "explicacion": "Primera mitad de la transferencia: sacamos 500 de la cuenta 1.",
+        "plantilla": "UPDATE cuentas SET saldo = saldo [[-]] 500 [[WHERE]] id = 1;"
+      },
+      {
+        "titulo": "Sumar a la cuenta destino",
+        "explicacion": "Segunda mitad: ingresamos esos 500 en la cuenta 2. Si una mitad falla y la otra no, el dinero se pierde: por eso existe la transacción.",
+        "plantilla": "UPDATE cuentas SET saldo = saldo [[+]] 500 WHERE id = [[2]];"
+      },
+      {
+        "titulo": "Registrar la transferencia",
+        "explicacion": "Dejamos constancia en la tabla transacciones: (id, origen, destino, monto, fecha).",
+        "plantilla": "INSERT INTO [[transacciones]] VALUES (1, 1, 2, 500, [['2026-02-01'|\"2026-02-01\"]]);"
+      },
+      {
+        "titulo": "Confirmar con COMMIT",
+        "explicacion": "COMMIT hace definitivos todos los cambios de la transacción. Sin él, la misión no cuenta como terminada.",
+        "plantilla": "[[COMMIT|END]];"
+      }
+    ]
+  },
+  {
+    "id": 8,
+    "titulo": "JEFE FINAL: el esquema Bancomax",
+    "historia": "El directorio te da la llave maestra: el banco entero se migra al sistema que TÚ construyas. Un esquema mal diseñado y cientos de sucursales caen con él. Es la prueba final: diseño, integridad, índices y un informe de dirección.",
+    "briefing": "La base de datos está VACÍA. Construye el esquema completo:\n1. Tabla clientes (id INTEGER PRIMARY KEY, nombre TEXT NOT NULL, ciudad TEXT NOT NULL).\n2. Tabla cuentas (id INTEGER PRIMARY KEY, cliente_id INTEGER NOT NULL REFERENCES clientes(id),\n   tipo TEXT NOT NULL, saldo REAL NOT NULL).\n3. Índice: CREATE INDEX idx_cuentas_cliente ON cuentas(cliente_id);\n4. Inserta 5 clientes: (1,'Ana Torres','Madrid'), (2,'Bruno Diaz','Barcelona'),\n   (3,'Carla Ruiz','Madrid'), (4,'Diego Paz','Valencia'), (5,'Elena Gil','Sevilla').\n5. Inserta 6 cuentas: (101,1,'ahorro',5200), (102,2,'corriente',4300), (103,3,'ahorro',6100),\n   (104,3,'corriente',900), (105,4,'corriente',1500), (106,1,'corriente',2250).\n6. Informe final (JOIN + GROUP BY + HAVING) como el que pide el objetivo.",
+    "setup_sql": "-- Mision 8: esquema vacio, todo depende de ti",
+    "sql_inicial": "-- Empieza por el esqueleto:\n-- CREATE TABLE clientes (...);\n-- CREATE TABLE cuentas (... REFERENCES clientes(id) ...);\n-- CREATE INDEX idx_cuentas_cliente ON cuentas(cliente_id);",
+    "xp_recompensa": 100,
+    "monedas_recompensa": 60,
+    "pistas": [
+      "La clave ajena se declara en la columna: cliente_id INTEGER NOT NULL REFERENCES clientes(id).",
+      "Los INSERT van en orden: primero clientes (los IDs 1..5) y luego sus cuentas.",
+      "Informe final: SELECT c.nombre, COUNT(cu.id), SUM(cu.saldo) FROM clientes c JOIN cuentas cu ON cu.cliente_id = c.id GROUP BY c.id, c.nombre HAVING COUNT(cu.id) > 1 OR SUM(cu.saldo) > 3000 ORDER BY SUM(cu.saldo) DESC;"
+    ],
+    "solucion": "CREATE TABLE clientes (\n  id INTEGER PRIMARY KEY,\n  nombre TEXT NOT NULL,\n  ciudad TEXT NOT NULL\n);\n\nCREATE TABLE cuentas (\n  id INTEGER PRIMARY KEY,\n  cliente_id INTEGER NOT NULL REFERENCES clientes(id),\n  tipo TEXT NOT NULL,\n  saldo REAL NOT NULL\n);\n\nCREATE INDEX idx_cuentas_cliente ON cuentas(cliente_id);\n\nINSERT INTO clientes VALUES (1,'Ana Torres','Madrid');\nINSERT INTO clientes VALUES (2,'Bruno Diaz','Barcelona');\nINSERT INTO clientes VALUES (3,'Carla Ruiz','Madrid');\nINSERT INTO clientes VALUES (4,'Diego Paz','Valencia');\nINSERT INTO clientes VALUES (5,'Elena Gil','Sevilla');\n\nINSERT INTO cuentas VALUES (101,1,'ahorro',5200);\nINSERT INTO cuentas VALUES (102,2,'corriente',4300);\nINSERT INTO cuentas VALUES (103,3,'ahorro',6100);\nINSERT INTO cuentas VALUES (104,3,'corriente',900);\nINSERT INTO cuentas VALUES (105,4,'corriente',1500);\nINSERT INTO cuentas VALUES (106,1,'corriente',2250);\n\nSELECT c.nombre, COUNT(cu.id), SUM(cu.saldo)\nFROM clientes c JOIN cuentas cu ON cu.cliente_id = c.id\nGROUP BY c.id, c.nombre\nHAVING COUNT(cu.id) > 1 OR SUM(cu.saldo) > 3000\nORDER BY SUM(cu.saldo) DESC;",
+    "objetivos": [
+      {
+        "descripcion": "Las tablas 'clientes' y 'cuentas' existen",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('clientes','cuentas')",
+        "filas_esperadas": [
+          [
+            "2"
+          ]
+        ]
+      },
+      {
+        "descripcion": "La tabla cuentas declara su clave ajena a clientes (REFERENCES clientes)",
+        "tipo": "verificacion",
+        "check_sql": "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='cuentas' AND sql LIKE '%REFERENCES clientes%'",
+        "filas_esperadas": [
+          [
+            "1"
+          ]
+        ]
+      },
+      {
+        "descripcion": "El índice idx_cuentas_cliente existe",
+        "tipo": "verificacion",
+        "check_sql": "SELECT name FROM sqlite_master WHERE type='index' AND name='idx_cuentas_cliente'",
+        "filas_esperadas": [
+          [
+            "idx_cuentas_cliente"
+          ]
+        ]
+      },
+      {
+        "descripcion": "Hay 5 clientes y 6 cuentas registradas",
+        "tipo": "verificacion",
+        "check_sql": "SELECT (SELECT COUNT(*) FROM clientes), (SELECT COUNT(*) FROM cuentas)",
+        "filas_esperadas": [
+          [
+            "5",
+            "6"
+          ]
+        ]
+      },
+      {
+        "descripcion": "INFORME FINAL: nombre, nº de cuentas y saldo total, solo clientes con más de\nuna cuenta o saldo total superior a 3000, ordenado por saldo total descendente",
+        "tipo": "consulta",
+        "orden_exacto": true,
+        "filas_esperadas": [
+          [
+            "Ana Torres",
+            "2",
+            "7450"
+          ],
+          [
+            "Carla Ruiz",
+            "2",
+            "7000"
+          ],
+          [
+            "Bruno Diaz",
+            "1",
+            "4300"
+          ]
+        ]
+      },
+      {
+        "descripcion": "El dinero total en cuentas es 20250",
+        "tipo": "verificacion",
+        "check_sql": "SELECT SUM(saldo) FROM cuentas",
+        "filas_esperadas": [
+          [
+            "20250"
+          ]
+        ]
+      }
+    ],
+    "carga_sql": "-- Carga masiva de la central: lote CSV del turno (zona de staging)\nCREATE TABLE IF NOT EXISTS staging_lotes (\n  id INTEGER PRIMARY KEY,\n  origen TEXT NOT NULL,\n  registro TEXT NOT NULL,\n  bultos INTEGER NOT NULL\n);\nINSERT INTO staging_lotes VALUES (1, 'sucursal-norte', 'lote-8-A', 12);\nINSERT INTO staging_lotes VALUES (2, 'sucursal-sur', 'lote-8-B', 7);\nINSERT INTO staging_lotes VALUES (3, 'oficina-central', 'lote-8-C', 23);\nINSERT INTO staging_lotes VALUES (4, 'sucursal-este', 'lote-8-D', 15);",
+    "guiado": [
+      {
+        "titulo": "Tabla clientes",
+        "explicacion": "Repasa CREATE TABLE: columnas, tipos y restricciones.",
+        "plantilla": "CREATE TABLE [[clientes]] (\n  id INTEGER [[PRIMARY KEY]],\n  nombre TEXT NOT NULL,\n  ciudad TEXT NOT NULL\n);"
+      },
+      {
+        "titulo": "Tabla cuentas con clave ajena",
+        "explicacion": "REFERENCES tabla(columna) declara una clave ajena: cliente_id solo podrá contener ids que existan en clientes.",
+        "plantilla": "CREATE TABLE cuentas (\n  id INTEGER PRIMARY KEY,\n  cliente_id INTEGER NOT NULL [[REFERENCES clientes(id)]],\n  tipo TEXT NOT NULL,\n  saldo [[REAL]] NOT NULL\n);"
+      },
+      {
+        "titulo": "Crear un índice",
+        "explicacion": "Un INDEX acelera las búsquedas por una columna (aquí, las cuentas de un cliente). Se crea con CREATE INDEX nombre ON tabla(columna).",
+        "plantilla": "CREATE [[INDEX]] idx_cuentas_cliente [[ON]] cuentas(cliente_id);"
+      },
+      {
+        "titulo": "Insertar los clientes",
+        "explicacion": "Un solo INSERT puede llevar varias filas separadas por comas.",
+        "plantilla": "[[INSERT INTO]] clientes [[VALUES]]\n  (1, 'Ana Torres', 'Madrid'),\n  (2, 'Bruno Diaz', 'Barcelona'),\n  (3, 'Carla Ruiz', 'Madrid'),\n  (4, 'Diego Paz', 'Valencia'),\n  (5, 'Elena Gil', 'Sevilla');"
+      },
+      {
+        "titulo": "Insertar las cuentas",
+        "explicacion": "Las claves ajenas están activas: cada cliente_id debe existir ya en clientes (por eso se insertaron antes).",
+        "plantilla": "INSERT INTO [[cuentas]] VALUES\n  (101, 1, 'ahorro', 5200),\n  (102, 2, 'corriente', 4300),\n  (103, 3, 'ahorro', 6100),\n  (104, 3, 'corriente', 900),\n  (105, 4, 'corriente', 1500),\n  (106, 1, 'corriente', 2250);"
+      },
+      {
+        "titulo": "Informe final",
+        "explicacion": "JOIN + GROUP BY + HAVING + ORDER BY juntos: el informe corporativo del jefe final.",
+        "plantilla": "SELECT c.nombre, COUNT(cu.id), SUM(cu.saldo)\nFROM clientes c [[JOIN]] cuentas cu ON cu.cliente_id = c.id\n[[GROUP BY]] c.id, c.nombre\n[[HAVING]] COUNT(cu.id) > 1 [[OR]] SUM(cu.saldo) > 3000\nORDER BY SUM(cu.saldo) DESC;"
+      }
+    ]
+  }
+]

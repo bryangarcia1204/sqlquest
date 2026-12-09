@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQLQuest · Aprende bases de datos jugando</title>
+<meta name="description" content="Juego gratuito para aprender bases de datos: entra como becario en el banco BANCOMAX y asciende a DBA escribiendo SQL real contra SQLite, PostgreSQL, Redis y MySQL. Sin instalar nada.">
+<meta name="author" content="Brayan Garcias · Florat Estudios">
+<meta name="theme-color" content="#070B14">
+<meta property="og:type" content="website">
+<meta property="og:title" content="SQLQuest · Aprende bases de datos jugando">
+<meta property="og:description" content="267 misiones, servidores reales incluidos y un lenguaje de programación propio. Gratis para Windows y Linux.">
+<meta property="og:image" content="img/compartir.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<!--
+  SQLQuest — © 2026 Florat Estudios · Brayan Garcias — https://byg-dev.vercel.app/
+  Página de presentación. Para publicarla solo hay que rellenar ENLACES (más abajo, en el <script>).
+-->
+<style>
+  :root {
+    --fondo: #070B14; --panel: #0D1424; --panel2: #111C30; --borde: #1F2A3D;
+    --texto: #E2E8F0; --suave: #94A3B8; --tenue: #64748B;
+    --cian: #22D3EE; --violeta: #A78BFA; --verde: #34D399; --ambar: #FBBF24;
+    --mono: "DejaVu Sans Mono", "JetBrains Mono", Consolas, Menlo, monospace;
+    --sans: Inter, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { animation: none !important; transition: none !important; } }
+  body {
+    margin: 0; background: var(--fondo); color: var(--texto); font-family: var(--sans); line-height: 1.6;
+    background-image: linear-gradient(rgba(34,211,238,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(34,211,238,.035) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+  a { color: var(--cian); }
+  img { max-width: 100%; height: auto; display: block; }
+  .ancho { width: min(1160px, 92vw); margin: 0 auto; }
+  .mono { font-family: var(--mono); }
+
+  /* ---------- cabecera ---------- */
+  header { position: sticky; top: 0; z-index: 10; background: rgba(7,11,20,.86); backdrop-filter: blur(8px); border-bottom: 1px solid var(--borde); }
+  header .ancho { display: flex; align-items: center; gap: 24px; height: 64px; }
+  .marca { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--cian); font-family: var(--mono); font-weight: 700; font-size: 20px; letter-spacing: 2px; }
+  .marca img { width: 34px; height: 34px; border-radius: 8px; }
+  nav { margin-left: auto; display: flex; gap: 22px; }
+  nav a { color: var(--suave); text-decoration: none; font-size: 15px; }
+  nav a:hover { color: var(--texto); }
+  @media (max-width: 760px) { nav { display: none; } }
+
+  /* ---------- botones ---------- */
+  .botones { display: flex; flex-wrap: wrap; gap: 12px; }
+  .boton { display: inline-flex; align-items: center; gap: 9px; padding: 12px 20px; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 15px; border: 1px solid transparent; transition: transform .15s, box-shadow .15s, background .15s; }
+  .boton:hover { transform: translateY(-1px); }
+  .boton.principal { background: #0E7490; color: #fff; box-shadow: 0 0 24px rgba(34,211,238,.25); }
+  .boton.principal:hover { background: #0891B2; box-shadow: 0 0 32px rgba(34,211,238,.4); }
+  .boton.secundario { background: var(--panel2); color: var(--texto); border-color: var(--borde); }
+  .boton.secundario:hover { border-color: var(--cian); }
+  .boton small { font-weight: 400; color: rgba(255,255,255,.7); }
+
+  /* ---------- portada (lead) ---------- */
+  .portada { padding: 72px 0 40px; display: grid; grid-template-columns: 1fr 1.15fr; gap: 48px; align-items: center; }
+  @media (max-width: 960px) { .portada { grid-template-columns: 1fr; padding-top: 40px; } }
+  .etiqueta { display: inline-block; font-family: var(--mono); font-size: 13px; color: var(--violeta); border: 1px solid rgba(167,139,250,.4); border-radius: 999px; padding: 3px 12px; margin-bottom: 18px; }
+  h1 { font-size: clamp(36px, 5vw, 56px); line-height: 1.08; margin: 0 0 20px; letter-spacing: -1px; }
+  h1 .acento { color: var(--cian); }
+  .lead { font-size: 19px; color: #CBD5E1; margin: 0 0 28px; max-width: 34em; }
+  .lead strong { color: var(--texto); }
+  .nota { margin-top: 14px; font-size: 13.5px; color: var(--tenue); }
+  .marco { border: 1px solid var(--borde); border-radius: 12px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.6), 0 0 0 1px rgba(34,211,238,.08); background: var(--panel); }
+  .marco .barra { display: flex; gap: 6px; padding: 9px 12px; border-bottom: 1px solid var(--borde); }
+  .marco .barra i { width: 10px; height: 10px; border-radius: 50%; background: #334155; }
+  .marco .barra i:nth-child(1) { background: #F87171; } .marco .barra i:nth-child(2) { background: #FBBF24; } .marco .barra i:nth-child(3) { background: #34D399; }
+
+  /* ---------- cifras ---------- */
+  .cifras { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 24px auto 8px; }
+  @media (max-width: 700px) { .cifras { grid-template-columns: repeat(2, 1fr); } }
+  .cifra { background: var(--panel); border: 1px solid var(--borde); border-radius: 10px; padding: 18px; text-align: center; }
+  .cifra b { display: block; font-family: var(--mono); font-size: 32px; color: var(--cian); line-height: 1.1; }
+  .cifra span { color: var(--suave); font-size: 14px; }
+
+  /* ---------- secciones ---------- */
+  section { padding: 72px 0 24px; }
+  h2 { font-size: clamp(28px, 3.4vw, 38px); margin: 0 0 10px; letter-spacing: -.5px; }
+  .sub { color: var(--suave); margin: 0 0 36px; max-width: 46em; font-size: 17px; }
+  .rejilla { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  @media (max-width: 960px) { .rejilla { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 620px) { .rejilla { grid-template-columns: 1fr; } }
+  .tarjeta { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 22px; transition: border-color .2s; }
+  .tarjeta:hover { border-color: rgba(34,211,238,.45); }
+  .tarjeta .icono { font-size: 26px; }
+  .tarjeta h3 { margin: 8px 0 6px; font-size: 18px; }
+  .tarjeta p { margin: 0; color: var(--suave); font-size: 15px; }
+
+  /* ---------- etapas ---------- */
+  .etapas { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; counter-reset: etapa; }
+  @media (max-width: 900px) { .etapas { grid-template-columns: 1fr; } }
+  .etapa { background: var(--panel); border: 1px solid var(--borde); border-top: 3px solid var(--c); border-radius: 10px; padding: 16px; }
+  .etapa::before { counter-increment: etapa; content: "ETAPA " counter(etapa); font-family: var(--mono); font-size: 12px; color: var(--tenue); }
+  .etapa h3 { margin: 4px 0 6px; color: var(--c); font-size: 17px; }
+  .etapa p { margin: 0; font-size: 14px; color: var(--suave); }
+
+  /* ---------- capturas ---------- */
+  .galeria { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  @media (max-width: 900px) { .galeria { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 560px) { .galeria { grid-template-columns: 1fr; } }
+  .galeria button { all: unset; display: block; width: 100%; box-sizing: border-box; cursor: zoom-in; border-radius: 10px; overflow: hidden; border: 1px solid var(--borde); background: var(--panel); }
+  .galeria button:focus-visible { outline: 2px solid var(--cian); outline-offset: 2px; }
+  .galeria img { aspect-ratio: 16 / 10; object-fit: cover; object-position: top left; transition: transform .3s; }
+  .galeria button:hover img { transform: scale(1.03); }
+  .galeria figcaption { padding: 10px 14px; font-size: 14px; color: var(--suave); }
+  dialog { border: 1px solid var(--borde); border-radius: 12px; background: var(--panel); padding: 0; max-width: 94vw; max-height: 92vh; color: var(--texto); }
+  dialog::backdrop { background: rgba(3,6,12,.85); }
+  dialog img { max-height: 84vh; width: auto; }
+  dialog p { margin: 0; padding: 10px 16px; display: flex; justify-content: space-between; gap: 16px; color: var(--suave); }
+  dialog button { background: none; border: 0; color: var(--texto); font-size: 15px; cursor: pointer; }
+
+  /* ---------- descargas ---------- */
+  .descargas { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .descargas { grid-template-columns: 1fr; } }
+  .descarga { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 26px; }
+  .descarga h3 { margin: 0 0 4px; font-size: 22px; }
+  .descarga .peso { color: var(--tenue); font-family: var(--mono); font-size: 13px; margin-bottom: 16px; }
+  .descarga ol { color: var(--suave); padding-left: 20px; margin: 18px 0 0; font-size: 15px; }
+  .descarga code, .codigo code { font-family: var(--mono); background: var(--panel2); border: 1px solid var(--borde); padding: 1px 6px; border-radius: 4px; font-size: 13.5px; color: #BAE6FD; }
+  .requisitos { margin-top: 18px; background: var(--panel); border: 1px dashed var(--borde); border-radius: 12px; padding: 18px 22px; color: var(--suave); font-size: 15px; }
+  .requisitos b { color: var(--texto); }
+
+  /* ---------- código ---------- */
+  .codigo { display: grid; grid-template-columns: 1.1fr 1fr; gap: 28px; align-items: start; }
+  @media (max-width: 860px) { .codigo { grid-template-columns: 1fr; } }
+  pre::-webkit-scrollbar { height: 8px; } pre::-webkit-scrollbar-thumb { background: var(--borde); border-radius: 4px; }
+  pre { scrollbar-color: var(--borde) transparent; margin: 0; background: #050810; border: 1px solid var(--borde); border-radius: 10px; padding: 18px; overflow-x: auto; font-family: var(--mono); font-size: 14px; line-height: 1.55; color: #CBD5E1; }
+  pre .c { color: var(--tenue); } pre .k { color: var(--violeta); } pre .s { color: var(--verde); } pre .p { color: var(--cian); }
+
+  /* ---------- licencia y pie ---------- */
+  .licencia { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .licencia { grid-template-columns: 1fr; } }
+  .si, .no { background: var(--panel); border: 1px solid var(--borde); border-left: 3px solid; border-radius: 10px; padding: 18px 22px; }
+  .si { border-left-color: var(--verde); } .no { border-left-color: #F87171; }
+  .si h3, .no h3 { margin: 0 0 8px; font-size: 17px; }
+  .si ul, .no ul { margin: 0; padding-left: 20px; color: var(--suave); }
+  .creador { margin-top: 56px; display: flex; flex-wrap: wrap; align-items: center; gap: 18px; justify-content: space-between; background: linear-gradient(120deg, rgba(34,211,238,.10), rgba(167,139,250,.10)); border: 1px solid var(--borde); border-radius: 14px; padding: 26px 30px; }
+  .creador p { margin: 0; color: var(--suave); }
+  .creador strong { color: var(--texto); font-size: 20px; display: block; }
+  footer { margin-top: 72px; border-top: 1px solid var(--borde); padding: 28px 0 40px; color: var(--tenue); font-size: 14px; }
+  footer .ancho { display: flex; flex-wrap: wrap; gap: 12px 28px; justify-content: space-between; }
+  footer a { color: var(--suave); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="ancho">
+    <a class="marca" href="#inicio"><img src="img/logo.png" alt="">SQL_QUEST</a>
+    <nav aria-label="Secciones">
+      <a href="#caracteristicas">Qué es</a>
+      <a href="#capturas">Capturas</a>
+      <a href="#descargar">Descargar</a>
+      <a href="#codigo">Código</a>
+      <a href="#creditos">Créditos</a>
+    </nav>
+  </div>
+</header>
+
+<main id="inicio">
+  <!-- ===================== Lead ===================== -->
+  <div class="ancho portada">
+    <div>
+      <span class="etiqueta">v6.5 · gratis · Windows y Linux</span>
+      <h1>Aprende bases de datos <span class="acento">trabajando en un banco</span>.</h1>
+      <p class="lead">
+        En <strong>SQLQuest</strong> entras como becario en <strong>BANCOMAX</strong> y asciendes hasta DBA resolviendo
+        <strong>267 misiones</strong> con SQL de verdad, contra bases reales de <strong>SQLite, PostgreSQL y MySQL</strong>
+        y comandos de <strong>Redis</strong>. Una oficina animada te enseña qué le pasa a cada fila, y al final programas tus propias apps
+        con <strong>Nexo</strong>, un lenguaje creado para el juego. Descomprime y juega: no hay que instalar nada.
+      </p>
+      <div class="botones">
+        <a class="boton principal" data-descarga="windows" href="descargas/SQLQuest-windows-x64.zip">⬇ Windows <small>.zip · 172 MB</small></a>
+        <a class="boton principal" data-descarga="linux" href="descargas/SQLQuest-linux-x64.tar.gz">⬇ Linux <small>.tar.gz · 183 MB</small></a>
+        <a class="boton secundario" data-enlace="itch" href="#" hidden>🎮 itch.io</a>
+        <a class="boton secundario" data-enlace="github" href="#" hidden>⌥ Código en GitHub</a>
+      </div>
+      <p class="nota">Sin Docker, sin cuenta y sin permisos de administrador. Tu partida se guarda en tu equipo.</p>
+    </div>
+    <div class="marco">
+      <div class="barra" aria-hidden="true"><i></i><i></i><i></i></div>
+      <img src="img/04-laboratorio-sql.png" width="1440" height="900" alt="El IDE de SQLQuest: archivadores de comandos SQL a la izquierda, la oficina animada del banco, el editor con una consulta y la terminal mostrando el resultado.">
+    </div>
+  </div>
+
+  <div class="ancho cifras" aria-label="El juego en cifras">
+    <div class="cifra"><b>267</b><span>misiones</span></div>
+    <div class="cifra"><b>5</b><span>etapas de carrera</span></div>
+    <div class="cifra"><b>4</b><span>motores de bases de datos</span></div>
+    <div class="cifra"><b>1</b><span>lenguaje propio</span></div>
+  </div>
+
+  <!-- ===================== Características ===================== -->
+  <section id="caracteristicas">
+    <div class="ancho">
+      <h2>Un trabajo de verdad, no un test</h2>
+      <p class="sub">Cada misión es un ticket del banco: una tabla que crear, un informe que sacar, un incidente que
+        apagar a las 6 de la mañana. Escribes el código, el juego lo ejecuta y comprueba el resultado en la base.</p>
+      <div class="rejilla">
+        <article class="tarjeta"><div class="icono">🏦</div><h3>La oficina reacciona</h3><p>Los empleados del back-office mueven fichas, archivan y borran según tu SQL. Ves con tus ojos qué hace un JOIN o un DELETE sin WHERE.</p></article>
+        <article class="tarjeta"><div class="icono">🐘</div><h3>Servidores reales incluidos</h3><p>PostgreSQL 16 y MySQL 8.4 viajan dentro del juego y se arrancan solos, solo en tu equipo (Redis 7 también en Windows; en Linux, un emulador o tu Docker).</p></article>
+        <article class="tarjeta"><div class="icono">🧠</div><h3>Un IDE que enseña</h3><p>Editor con autocompletado, archivadores de comandos explicados, diagrama del esquema, pistas, ayuda interactiva y un director que te guía.</p></article>
+        <article class="tarjeta"><div class="icono">🧬</div><h3>Nexo y Forja</h3><p>La última etapa te convierte en programador: un lenguaje propio con ORM, migraciones, JSON, CSV, Redis y un framework web para montar APIs.</p></article>
+        <article class="tarjeta"><div class="icono">🧪</div><h3>Laboratorio libre</h3><p>Sin misiones ni reloj: crea tus bases en el motor que quieras, prueba teorías y programa en Nexo con todo desbloqueado. Todo se guarda.</p></article>
+        <article class="tarjeta"><div class="icono">📖</div><h3>Manual y curso incluidos</h3><p>Manual del jugador, glosario, referencia del lenguaje y un curso completo de bases de datos para estudiar dentro y fuera del juego.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== Etapas ===================== -->
+  <section id="etapas">
+    <div class="ancho">
+      <h2>De becario a DBA en cinco etapas</h2>
+      <p class="sub">Cada etapa abre la siguiente. Empiezas con lo básico y terminas administrando servidores y escribiendo software.</p>
+      <div class="etapas">
+        <div class="etapa" style="--c:#22D3EE"><h3>SQLite</h3><p>Tablas, consultas, JOIN, agregaciones, transacciones y diseño.</p></div>
+        <div class="etapa" style="--c:#60A5FA"><h3>PostgreSQL</h3><p>psql, esquemas, roles, JSONB, PL/pgSQL y copias de seguridad.</p></div>
+        <div class="etapa" style="--c:#F87171"><h3>Redis</h3><p>Claves, caducidad, colas, rankings y la cámara acorazada.</p></div>
+        <div class="etapa" style="--c:#FBBF24"><h3>MySQL</h3><p>InnoDB, usuarios, procedimientos y mysqldump en una fintech.</p></div>
+        <div class="etapa" style="--c:#A78BFA"><h3>Scripting · Nexo</h3><p>Programas, ORM, APIs con Forja, seguridad e incidentes reales.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== Capturas ===================== -->
+  <section id="capturas">
+    <div class="ancho">
+      <h2>Capturas</h2>
+      <p class="sub">Todas son del juego real. Pulsa una para verla en grande.</p>
+      <div class="galeria">
+        <figure style="margin:0"><button type="button" data-grande="img/06-mision.png"><img src="img/06-mision.png" alt="Misión 1: objetivos, oficina del banco, ticket con la historia y el editor."></button><figcaption>Una misión: el ticket, los objetivos y la oficina</figcaption></figure>
+        <figure style="margin:0"><button type="button" data-grande="img/02-inicio.png"><img src="img/02-inicio.png" alt="Pantalla de inicio con el mapa de etapas y la lista de misiones."></button><figcaption>El mapa de la carrera DBA</figcaption></figure>
+        <figure style="margin:0"><button type="button" data-grande="img/05-laboratorio-nexo.png"><img src="img/05-laboratorio-nexo.png" alt="IDE de Nexo con explorador de proyecto, editor de código y terminal."></button><figcaption>El IDE de Nexo con su app Forja</figcaption></figure>
+        <figure style="margin:0"><button type="button" data-grande="img/03-laboratorio.png"><img src="img/03-laboratorio.png" alt="Laboratorio: elegir entre base de datos y Nexo."></button><figcaption>El laboratorio: tu sala de pruebas</figcaption></figure>
+        <figure style="margin:0"><button type="button" data-grande="img/04-laboratorio-sql.png"><img src="img/04-laboratorio-sql.png" alt="Laboratorio de SQL con una consulta ejecutada y su resultado."></button><figcaption>SQL libre en SQLite, PostgreSQL o MySQL</figcaption></figure>
+        <figure style="margin:0"><button type="button" data-grande="img/01-arranque.png"><img src="img/01-arranque.png" alt="Pantalla de arranque con los servidores en línea."></button><figcaption>El arranque levanta los servidores reales</figcaption></figure>
+      </div>
+    </div>
+  </section>
+  <dialog id="visor" aria-label="Captura ampliada">
+    <img id="visor-img" src="" alt="">
+    <p><span id="visor-txt"></span><button type="button" id="visor-cerrar">✕ Cerrar</button></p>
+  </dialog>
+
+  <!-- ===================== Descargar ===================== -->
+  <section id="descargar">
+    <div class="ancho">
+      <h2>Descargar</h2>
+      <p class="sub">Versión 6.5 · gratis para uso no comercial. Cada paquete lleva el juego, sus servidores y el manual.</p>
+      <div class="descargas">
+        <div class="descarga">
+          <h3>🪟 Windows 10 / 11</h3>
+          <div class="peso">SQLQuest-windows-x64.zip · 172 MB</div>
+          <a class="boton principal" data-descarga="windows" href="descargas/SQLQuest-windows-x64.zip">⬇ Descargar para Windows</a>
+          <ol>
+            <li>Descomprime el .zip donde quieras (no dentro de «Archivos de programa»).</li>
+            <li>Doble clic en <code>SQLQuest.exe</code>.</li>
+            <li>Si SmartScreen avisa: «Más información» → «Ejecutar de todas formas» (el juego no está firmado por una empresa).</li>
+          </ol>
+        </div>
+        <div class="descarga">
+          <h3>🐧 Linux x64</h3>
+          <div class="peso">SQLQuest-linux-x64.tar.gz · 183 MB</div>
+          <a class="boton principal" data-descarga="linux" href="descargas/SQLQuest-linux-x64.tar.gz">⬇ Descargar para Linux</a>
+          <ol>
+            <li>Descomprime: <code>tar xzf SQLQuest-linux-x64.tar.gz</code></li>
+            <li>Doble clic en «SQLQuest · Jugar» o ejecuta <code>./jugar.sh</code></li>
+            <li>Si el gestor de archivos pregunta, elige «Confiar y lanzar».</li>
+          </ol>
+        </div>
+      </div>
+      <div class="requisitos">
+        <b>Requisitos:</b> PC de 64 bits; recomendado 4 GB de RAM y 1 GB libre en disco. No necesita .NET, Docker ni permisos de
+        administrador. La primera vez tarda 1–2 minutos en preparar sus bases de datos. Los servidores solo escuchan en
+        <span class="mono">127.0.0.1</span>: nada se abre a la red.
+        <span data-enlace="sumas" hidden> · <a href="#" data-enlace-href="sumas">Sumas SHA-256</a></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== Código ===================== -->
+  <section id="codigo">
+    <div class="ancho codigo">
+      <div>
+        <h2>Código abierto, no comercial</h2>
+        <p class="sub" style="margin-bottom:20px">SQLQuest está escrito en C# con .NET 10 y Avalonia. Puedes leer cómo
+          funciona, compilarlo tú mismo, adaptarlo a tu clase y proponer mejoras.</p>
+        <div class="botones">
+          <a class="boton secundario" data-enlace="github" href="#" hidden>⌥ Ver el repositorio</a>
+          <a class="boton secundario" href="#creditos">📜 Licencia y créditos</a>
+        </div>
+      </div>
+<pre><span class="c">// Nexo · el lenguaje de la última etapa</span>
+<span class="k">use</span> db;
+<span class="k">use</span> orm;
+<span class="k">use</span> app.modelos.{Cliente};
+
+orm.usar(db.conectar(<span class="s">"sqlite://banco.db"</span>));
+
+<span class="k">let</span> vip = Cliente.donde({<span class="s">"vip"</span>: <span class="p">true</span>, <span class="s">"ciudad"</span>: <span class="s">"Madrid"</span>})
+              .ordenar(<span class="s">"nombre"</span>)
+              .obtener();
+
+<span class="k">for</span> c <span class="k">in</span> vip { print(c.nombre); }
+
+<span class="c">// SQL que genera el ORM:</span>
+<span class="c">// SELECT * FROM clientes</span>
+<span class="c">//   WHERE vip = ? AND ciudad = ?</span>
+<span class="c">//   ORDER BY nombre</span></pre>
+    </div>
+  </section>
+
+  <!-- ===================== Créditos y licencia ===================== -->
+  <section id="creditos">
+    <div class="ancho">
+      <h2>Licencia</h2>
+      <p class="sub">SQLQuest se publica con la licencia <a href="https://polyformproject.org/licenses/noncommercial/1.0.0" rel="noopener">PolyForm Noncommercial 1.0.0</a>.</p>
+      <div class="licencia">
+        <div class="si"><h3>✅ Puedes</h3><ul><li>Jugarlo y compartirlo gratis</li><li>Usarlo en clases, academias y talleres</li><li>Estudiar, modificar y mejorar su código</li><li>Usarlo en investigación u organizaciones sin ánimo de lucro</li></ul></div>
+        <div class="no"><h3>❌ No puedes</h3><ul><li>Venderlo ni cobrar por descargarlo</li><li>Incluirlo en un producto o servicio comercial</li><li>Quitar el aviso de copyright y la licencia</li><li>Hacerlo pasar por tuyo</li></ul></div>
+      </div>
+      <p class="nota">Usa software libre de terceros (Avalonia, Npgsql, PostgreSQL, MySQL, Redis y otros), cada uno con su
+        propia licencia: la lista completa va dentro del juego en <code>AVISOS_DE_TERCEROS.md</code>. MySQL es una marca de
+        Oracle, PostgreSQL de la PostgreSQL Community Association y Redis de Redis Ltd.; SQLQuest no está afiliado a
+        ellos. BANCOMAX y todos sus datos son ficticios.</p>
+
+      <div class="creador">
+        <div>
+          <p>Creado por</p>
+          <strong>Brayan Garcias · Florat Estudios</strong>
+          <p>Diseño, programación, misiones, el lenguaje Nexo y el framework Forja.</p>
+        </div>
+        <a class="boton principal" href="https://byg-dev.vercel.app/" rel="author noopener">🌐 Ver mi portafolio</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="ancho">
+    <span>© 2026 Florat Estudios · Brayan Garcias. SQLQuest es una simulación educativa.</span>
+    <span><a href="https://byg-dev.vercel.app/" rel="author noopener">byg-dev.vercel.app</a>
+      <span data-enlace="github" hidden> · <a href="#" data-enlace-href="github">GitHub</a></span>
+      <span data-enlace="itch" hidden> · <a href="#" data-enlace-href="itch">itch.io</a></span></span>
+  </div>
+</footer>
+
+<script>
+  // ================== ENLACES: lo único que hay que rellenar al publicar ==================
+  // github: URL del repositorio, p. ej. "https://github.com/usuario/sqlquest".
+  //         Si se rellena, los botones de descarga apuntan a la última Release de GitHub
+  //         (los paquetes pesan >100 MB: GitHub Releases sí los admite; Vercel y el propio repositorio no).
+  // itch:   URL de la página del juego en itch.io, p. ej. "https://florat-estudios.itch.io/sqlquest".
+  // Vacíos: los botones de descarga usan la carpeta local descargas/ y los de GitHub/itch se ocultan.
+  const ENLACES = {
+    github: "",
+    itch: "",
+  };
+  // ========================================================================================
+
+  const ARCHIVOS = { windows: "SQLQuest-windows-x64.zip", linux: "SQLQuest-linux-x64.tar.gz" };
+  const github = ENLACES.github.replace(/\/+$/, "");
+  const urls = {
+    github, itch: ENLACES.itch,
+    sumas: github ? `${github}/releases/latest/download/SHA256SUMS.txt` : "descargas/SHA256SUMS.txt",
+  };
+  for (const [clave, url] of Object.entries(urls)) {
+    if (!url) continue;
+    document.querySelectorAll(`[data-enlace="${clave}"]`).forEach(el => {
+      el.hidden = false;
+      if (el.tagName === "A") { el.href = url; el.rel = "noopener"; }
+    });
+    document.querySelectorAll(`[data-enlace-href="${clave}"]`).forEach(a => { a.href = url; a.rel = "noopener"; });
+  }
+  if (github)
+    document.querySelectorAll("[data-descarga]").forEach(a => {
+      a.href = `${github}/releases/latest/download/${ARCHIVOS[a.dataset.descarga]}`;
+    });
+
+  // visor de capturas
+  const visor = document.getElementById("visor");
+  const visorImg = document.getElementById("visor-img");
+  document.querySelectorAll("[data-grande]").forEach(b => b.addEventListener("click", () => {
+    visorImg.src = b.dataset.grande;
+    visorImg.alt = b.querySelector("img").alt;
+    document.getElementById("visor-txt").textContent = b.parentElement.querySelector("figcaption").textContent;
+    visor.showModal();
+  }));
+  document.getElementById("visor-cerrar").addEventListener("click", () => visor.close());
+  visor.addEventListener("click", e => { if (e.target === visor) visor.close(); });
+</script>
+</body>
+</html>

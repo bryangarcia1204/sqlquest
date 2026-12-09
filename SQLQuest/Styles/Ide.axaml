@@ -1,0 +1,274 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- =====================================================================
+       Estética IDE / terminal (SQLQuest 6): paneles acoplables, pestañas,
+       barra de herramientas, consola y chips de estado.
+       Paleta: fondo #0A0F1C · panel #111827 · borde #1F2A3D · acento #22D3EE
+       ===================================================================== -->
+
+  <Styles.Resources>
+    <SolidColorBrush x:Key="IdeFondo" Color="#0A0F1C" />
+    <SolidColorBrush x:Key="IdePanel" Color="#0F1626" />
+    <SolidColorBrush x:Key="IdePanelAlto" Color="#141D31" />
+    <SolidColorBrush x:Key="IdeBorde" Color="#1F2A3D" />
+    <SolidColorBrush x:Key="IdeAcento" Color="#22D3EE" />
+    <SolidColorBrush x:Key="IdeAcento2" Color="#A78BFA" />
+    <SolidColorBrush x:Key="IdeTexto" Color="#E2E8F0" />
+    <SolidColorBrush x:Key="IdeTextoTenue" Color="#7C8BA5" />
+    <SolidColorBrush x:Key="IdeExito" Color="#34D399" />
+    <SolidColorBrush x:Key="IdeAviso" Color="#FBBF24" />
+    <SolidColorBrush x:Key="IdeError" Color="#F87171" />
+    <FontFamily x:Key="IdeMono">DejaVu Sans Mono, JetBrains Mono, Consolas, Menlo, Courier New</FontFamily>
+  </Styles.Resources>
+
+  <!-- Panel acoplable -->
+  <Style Selector="Border.panel">
+    <Setter Property="Background" Value="#0F1626" />
+    <Setter Property="BorderBrush" Value="#1F2A3D" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="6" />
+  </Style>
+  <Style Selector="Border.panel-cabecera">
+    <Setter Property="Background" Value="#131C2E" />
+    <Setter Property="BorderBrush" Value="#1F2A3D" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="CornerRadius" Value="6,6,0,0" />
+    <Setter Property="Padding" Value="10,6" />
+  </Style>
+  <Style Selector="TextBlock.panel-titulo, SelectableTextBlock.panel-titulo">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="#7C8BA5" />
+    <Setter Property="LetterSpacing" Value="1" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- Expander como panel desplegable -->
+  <Style Selector="Expander.dock">
+    <Setter Property="Background" Value="#0F1626" />
+    <Setter Property="BorderBrush" Value="#1F2A3D" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Padding" Value="10,8" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+
+  <!-- Barra de herramientas -->
+  <Style Selector="Button.tool">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="#CBD5E1" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="Padding" Value="10,5" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+  <Style Selector="Button.tool:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#1B2740" />
+    <Setter Property="BorderBrush" Value="#2E4366" />
+  </Style>
+  <Style Selector="Button.tool:disabled /template/ ContentPresenter">
+    <Setter Property="Foreground" Value="#475569" />
+  </Style>
+  <Style Selector="Button.run">
+    <Setter Property="Background" Value="#0E7490" />
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="Padding" Value="12,5" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Button.run:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#0891B2" />
+  </Style>
+  <Style Selector="Button.run:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="#1E293B" />
+    <Setter Property="Foreground" Value="#64748B" />
+  </Style>
+
+  <!-- Pestañas planas tipo IDE -->
+  <Style Selector="TabControl.ide">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="TabControl.ide TabItem">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="MinHeight" Value="30" />
+    <Setter Property="Padding" Value="12,4" />
+    <Setter Property="Foreground" Value="#7C8BA5" />
+    <Setter Property="Background" Value="#0D1424" />
+    <Setter Property="BorderBrush" Value="#1F2A3D" />
+    <Setter Property="BorderThickness" Value="1,1,1,0" />
+    <Setter Property="Margin" Value="0,0,2,0" />
+  </Style>
+  <Style Selector="TabControl.ide TabItem:selected">
+    <Setter Property="Foreground" Value="#E2E8F0" />
+    <Setter Property="Background" Value="#141D31" />
+  </Style>
+  <Style Selector="TabControl.ide TabItem:selected /template/ Border#PART_SelectedPipe">
+    <Setter Property="Background" Value="#22D3EE" />
+  </Style>
+
+  <!-- Consola / terminal -->
+  <Style Selector="Border.terminal">
+    <Setter Property="Background" Value="#05080F" />
+    <Setter Property="BorderBrush" Value="#1F2A3D" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="6" />
+  </Style>
+  <Style Selector="TextBlock.term, SelectableTextBlock.term">
+    <Setter Property="FontFamily" Value="DejaVu Sans Mono, JetBrains Mono, Consolas, Menlo, Courier New" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBox.term">
+    <Setter Property="FontFamily" Value="DejaVu Sans Mono, JetBrains Mono, Consolas, Menlo, Courier New" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="#E2E8F0" />
+    <Setter Property="CaretBrush" Value="#22D3EE" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="4,4" />
+    <Setter Property="MinHeight" Value="26" />
+  </Style>
+  <Style Selector="TextBox.term:focus /template/ Border#PART_BorderElement">
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="TextBox.term:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <!-- Chips de estado -->
+  <Style Selector="Border.chip">
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Padding" Value="8,2" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="#2E4366" />
+    <Setter Property="Background" Value="#111C30" />
+  </Style>
+  <Style Selector="TextBlock.chip, SelectableTextBlock.chip">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- Menú estilo juego de programación (monoespaciado, prefijo >) -->
+  <Style Selector="Button.menu">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="#94A3B8" />
+    <Setter Property="BorderThickness" Value="0,0,0,0" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="Padding" Value="14,9" />
+    <Setter Property="FontFamily" Value="DejaVu Sans Mono, JetBrains Mono, Consolas, Menlo, Courier New" />
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="CornerRadius" Value="4" />
+  </Style>
+  <Style Selector="Button.menu:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#0E2236" />
+    <Setter Property="Foreground" Value="#22D3EE" />
+  </Style>
+  <Style Selector="Button.menu:disabled /template/ ContentPresenter">
+    <Setter Property="Foreground" Value="#334155" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <!-- Tarjeta de misión en listas -->
+  <Style Selector="Button.mision">
+    <Setter Property="Background" Value="#0F1626" />
+    <Setter Property="Foreground" Value="#E2E8F0" />
+    <Setter Property="BorderBrush" Value="#1F2A3D" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Padding" Value="12,8" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="Button.mision:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#13203A" />
+    <Setter Property="BorderBrush" Value="#22D3EE" />
+  </Style>
+  <Style Selector="Button.mision:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="#0B111D" />
+    <Setter Property="BorderBrush" Value="#161F30" />
+    <Setter Property="Foreground" Value="#475569" />
+  </Style>
+
+  <!-- Brillo suave de acento -->
+  <Style Selector="TextBlock.neon, SelectableTextBlock.neon">
+    <Setter Property="Foreground" Value="#22D3EE" />
+    <Setter Property="FontFamily" Value="DejaVu Sans Mono, JetBrains Mono, Consolas, Menlo, Courier New" />
+    <Setter Property="Effect">
+      <DropShadowEffect Color="#22D3EE" BlurRadius="14" OffsetX="0" OffsetY="0" Opacity="0.55" />
+    </Setter>
+  </Style>
+
+  <!-- Notificación (toast) -->
+  <Style Selector="Border.toast">
+    <Setter Property="Background" Value="#0F2A23" />
+    <Setter Property="BorderBrush" Value="#34D399" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="14,10" />
+    <Setter Property="BoxShadow" Value="0 6 24 0 #80000000" />
+  </Style>
+
+  <!-- Pestaña tipo interruptor -->
+  <Style Selector="ToggleButton.pestana">
+    <Setter Property="Background" Value="#0D1424" />
+    <Setter Property="Foreground" Value="#94A3B8" />
+    <Setter Property="BorderBrush" Value="#1F2A3D" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="Padding" Value="12,5" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+  <Style Selector="ToggleButton.pestana:checked /template/ ContentPresenter">
+    <Setter Property="Background" Value="#0E2A3A" />
+    <Setter Property="BorderBrush" Value="#22D3EE" />
+    <Setter Property="Foreground" Value="#E2E8F0" />
+  </Style>
+  <Style Selector="ToggleButton.pestana:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#13203A" />
+  </Style>
+
+  <!-- Puestos de la planta de operaciones (personaje) -->
+  <Style Selector="Border.puesto">
+    <Setter Property="Background" Value="#0B1222" />
+    <Setter Property="BorderBrush" Value="#1F2A3D" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Padding" Value="6" />
+    <Setter Property="MinHeight" Value="56" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.3" />
+        <BrushTransition Property="Background" Duration="0:0:0.3" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Border.puesto.activo">
+    <Setter Property="Background" Value="#0E2A3A" />
+    <Setter Property="BorderBrush" Value="#22D3EE" />
+  </Style>
+  <Style Selector="TextBlock.puesto, SelectableTextBlock.puesto">
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="Foreground" Value="#7C8BA5" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="FontFamily" Value="DejaVu Sans Mono, JetBrains Mono, Consolas, Menlo, Courier New" />
+  </Style>
+
+  <!-- GridSplitter discreto -->
+  <Style Selector="GridSplitter.ide">
+    <Setter Property="Background" Value="#0A0F1C" />
+    <Setter Property="MinWidth" Value="5" />
+    <Setter Property="MinHeight" Value="5" />
+  </Style>
+  <Style Selector="GridSplitter.ide:pointerover">
+    <Setter Property="Background" Value="#22D3EE" />
+  </Style>
+</Styles>

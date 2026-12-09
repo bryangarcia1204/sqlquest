@@ -1,0 +1,141 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>SQLQuest</RootNamespace>
+    <AssemblyName>SQLQuest</AssemblyName>
+    <Version>6.5.0</Version>
+    <AssemblyVersion>6.4.0.0</AssemblyVersion>
+    <FileVersion>6.4.0.0</FileVersion>
+    <!-- Autoría (propiedades del .exe en Windows y metadatos del ensamblado) -->
+    <Product>SQLQuest</Product>
+    <AssemblyTitle>SQLQuest · Ascenso en BANCOMAX</AssemblyTitle>
+    <Description>Juego educativo para aprender bases de datos: SQLite, PostgreSQL, Redis, MySQL y el lenguaje Nexo.</Description>
+    <Company>Florat Estudios</Company>
+    <Authors>Brayan Garcias</Authors>
+    <Copyright>© 2026 Florat Estudios · Brayan Garcias. PolyForm Noncommercial 1.0.0</Copyright>
+    <NeutralLanguage>es</NeutralLanguage>
+    <!-- Bindings por reflexión (sin compiled bindings) para minimizar riesgos de XAML -->
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <!-- Logo del juego: icono del .exe en Windows -->
+    <!-- El motor de audio usa punteros de OpenAL -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationIcon>Assets/logo.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Diagnostics" Version="11.3.23" Condition="'$(Configuration)' == 'Debug'" />
+    <!-- Motor SQLite real: la base de datos del juego es de verdad -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+    <!-- Driver PostgreSQL para las misiones DBA avanzadas -->
+    <PackageReference Include="Npgsql" Version="11.0.0" />
+    <!-- Driver MySQL para la etapa MySQL -->
+    <PackageReference Include="MySqlConnector" Version="2.6.2" />
+    <!-- Editor de código con números de línea y resaltado para el IDE de scripting -->
+    <PackageReference Include="Avalonia.AvaloniaEdit" Version="11.3.0" />
+    <!-- Audio: OpenAL Soft (nativo incluido para Linux y Windows) y decodificador MP3 100% C# -->
+    <PackageReference Include="Silk.NET.OpenAL" Version="2.23.0" />
+    <PackageReference Include="Silk.NET.OpenAL.Soft.Native" Version="1.23.1" />
+    <PackageReference Include="NLayer" Version="3.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Documentación y prácticas originales del curso, disponibles también en la publicación. -->
+    <!-- Sin la copia histórica del juego (juego_csharp/): el juego no la usa y sus obj/ llevan rutas del equipo de compilación. -->
+    <Content Include="../LearningContent/curso-bases-de-datos/**/*"
+             Exclude="../LearningContent/curso-bases-de-datos/juego_csharp/**;../LearningContent/**/bin/**;../LearningContent/**/obj/**">
+      <Link>LearningContent/curso-bases-de-datos/%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <TargetPath>LearningContent/curso-bases-de-datos/%(RecursiveDir)%(Filename)%(Extension)</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Logo junto al ejecutable (lanzador .desktop de Linux) -->
+    <Content Include="Assets/logo.png">
+      <Link>logo.png</Link>
+      <TargetPath>logo.png</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+    <!--
+      Banda sonora: se reproduce en streaming desde la carpeta Musica/ junto al ejecutable.
+      Los MP3 del autor solo se copian a la compilación local (dotnet run / build): NO van en los paquetes
+      publicados porque su licencia no permite redistribuirlos. Cada jugador puede poner los suyos en Musica/
+      (ver Musica/LEEME.txt, que sí se publica).
+    -->
+    <Content Include="Assets/Musica/*.mp3">
+      <Link>Musica/%(Filename)%(Extension)</Link>
+      <TargetPath>Musica/%(Filename)%(Extension)</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>Never</CopyToPublishDirectory>
+    </Content>
+    <Content Include="Assets/Musica/LEEME.txt">
+      <Link>Musica/LEEME.txt</Link>
+      <TargetPath>Musica/LEEME.txt</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+    <!-- Referencia del lenguaje Nexo, visible en la guía y en la ayuda interactiva -->
+    <Content Include="Services/Nexo/REFERENCIA.md" Condition="Exists('Services/Nexo/REFERENCIA.md')">
+      <Link>Docs/REFERENCIA_NEXO.md</Link>
+      <TargetPath>Docs/REFERENCIA_NEXO.md</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+    <!-- Licencia del juego y avisos de terceros: obligatorios en cada paquete que se distribuya -->
+    <Content Include="../LICENSE.md;../AVISOS_DE_TERCEROS.md">
+      <Link>%(Filename)%(Extension)</Link>
+      <TargetPath>%(Filename)%(Extension)</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+    <Content Include="../licencias/*.txt">
+      <Link>licencias/%(Filename)%(Extension)</Link>
+      <TargetPath>licencias/%(Filename)%(Extension)</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+    <!-- Manual del jugador (docs/*.md), visible en el juego desde «📖 Manual» -->
+    <Content Include="../docs/*.md">
+      <Link>Docs/Manual/%(Filename)%(Extension)</Link>
+      <TargetPath>Docs/Manual/%(Filename)%(Extension)</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Misiones embebidas en el ejecutable -->
+    <EmbeddedResource Include="Data/Missions.json" />
+    <!-- Etapas nuevas: un JSON por etapa (postgres, redis, mysql, scripting...) -->
+    <EmbeddedResource Include="Data/Etapas/*.json" />
+    <!-- Resaltado de sintaxis del lenguaje Nexo para el IDE -->
+    <EmbeddedResource Include="Assets/Nexo.xshd" />
+    <!-- Logo: icono de la ventana y de la barra de tareas -->
+    <AvaloniaResource Include="Assets/logo.ico" />
+  </ItemGroup>
+
+  <!--
+    OpenAL Soft (audio) se queda FUERA del ejecutable de un solo archivo, junto a él:
+    el motor de audio la carga por ruta absoluta. Dentro del bundle Silk.NET no la encuentra
+    y el juego sonaría solo en equipos que tuvieran OpenAL instalado en el sistema.
+  -->
+  <Target Name="OpenAlJuntoAlEjecutable" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Update="@(ResolvedFileToPublish)"
+                             Condition="'%(Filename)%(Extension)' == 'soft_oal.dll' or '%(Filename)%(Extension)' == 'libopenal.so'"
+                             ExcludeFromSingleFile="true" />
+    </ItemGroup>
+  </Target>
+
+</Project>

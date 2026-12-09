@@ -1,0 +1,21 @@
+id_cliente,nombre,email,ciudad,fecha_registro,edad
+1,Ana Torres,ana.torres1@inbox.org,Bogota,2021-12-09,33
+2,Luis Gomez,luis.gomez2@mail.com,Lima,2021-11-24,52
+3,Maria Rojas,maria.rojas3@mail.com,Quito,2021-01-03,31
+4,Carlos Diaz,carlos.diaz4@mail.com,Madrid,2025-04-23,59
+5,Sofia Vega,sofia.vega5@inbox.org,Quito,2022-08-19,35
+6,Jorge Ramos,jorge.ramos6@mail.com,Lima,2024-06-09,27
+7,Lucia Pared,lucia.pared7@mail.com,Santiago,2021-02-13,24
+8,Diego Soto,diego.soto8@correo.es,Santiago,2025-05-26,20
+9,Elena Mora,elena.mora9@inbox.org,Guadalajara,2025-02-13,23
+10,Pablo Cruz,pablo.cruz10@inbox.org,Buenos Aires,2025-06-19,30
+11,Valeria Nunez,valeria.nunez11@inbox.org,Bogota,2021-11-08,36
+12,Andres Silva,andres.silva12@mail.com,Ciudad de Mexico,2021-07-09,47
+13,Camila Reyes,camila.reyes13@inbox.org,Santiago,2022-06-12,31
+14,Bruno Castro,bruno.castro14@inbox.org,Buenos Aires,2021-10-21,28
+15,Daniela Vargas,daniela.vargas15@inbox.org,Ciudad de Mexico,2022-08-13,35
+16,Felipe Herrera,felipe.herrera16@inbox.org,Ciudad de Mexico,2023-01-08,20
+17,Gabriela Luna,gabriela.luna17@correo.es,Quito,2023-02-07,54
+18,Hector Aguilar,hector.aguilar18@inbox.org,Santiago,2022-11-16,43
+19,Ivanna Molina,ivanna.molina19@inbox.org,Guadalajara,2022-05-05,33
+20,Julian Ponce,julian.ponce20@inbox.org,Buenos Aires,2025-07-19,43
