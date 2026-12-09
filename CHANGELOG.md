@@ -2,6 +2,13 @@
 
 Todas las versiones de **SQLQuest** — © 2026 Florat Estudios · Brayan Garcias.
 
+## [Sin publicar]
+
+### Añadido
+- 🤖 **CI/CD en GitHub Actions**: cada push compila y pasa las pruebas; cada push a `main` publica una Release
+  nueva con los paquetes de Linux y Windows y la versión siguiente (parche, o `[menor]`/`[mayor]` en el commit).
+  `descargar_servidores.sh` baja los servidores portables de sus webs oficiales y comprueba su SHA-256.
+
 ## [6.5.0] — 2026-12-09
 
 ### Añadido

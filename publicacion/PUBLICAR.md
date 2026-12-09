@@ -2,6 +2,18 @@
 
 Guía para Florat Estudios. Orden recomendado: **1 · paquetes → 2 · GitHub → 3 · web → 4 · itch.io**.
 
+> 🤖 **CI/CD automático** (`.github/workflows/ci-cd.yml`): desde la 6.5.0 los pasos 1 y 2 los hace GitHub solo.
+> - **Cada push o pull request:** compila y pasa las pruebas (`./verificar_todo.sh rapido`).
+> - **Cada push a `main` con las pruebas en verde:** sube la versión, empaqueta Linux y Windows (descarga los
+>   servidores con `descargar_servidores.sh` y comprueba su SHA-256) y publica la Release `vX.Y.Z` con
+>   `SHA256SUMS.txt`. Las notas salen de `publicacion/notas-vX.Y.Z.md` si existe, o de los commits.
+> - **Versión:** normalmente sube el parche (6.5.0 → 6.5.1). Con `[menor]` o `[mayor]` en el mensaje del commit,
+>   6.5.3 → 6.6.0 / 7.0.0. Si `<Version>` del `.csproj` va por delante de la última Release, se usa esa.
+> - **`[sin release]`** en el mensaje del commit: solo pruebas, no se publica nada.
+> - **A mano:** GitHub → *Actions* → *CI/CD* → *Run workflow* (elige parche, menor o mayor).
+>
+> Los pasos de abajo siguen sirviendo para empaquetar y publicar desde tu equipo.
+
 > 🎵 **Música:** los paquetes salen sin MP3 (`CopyToPublishDirectory=Never` en el `.csproj`): la banda
 > sonora local no tiene una licencia que permita redistribuirla. Cada jugador pone la suya en `Musica/`.
 

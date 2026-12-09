@@ -1,0 +1,133 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# © 2026 Florat Estudios · Brayan Garcias — https://byg-dev.vercel.app/
+#
+# CI/CD de SQLQuest
+#   CI  · cada push y cada pull request: compila la solución y pasa las pruebas
+#         (misiones SQLite + Nexo.Pruebas, igual que ./verificar_todo.sh rapido).
+#   CD  · cada push a main con las pruebas en verde: calcula la versión siguiente,
+#         empaqueta Linux y Windows (con sus servidores) y publica la Release vX.Y.Z.
+#
+# Versionado (ver .github/siguiente-version.sh):
+#   · normal: sube el parche (6.5.0 → 6.5.1)
+#   · «[menor]» o «[mayor]» en el mensaje del commit: 6.5.3 → 6.6.0 / 7.0.0
+#   · <Version> de SQLQuest.csproj por delante de la última Release: se usa esa
+#   · «[sin release]» en el mensaje del commit: solo CI, no se publica nada
+#   · Actions → CI/CD → Run workflow: publica a mano eligiendo parche/menor/mayor
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      tipo:
+        description: Qué parte de la versión sube
+        type: choice
+        options: [parche, menor, mayor]
+        default: parche
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  pruebas:
+    name: Compilar y probar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      # el repositorio usa hashes SHA-256: «git clone» los detecta solo
+      - name: Descargar el código
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          git clone --quiet "https://github.com/${GITHUB_REPOSITORY}.git" .
+          git fetch --quiet origin "$GITHUB_REF"
+          git checkout --quiet "$GITHUB_SHA"
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Compilar y pasar las pruebas
+        run: ./verificar_todo.sh rapido
+
+  release:
+    name: Empaquetar y publicar la Release
+    needs: pruebas
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' &&
+       !contains(github.event.head_commit.message, '[sin release]') &&
+       !contains(github.event.head_commit.message, '[skip release]'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    steps:
+      - name: Descargar el código
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          git clone --quiet "https://github.com/${GITHUB_REPOSITORY}.git" .
+          git fetch --quiet --tags origin "$GITHUB_REF"
+          git checkout --quiet "$GITHUB_SHA"
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      # MySQL necesita libaio y libnuma: el paquete de Linux las lleva dentro
+      - name: Herramientas del empaquetado
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libaio1t64 libnuma1 zip xz-utils unzip
+
+      - name: Calcular la versión
+        id: version
+        env:
+          TIPO: ${{ inputs.tipo || 'auto' }}
+          MENSAJE: ${{ github.event.head_commit.message }}
+        run: |
+          V=$(.github/siguiente-version.sh "$TIPO" "$MENSAJE")
+          if git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then
+            echo "::error::La Release v$V ya existe"; exit 1
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "### SQLQuest $V" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Caché de los servidores portables
+        uses: actions/cache@v6
+        with:
+          path: empaquetado/descargas
+          key: servidores-${{ hashFiles('descargar_servidores.sh') }}
+
+      - name: Empaquetar Linux y Windows
+        env:
+          SQLQUEST_VERSION: ${{ steps.version.outputs.version }}
+        run: ./empaquetar.sh
+
+      - name: Sumas SHA-256
+        run: |
+          cd publicado
+          sha256sum SQLQuest-windows-x64.zip SQLQuest-linux-x64.tar.gz > SHA256SUMS.txt
+          cat SHA256SUMS.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publicar la Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.version.outputs.version }}
+        run: |
+          .github/notas-release.sh "$V" > "$RUNNER_TEMP/notas.md"
+          gh release create "v$V" --target "$GITHUB_SHA" --title "SQLQuest $V" \
+            --notes-file "$RUNNER_TEMP/notas.md" \
+            publicado/SQLQuest-windows-x64.zip publicado/SQLQuest-linux-x64.tar.gz publicado/SHA256SUMS.txt

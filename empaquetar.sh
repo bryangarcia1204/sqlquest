@@ -13,7 +13,9 @@
 #  Uso:  ./empaquetar.sh            (los dos)
 #        ./empaquetar.sh linux      (solo Linux)
 #        ./empaquetar.sh windows    (solo Windows)
-#  Necesita: SDK de .NET y las descargas de empaquetado/descargas/
+#  Necesita: SDK de .NET. Los servidores se descargan solos en
+#  empaquetado/descargas/ (descargar_servidores.sh, con su SHA-256).
+#  SQLQUEST_VERSION=6.5.3 ./empaquetar.sh  fuerza la versión (la usa el CI/CD)
 # ============================================================
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -22,11 +24,13 @@ DESC=$RAIZ/empaquetado/descargas
 TRAB=$RAIZ/empaquetado/trabajo
 SAL=$RAIZ/publicado
 QUE="${1:-todo}"
-VERSION=$(sed -n "s:.*<Version>\(.*\)</Version>.*:\1:p" SQLQuest/SQLQuest.csproj | head -1)
+VERSION=${SQLQUEST_VERSION:-$(sed -n "s:.*<Version>\(.*\)</Version>.*:\1:p" SQLQuest/SQLQuest.csproj | head -1)}
 # el SDK puede estar instalado solo para el usuario (dotnetup o ~/.dotnet)
 export PATH="$HOME/.local/share/dotnetup/dotnet:$HOME/.dotnet:$PATH"
 export DOTNET_ROOT="${DOTNET_ROOT:-$(dirname "$(readlink -f "$(command -v dotnet)")")}"
 mkdir -p "$TRAB" "$SAL"
+echo "==> Servidores portables (empaquetado/descargas)…"
+DESC=$DESC ./descargar_servidores.sh
 
 extraer() { # extraer <archivo> <destino>
   [ -d "$2" ] && return
@@ -49,7 +53,7 @@ uno() { # uno <patrón>: la única carpeta que encaja (falla si hay varias versi
 publicar_juego() { # publicar_juego <rid> <destino>
   echo "==> Compilando el juego ($1)…"
   dotnet publish SQLQuest/SQLQuest.csproj -c Release -r "$1" --self-contained true \
-      -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -p:NuGetAudit=false -o "$2" >/dev/null
+      -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -p:NuGetAudit=false -p:Version="$VERSION" -o "$2" >/dev/null
 }
 
 leeme() { # leeme <destino> <so>
@@ -131,7 +135,9 @@ linux() {
   cp -a "$MY"/lib/plugin/*.so "$S/mysql/lib/plugin/"
   # libaio / libnuma: cada distro las llama distinto (Ubuntu 24.04: libaio.so.1t64) → viajan con el juego
   for l in libaio.so.1 libnuma.so.1; do
-    local f; f=$(ldd "$MY/bin/mysqld" | awk -v n="$l" '$1==n {print $3}')
+    local f; f=$(ldd "$MY/bin/mysqld" | awk -v n="$l" '$1==n && $3 ~ /^\// {print $3}')
+    # Ubuntu 24.04 (el CI/CD) la llama libaio.so.1t64: es la misma biblioteca en x86-64
+    [ -n "$f" ] || f=$(ldconfig -p | awk -v n="$l" '$1==n || $1==n"t64" {print $NF; exit}')
     if [ -n "$f" ] && [ -f "$f" ]; then cp -L "$f" "$S/mysql/lib/private/$l"; fi
   done
   # lanzador con el logo (el juego ajusta sus rutas absolutas al abrirse por primera vez)
