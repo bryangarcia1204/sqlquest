@@ -22,9 +22,9 @@ Los paquetes pesan más de 100 MB: **no** se suben al repositorio (ya están en 
 una **Release**, que admite hasta 2 GB por archivo.
 
 ```bash
-git init -b main && git add . && git commit -m "SQLQuest 6.4.0"
+git init -b main && git add . && git commit -m "SQLQuest 6.5.0"
 gh repo create sqlquest --public --source . --push
-gh release create v6.4.0 --title "SQLQuest 6.4.0 · Laboratorio" --notes-file publicacion/notas-v6.4.0.md \
+gh release create v6.5.0 --title "SQLQuest 6.5.0" --notes-file publicacion/notas-v6.5.0.md \
   publicado/SQLQuest-windows-x64.zip publicado/SQLQuest-linux-x64.tar.gz publicado/SHA256SUMS.txt
 ```
 
@@ -54,8 +54,8 @@ Vista previa local: `python3 -m http.server -d web 8080` → <http://localhost:8
 3. Sube los paquetes con **butler** (actualizaciones parciales y la app de itch):
    ```bash
    butler login
-   butler push publicado/SQLQuest-windows-x64 florat-estudios/sqlquest:windows --userversion 6.4.0
-   butler push publicado/SQLQuest-linux-x64   florat-estudios/sqlquest:linux   --userversion 6.4.0
+   butler push publicado/SQLQuest-windows-x64 florat-estudios/sqlquest:windows --userversion 6.5.0
+   butler push publicado/SQLQuest-linux-x64   florat-estudios/sqlquest:linux   --userversion 6.5.0
    ```
    (cambia `florat-estudios/sqlquest` por tu usuario y proyecto de itch). Los canales `windows` y `linux` marcan
    la plataforma automáticamente. También vale subir los `.zip`/`.tar.gz` a mano en *Uploads*.
