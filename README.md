@@ -60,7 +60,7 @@ Cómo publicar una versión (GitHub Releases, itch.io y la web): [`publicacion/P
 
 ## Licencia
 
-© 2026 **Florat Estudios** · Brayan Garcias. SQLQuest es **código abierto no comercial** con la licencia
+© 2026 **Florat Studio** · Brayan Garcias. SQLQuest es **código abierto no comercial** con la licencia
 [PolyForm Noncommercial 1.0.0](LICENSE.md): puedes jugarlo, estudiarlo, modificarlo y compartirlo gratis, pero no
 venderlo ni usarlo en un producto comercial sin permiso. Los componentes de terceros conservan sus licencias:
 [AVISOS_DE_TERCEROS.md](AVISOS_DE_TERCEROS.md). Para contribuir: [CONTRIBUTING.md](CONTRIBUTING.md) ·
