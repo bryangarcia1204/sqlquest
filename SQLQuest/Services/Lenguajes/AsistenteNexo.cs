@@ -42,9 +42,41 @@ public sealed class AsistenteNexo : IAsistenteCodigo
     private static readonly Color ColorNumero = Color.Parse("#FDBA74");
     private static readonly Color ColorCodigo = Color.Parse("#D4D4D4");
 
-    private static readonly HashSet<string> Tipos = new() { "int", "float", "str", "bool", "null", "list", "dict", "fn", "any", "num", "void" };
+    private static readonly HashSet<string> Tipos = new() { "int", "float", "str", "bool", "null", "list", "dict", "fn", "any", "num", "void", "rango" };
 
-    private sealed record Simbolo(string Nombre, string Tipo, string Clase, bool Constante, int Declarado, string Detalle);
+    private sealed record Simbolo(string Nombre, string Tipo, string Clase, bool Constante, int Declarado, string Detalle)
+    {
+        /// <summary>El tipo lo escribió el programador (let x: int): el intérprete lo comprueba en cada asignación.</summary>
+        public bool Anotado { get; init; }
+        /// <summary>La anotación lleva «?» (admite null).</summary>
+        public bool Nulable { get; init; }
+        /// <summary>Firma si es una función con nombre del propio código.</summary>
+        public Firma? Fn { get; init; }
+    }
+
+    /// <summary>Parámetro de una función o método del propio código (Tipo normalizado: «int», «instancia Cuenta»…).</summary>
+    private sealed record Param(string Nombre, string Tipo, bool Anotado, bool Nulable, bool ConDefecto, bool Variadico);
+
+    /// <summary>
+    /// Firma de una fn con nombre. <see cref="Retorno"/> es null si no se anota (y «void» si se anota así).
+    /// <see cref="CuerpoIni"/>/<see cref="CuerpoFin"/> son índices de token de sus llaves (-1 si no tiene cuerpo: métodos de interfaz).
+    /// </summary>
+    private sealed record Firma(string Nombre, List<Param> Params, string? Retorno, bool RetornoNulable, bool EsMetodo, bool Estatico, int CuerpoIni, int CuerpoFin);
+
+    /// <summary>Campo o método declarado en el cuerpo de una clase (o campo creado con self.x = … en sus métodos).</summary>
+    private sealed record Miembro(string Nombre, string Tipo, bool Anotado, bool Nulable, bool Estatico, bool Const, bool Priv, int Declarado, Firma? Fn);
+
+    /// <summary>Lo que se sabe de una clase o interfaz del propio código (o importada de otro archivo del proyecto).</summary>
+    private sealed class ClaseInfo
+    {
+        public string Nombre = "";
+        public bool Interfaz;
+        public readonly List<string> Implementa = new();
+        public readonly Dictionary<string, Miembro> Miembros = new();
+    }
+
+    /// <summary>Declaración con tipo anotado cuyo valor inicial se comprueba al final del análisis.</summary>
+    private sealed record DeclTipada(T Nombre, int Anot, string Tipo, bool Nulable, int Valor, string Que, bool ExigeValor);
 
     private enum K { Id, Num, Str, Sym, Kw }
     /// <param name="Dentro">Posición de la f-string cuya {expresión} contiene el token (-1 si está fuera de textos).</param>
@@ -225,7 +257,6 @@ public sealed class AsistenteNexo : IAsistenteCodigo
         public readonly Dictionary<string, Simbolo> Simbolos = new();
         public readonly Dictionary<string, string> Retornos = new();
         public readonly HashSet<string> Modulos = new();
-        public readonly List<(T Tok, string Mensaje)> Errores = new();
         public readonly HashSet<int> Declaraciones = new(); // posiciones de tokens que declaran
         /// <summary>Funciones y métodos del propio código con su firma y su comentario de documentación ("f" o "Clase.metodo").</summary>
         public readonly Dictionary<string, DocNexo> Docs = new();
@@ -242,31 +273,186 @@ public sealed class AsistenteNexo : IAsistenteCodigo
         public readonly List<(T Tok, string Mensaje)> ErroresImport = new();
         public bool EnUse(int pos) => Usos.Any(u => pos >= u.Ini && pos <= u.Fin);
 
-        /// <summary>
-        /// Nombres con ámbito propio: parámetros de las fn anónimas, variables de las comprensiones y de los bucles for.
-        /// Valen en [Ini, Fin] y tapan a la variable global del mismo nombre (fn(c) => c["saldo"] no es la conexión «c»).
-        /// </summary>
-        private readonly Dictionary<string, List<(int Ini, int Fin, string Nombre, string Tipo, int Declarado, string Detalle)>> _locales = new();
+        // ───────── estructura de bloques (como el intérprete: cada { … } de código abre un ámbito nuevo) ─────────
 
-        public void AgregarLocal(int ini, int fin, string nombre, string tipo, int declarado, string detalle)
+        /// <summary>Para cada token, el índice de la «{» del bloque de código más interior que lo contiene (-1: nivel superior).</summary>
+        public int[] Bloque = Array.Empty<int>();
+        /// <summary>«{» de bloque de código → su «}» (t.Count si no se cierra).</summary>
+        public readonly Dictionary<int, int> Cierres = new();
+        /// <summary>«{» → 'C' cuerpo de clase, 'F' cuerpo de función (con nombre o anónima), 'B' cualquier otro bloque.</summary>
+        public readonly Dictionary<int, char> TipoBloque = new();
+        /// <summary>«{» → «{» del bloque que lo contiene (-1 si está en el nivel superior).</summary>
+        public readonly Dictionary<int, int> PadreBloque = new();
+        /// <summary>Token «fn» → «{» de su cuerpo.</summary>
+        public readonly Dictionary<int, int> CuerpoDeFn = new();
+        /// <summary>«{» de un cuerpo de clase → token con el nombre de la clase.</summary>
+        public readonly Dictionary<int, int> NombreDeClase = new();
+
+        public char Tipo(int bloque) => bloque >= 0 && TipoBloque.TryGetValue(bloque, out var k) ? k : '\0';
+
+        /// <summary>«{» del cuerpo de función más interior que contiene el token (-1 si ninguno).</summary>
+        public int FnEnvolvente(int tok)
         {
-            if (!_locales.TryGetValue(nombre, out var l)) _locales[nombre] = l = new();
-            l.Add((ini, fin, nombre, tipo, declarado, detalle));
+            for (var b = tok >= 0 && tok < Bloque.Length ? Bloque[tok] : -1; b >= 0; b = PadreBloque.GetValueOrDefault(b, -1))
+                if (Tipo(b) == 'F') return b;
+            return -1;
         }
+
+        // ───────── clases, firmas y declaraciones con tipo ─────────
+
+        public readonly Dictionary<string, ClaseInfo> ClasesInfo = new();
+        /// <summary>Todas las fn con nombre del archivo (funciones, funciones locales y métodos) con su clase si son métodos.</summary>
+        public readonly List<(Firma F, string? Clase)> Firmas = new();
+        /// <summary>Posición del nombre de un campo/método en el cuerpo de su clase → (clase, miembro), para colorearlo.</summary>
+        public readonly Dictionary<int, (string Clase, Miembro M)> MiembroEn = new();
+        /// <summary>Índices de token de los nombres de tipo escritos en anotaciones (para avisar de tipos desconocidos).</summary>
+        public readonly HashSet<int> Anotaciones = new();
+        public readonly List<DeclTipada> Tipadas = new();
+        /// <summary>Campos sin anotar con valor inicial: su tipo se infiere al final, cuando ya se conocen todos los nombres.</summary>
+        public readonly List<(string Clase, string Campo, int Valor)> CamposSinTipo = new();
+
+        /// <summary>
+        /// Nombres con ámbito propio: parámetros, variables declaradas dentro de un bloque, variables de las comprensiones
+        /// y de los bucles for, y errores capturados. Valen en [Ini, Fin] y tapan a la variable global del mismo nombre
+        /// (fn(c) => c["saldo"] no es la conexión «c»).
+        /// </summary>
+        private readonly Dictionary<string, List<(int Ini, int Fin, Simbolo S)>> _locales = new();
+
+        public void AgregarLocal(int ini, int fin, Simbolo s)
+        {
+            if (!_locales.TryGetValue(s.Nombre, out var l)) _locales[s.Nombre] = l = new();
+            l.Add((ini, fin, s));
+            if (s.Declarado >= 0) Declaraciones.Add(s.Declarado);
+        }
+
+        public void AgregarLocal(int ini, int fin, string nombre, string tipo, int declarado, string detalle) =>
+            AgregarLocal(ini, fin, new Simbolo(nombre, tipo, tipo.StartsWith("instancia") ? "instancia" : tipo, false, declarado, detalle));
 
         /// <summary>El nombre local más interior visible en <paramref name="pos"/>, o null.</summary>
-        public (int Ini, int Fin, string Nombre, string Tipo, int Declarado, string Detalle)? Local(string nombre, int pos)
+        public Simbolo? Local(string nombre, int pos)
         {
             if (!_locales.TryGetValue(nombre, out var lista)) return null;
-            (int, int, string, string, int, string)? mejor = null;
+            (int Ini, int Fin, Simbolo S)? mejor = null;
             foreach (var l in lista)
-                if (pos >= l.Ini && pos <= l.Fin && (mejor is null || l.Ini >= mejor.Value.Item1)) mejor = l;
-            return mejor;
+                if (pos >= l.Ini && pos <= l.Fin && (mejor is null || l.Ini >= mejor.Value.Ini)) mejor = l;
+            return mejor?.S;
         }
+
+        /// <summary>Lo que significa <paramref name="nombre"/> en <paramref name="pos"/>: el local más interior o, si no hay, el global.</summary>
+        public Simbolo? Resolver(string nombre, int pos) => Local(nombre, pos) ?? Simbolos.GetValueOrDefault(nombre);
+
+        /// <summary>Nombres locales visibles en <paramref name="pos"/> (para el autocompletado).</summary>
+        public IEnumerable<string> VisiblesEn(int pos) =>
+            _locales.Where(kv => kv.Value.Any(l => pos >= l.Ini && pos <= l.Fin)).Select(kv => kv.Key);
+
+        /// <summary>Todas las variables locales declaradas (para avisar de las que no se usan).</summary>
+        public IEnumerable<Simbolo> TodosLocales => _locales.Values.SelectMany(l => l.Select(x => x.S));
 
         public string? ClaseEn(int pos) => Clases.Where(c => pos >= c.Ini && pos < c.Fin).Select(c => c.Clase).LastOrDefault();
         public int Linea(int pos) { var l = Lineas.BinarySearch(pos); return (l >= 0 ? l : ~l - 1) + 1; }
     }
+
+    /// <summary>Tokens tras los que una «{» abre un diccionario (está en una expresión), no un bloque de código.</summary>
+    private static readonly HashSet<string> AntesDeExpresion = new()
+    {
+        "=", "(", ",", "[", ":", "return", "??", "or", "and", "not", "in", "+", "-", "*", "/", "%", "==", "!=", "<", ">", "<=", ">=",
+        "+=", "-=", "*=", "/=", "%=", "??=", "**", "&&", "||", "!", "..", "..=", "div", "throw", "if",
+        ".", // use a.b.{X, Y}
+    };
+
+    /// <summary>
+    /// Estructura de bloques del código, como la ve el intérprete: qué «{» abre el cuerpo de una clase, de una función o
+    /// un bloque (if, while, for, try…), cuál es un diccionario, y en qué bloque cae cada token.
+    /// </summary>
+    private static void Estructura(List<T> t, Analisis a)
+    {
+        a.Bloque = new int[t.Count];
+        var pila = new List<(int Abre, bool Codigo)>();
+        var codigo = new Stack<int>();
+        var cuerpos = new Dictionary<int, int>(); // «{» → token «fn»
+        var claseAbierta = -1;                   // token con el nombre de la clase cuya «{» aún no ha llegado
+        int Anterior(int k) { for (k--; k >= 0; k--) if (t[k].Dentro < 0) return k; return -1; }
+        for (var i = 0; i < t.Count; i++)
+        {
+            var x = t[i];
+            a.Bloque[i] = codigo.Count > 0 ? codigo.Peek() : -1;
+            if (x.Dentro >= 0) continue; // las {expresiones} de las f-strings no abren bloques
+            if (x.Tipo == K.Kw && x.Texto is "class" or "interface" && i + 1 < t.Count && t[i + 1].Tipo == K.Id) claseAbierta = i + 1;
+            else if (x.Tipo == K.Kw && x.Texto == "fn")
+            {
+                // fn [nombre] ( … ) [-> Tipo[…][?]] {  → esa «{» es el cuerpo
+                var j = i + 1;
+                if (j < t.Count && t[j].Tipo == K.Id) j++;
+                if (j < t.Count && t[j].Texto == "(")
+                {
+                    j = CierreAdelante(t, j) + 1;
+                    if (j < t.Count && t[j].Texto == "->")
+                    {
+                        j += 2;
+                        if (j < t.Count && t[j].Texto == "[") j = CierreAdelante(t, j) + 1;
+                        if (j < t.Count && t[j].Texto == "?") j++;
+                    }
+                    if (j < t.Count && t[j].Texto == "{") { cuerpos[j] = i; a.CuerpoDeFn[i] = j; }
+                }
+            }
+            else if (x.Tipo == K.Sym && x.Texto == "{")
+            {
+                char tipo;
+                if (claseAbierta >= 0) { tipo = 'C'; a.NombreDeClase[i] = claseAbierta; claseAbierta = -1; }
+                else if (cuerpos.ContainsKey(i)) tipo = 'F';
+                else
+                {
+                    var p = Anterior(i);
+                    var prev = p >= 0 ? t[p] : null;
+                    // tras un nombre, un literal, «)» o «]» viene el bloque de un if/while/for/match (if x == "a" { … })
+                    if (prev is null || prev.Tipo is K.Id or K.Str or K.Num) tipo = 'B';
+                    else if (prev.Texto == "else") tipo = Anterior(p) is var pp && pp >= 0 && t[pp].Texto == "}" ? 'B' : 'D';
+                    else if (prev.Texto == "=>") tipo = EsBloqueTrasFlecha(t, i) ? 'B' : 'D';
+                    else tipo = AntesDeExpresion.Contains(prev.Texto) && prev.Tipo is K.Sym or K.Kw ? 'D' : 'B';
+                }
+                pila.Add((i, tipo != 'D'));
+                if (tipo != 'D')
+                {
+                    a.TipoBloque[i] = tipo;
+                    a.PadreBloque[i] = codigo.Count > 0 ? codigo.Peek() : -1;
+                    a.Cierres[i] = t.Count;
+                    codigo.Push(i);
+                }
+            }
+            else if (x.Tipo == K.Sym && x.Texto == "}" && pila.Count > 0)
+            {
+                var (abre, esCodigo) = pila[^1];
+                pila.RemoveAt(pila.Count - 1);
+                if (esCodigo)
+                {
+                    a.Cierres[abre] = i;
+                    if (codigo.Count > 0) codigo.Pop();
+                }
+            }
+        }
+    }
+
+    /// <summary>«=> {»: bloque si dentro hay un «;» o una «{» antes que un «:» (brazo de match), diccionario si no.</summary>
+    private static bool EsBloqueTrasFlecha(List<T> t, int abre)
+    {
+        var cierra = CierreAdelante(t, abre);
+        var prof = 0;
+        for (var q = abre + 1; q < cierra; q++)
+        {
+            if (t[q].Dentro != t[abre].Dentro || t[q].Tipo != K.Sym) continue;
+            var s = t[q].Texto;
+            if (prof == 0 && s == ";") return true;
+            if (prof == 0 && s == ":") return false;
+            if (prof == 0 && s == "{") return true;
+            if (s is "(" or "[" or "{") prof++;
+            else if (s is ")" or "]" or "}") prof--;
+        }
+        return cierra > abre + 1 && t[abre + 1].Tipo == K.Kw;
+    }
+
+    /// <summary>Fin (posición de texto) del bloque «{» <paramref name="abre"/>: el inicio de su «}», o int.MaxValue si no se cierra.</summary>
+    private static int FinBloque(List<T> t, Analisis a, int abre) =>
+        a.Cierres.TryGetValue(abre, out var c) && c < t.Count ? t[c].Ini : int.MaxValue;
 
     /// <summary>Firmas, comentarios /// o // encima de cada fn y clase, y en qué clase cae cada método.</summary>
     private static void DocumentarUsuario(string texto, List<T> t, Analisis a)
@@ -347,7 +533,8 @@ public sealed class AsistenteNexo : IAsistenteCodigo
                 var com = Comentario(x.Ini);
                 var doc = new DocNexo(firma, com.Length > 0 ? com : clase is null ? "Función definida en este programa (escribe un comentario // encima para documentarla)." : $"Método de la clase {clase}.");
                 a.Docs[clase is null ? nombre : clase + "." + nombre] = doc;
-                if (clase is not null && finFirma - 1 < t.Count && t[finFirma - 2].Texto == "->") a.Retornos[clase + "." + nombre] = t[finFirma - 1].Texto;
+                if (clase is not null && finFirma - 1 < t.Count && t[finFirma - 2].Texto == "->" && t[finFirma - 1].Texto != "void")
+                    a.Retornos[clase + "." + nombre] = Anotacion(t, finFirma - 1, a, out _);
             }
         }
     }
@@ -407,21 +594,29 @@ public sealed class AsistenteNexo : IAsistenteCodigo
         foreach (var (k, v) in mod.Retornos)
             if (k == nombre || k.StartsWith(nombre + ".")) a.Retornos[local + k[nombre.Length..]] = v;
         foreach (var (k, v) in mod.Padres) a.Padres.TryAdd(k, v);
+        // clases del archivo importado: sus campos y métodos (y los de sus padres) para comprobar tipos y llamadas
+        foreach (var (k, v) in mod.ClasesInfo) a.ClasesInfo.TryAdd(k, v);
+        if (alias is not null && mod.ClasesInfo.TryGetValue(nombre, out var ci)) a.ClasesInfo.TryAdd(alias, ci);
     }
 
     private static Analisis Analizar(List<T> t, string texto = "", Resolutor? resolver = null, bool forja = false)
     {
         var a = new Analisis();
+        Estructura(t, a);
         DocumentarUsuario(texto, t, a);
         if (forja)
             foreach (var (n, tipo) in InyectadosForja)
                 a.Simbolos[n] = new Simbolo(n, tipo, tipo, true, -1, tipo == "clase" ? "clase" : "módulo «respuesta» de Forja");
-        void Declarar(T tok, string tipo, string clase, bool constante, string detalle)
+        void DeclararGlobal(T tok, Simbolo s)
         {
             a.Declaraciones.Add(tok.Ini);
-            if (!a.Simbolos.ContainsKey(tok.Texto) || a.Simbolos[tok.Texto].Tipo == "any" && tipo != "any")
-                a.Simbolos[tok.Texto] = new Simbolo(tok.Texto, tipo, clase, constante, tok.Ini, detalle);
+            if (!a.Simbolos.ContainsKey(tok.Texto) || a.Simbolos[tok.Texto].Tipo == "any" && s.Tipo != "any")
+                a.Simbolos[tok.Texto] = s;
         }
+        void Declarar(T tok, string tipo, string clase, bool constante, string detalle) =>
+            DeclararGlobal(tok, new Simbolo(tok.Texto, tipo, clase, constante, tok.Ini, detalle));
+        // campos y métodos de las clases (antes que el resto: el código de arriba puede usar clases definidas abajo)
+        RecogerClases(t, a);
 
         for (var i = 0; i < t.Count; i++)
         {
@@ -505,55 +700,59 @@ public sealed class AsistenteNexo : IAsistenteCodigo
                 }
                 case "let":
                 case "const":
-                case "static":
                 {
                     if (i + 1 >= t.Count || t[i + 1].Tipo != K.Id) break;
+                    var bloque = a.Bloque[i];
+                    if (a.Tipo(bloque) == 'C') break; // const de una clase: es un miembro (RecogerClases)
                     var nombre = t[i + 1];
                     var j = i + 2;
-                    string? anot = null, tipoAnot = null;
-                    if (j < t.Count && t[j].Texto == ":" && j + 1 < t.Count) { anot = t[j + 1].Texto; tipoAnot = Anotacion(t, j + 1, a, out j); }
-                    string inferido = "any";
-                    if (j < t.Count && t[j].Texto == "=") inferido = Inferir(t, j + 1, a);
+                    string? tipoAnot = null;
+                    var nulable = false; var idxAnot = -1;
+                    if (j < t.Count && t[j].Texto == ":" && j + 1 < t.Count) { idxAnot = j + 1; tipoAnot = Anotacion(t, j + 1, a, out j, out nulable); }
+                    var valor = j < t.Count && t[j].Texto == "=" ? j + 1 : -1;
+                    var inferido = valor >= 0 ? Inferir(t, valor, a) : "any";
                     // con anotación manda la anotación, pero si la inferencia sabe el tipo de los elementos se conserva (list → list[dict])
                     var tipo = tipoAnot is null ? inferido : tipoAnot == "list" && inferido.StartsWith("list[") ? inferido : tipoAnot;
-                    if (tipoAnot is not null && inferido != "any" && inferido != "null" && !Compatible(tipoAnot, inferido))
-                        a.Errores.Add((nombre, $"«{nombre.Texto}» se declara como {anot} pero le das un {inferido}."));
+                    var esConst = x.Texto == "const";
+                    if (tipoAnot is not null)
+                        a.Tipadas.Add(new DeclTipada(nombre, idxAnot, tipoAnot, nulable, valor, esConst ? "constante" : "variable", !esConst));
                     var clase = tipo is "clase" or "fn" or "módulo" ? tipo : tipo.StartsWith("instancia") ? "instancia" : tipo;
-                    Declarar(nombre, tipo, clase, x.Texto == "const", x.Texto == "const" ? "constante" : x.Texto == "static" ? "campo estático" : "variable");
+                    var sim = new Simbolo(nombre.Texto, tipo, clase, esConst, nombre.Ini, esConst ? "constante" : "variable")
+                        { Anotado = tipoAnot is not null and not "any", Nulable = nulable };
+                    // en el nivel superior es global; dentro de un bloque vale desde aquí hasta su «}» (como Entorno en el intérprete)
+                    if (bloque < 0) DeclararGlobal(nombre, sim);
+                    else a.AgregarLocal(nombre.Ini, FinBloque(t, a, bloque), sim);
                     break;
                 }
                 case "fn":
                 {
-                    var j = i + 1;
-                    T? nombre = null;
-                    if (j < t.Count && t[j].Tipo == K.Id) { nombre = t[j]; j++; }
-                    if (j < t.Count && t[j].Texto == "(")
+                    if (LeerFirma(t, i, a) is not { } lf) break;
+                    var bloque = a.Bloque[i];
+                    var enClase = a.Tipo(bloque) == 'C';
+                    var firma = lf.F;
+                    if (lf.Nombre is { } nombre)
                     {
-                        var prof = 0; var ps = new List<string>();
-                        var tokPs = new List<(T Tok, string Tipo, bool Anotado)>();
-                        for (; j < t.Count; j++)
+                        // los parámetros valen dentro del cuerpo
+                        var finCuerpo = firma.CuerpoIni >= 0 ? FinBloque(t, a, firma.CuerpoIni) : -1;
+                        foreach (var (tok, p) in lf.Params)
                         {
-                            if (t[j].Texto == "(") prof++;
-                            else if (t[j].Texto == ")") { prof--; if (prof == 0) break; }
-                            else if (prof == 1 && t[j].Tipo == K.Id && (t[j - 1].Texto is "(" or "," or "...") )
-                            {
-                                var anotado = j + 2 < t.Count && t[j + 1].Texto == ":";
-                                var tp = anotado ? Anotacion(t, j + 2, a, out _)
-                                       : t[j].Texto switch { "req" or "solicitud" => "Solicitud", "esquema" => "Esquema", "siguiente" => "fn", _ => "any" };
-                                Declarar(t[j], tp, tp.StartsWith("instancia") ? "instancia" : tp, false, "parámetro");
-                                ps.Add(t[j].Texto);
-                                tokPs.Add((t[j], tp, anotado));
-                            }
+                            if (finCuerpo < 0) { a.Declaraciones.Add(tok.Ini); continue; }
+                            a.AgregarLocal(tok.Ini, finCuerpo, new Simbolo(p.Nombre, p.Variadico ? "list" : p.Tipo, p.Tipo.StartsWith("instancia") ? "instancia" : p.Tipo, false, tok.Ini, "parámetro")
+                                { Anotado = p.Anotado && !p.Variadico && p.Tipo != "any", Nulable = p.Nulable });
                         }
-                        var ret = j + 2 < t.Count && t[j + 1].Texto == "->" ? t[j + 2].Texto : null;
-                        if (nombre is not null)
+                        a.Firmas.Add((firma, enClase ? t[a.NombreDeClase[bloque]].Texto : null));
+                        if (enClase) { a.Declaraciones.Add(nombre.Ini); break; } // método: es un miembro de su clase, no un nombre global
+                        var ret = firma.Retorno is null ? "" : " → " + Mostrar(firma.Retorno);
+                        var sim = new Simbolo(nombre.Texto, "fn", "fn", false, nombre.Ini, $"función {nombre.Texto}({string.Join(", ", firma.Params.Select(z => z.Nombre))}){ret}") { Fn = firma };
+                        if (bloque < 0)
                         {
-                            Declarar(nombre, "fn", "fn", false, $"función {nombre.Texto}({string.Join(", ", ps)}){(ret is null ? "" : " → " + ret)}");
-                            if (ret is not null) a.Retornos[nombre.Texto] = NormalizarTipo(ret, a);
+                            DeclararGlobal(nombre, sim);
+                            if (firma.Retorno is { } rt) a.Retornos[nombre.Texto] = rt == "void" ? "null" : rt;
                         }
-                        else if (tokPs.Count > 0)
-                            ParametrosLambda(t, i, j, tokPs, a);
+                        else a.AgregarLocal(t[bloque].Ini, FinBloque(t, a, bloque), sim); // función local: visible en su bloque
                     }
+                    else if (lf.Params.Count > 0)
+                        ParametrosLambda(t, i, lf.Cierre, lf.Params.Select(z => (z.Tok, z.P.Tipo, z.P.Anotado)).ToList(), a);
                     break;
                 }
                 case "class":
@@ -565,23 +764,36 @@ public sealed class AsistenteNexo : IAsistenteCodigo
                     var j = i + 1;
                     if (j < t.Count && t[j].Texto == "(") j++;
                     var vars = new List<T>();
-                    while (j < t.Count && t[j].Tipo == K.Id) { vars.Add(t[j]); Declarar(t[j], "any", "any", false, "variable del bucle"); j++; if (j < t.Count && t[j].Texto == ",") j++; else break; }
-                    if (vars.Count > 0 && j < t.Count && t[j].Es("in")) VariablesFor(t, i, j, vars, a);
+                    while (j < t.Count && t[j].Tipo == K.Id) { vars.Add(t[j]); a.Declaraciones.Add(t[j].Ini); j++; if (j < t.Count && t[j].Texto == ",") j++; else break; }
+                    if (vars.Count == 0) break;
+                    // valen dentro del bucle (o de los corchetes de la comprensión); si aún no hay bloque, como globales
+                    if (!(j < t.Count && t[j].Es("in") && VariablesFor(t, i, j, vars, a)))
+                        foreach (var v in vars) Declarar(v, "any", "any", false, "variable del bucle");
                     break;
                 }
                 case "catch":
                 {
                     var j = i + 1;
                     if (j < t.Count && t[j].Texto == "(") j++;
-                    // catch ErrorX e { … } / catch e { … } / catch ErrorX { … }
+                    // catch ErrorX e { … } / catch e { … } / catch ErrorX { … } / catch A | B as e { … }
                     var conAs = j; while (conAs < t.Count && t[conAs].Texto is not ("{" or "as")) conAs++;
-                    if (conAs + 1 < t.Count && t[conAs].Texto == "as" && t[conAs + 1].Tipo == K.Id) Declarar(t[conAs + 1], "error", "error", false, "error capturado"); // catch A | B as e
-                    else if (j + 1 < t.Count && t[j].Tipo == K.Id && t[j + 1].Tipo == K.Id) Declarar(t[j + 1], "error", "error", false, "error capturado");
-                    else if (j < t.Count && t[j].Tipo == K.Id && !(char.IsUpper(t[j].Texto[0]) && t[j].Texto.StartsWith("Error"))) Declarar(t[j], "error", "error", false, "error capturado");
+                    var iv = -1;
+                    if (conAs + 1 < t.Count && t[conAs].Texto == "as" && t[conAs + 1].Tipo == K.Id) iv = conAs + 1;
+                    else if (j + 1 < t.Count && t[j].Tipo == K.Id && t[j + 1].Tipo == K.Id) iv = j + 1;
+                    else if (j < t.Count && t[j].Tipo == K.Id && !(char.IsUpper(t[j].Texto[0]) && t[j].Texto.StartsWith("Error"))) iv = j;
+                    if (iv < 0) break;
+                    var var = t[iv];
+                    // vale dentro del bloque del catch
+                    var llave = iv + 1;
+                    while (llave < t.Count && !(t[llave].Tipo == K.Sym && t[llave].Texto == "{")) llave++;
+                    if (llave < t.Count && a.Cierres.ContainsKey(llave))
+                        a.AgregarLocal(var.Ini, FinBloque(t, a, llave), new Simbolo(var.Texto, "error", "error", false, var.Ini, "error capturado"));
+                    else Declarar(var, "error", "error", false, "error capturado");
                     break;
                 }
             }
         }
+        CompletarClases(t, a);
         return a;
     }
 
@@ -592,30 +804,267 @@ public sealed class AsistenteNexo : IAsistenteCodigo
     /// Tipo de la anotación que empieza en t[j] con la sintaxis de Parser.Tipo: «str», «Cuenta», «list[dict]», «int?»…
     /// <paramref name="fin"/> queda en el token siguiente a la anotación.
     /// </summary>
-    private static string Anotacion(List<T> t, int j, Analisis a, out int fin)
+    private static string Anotacion(List<T> t, int j, Analisis a, out int fin) => Anotacion(t, j, a, out fin, out _);
+
+    private static string Anotacion(List<T> t, int j, Analisis a, out int fin, out bool nulable)
     {
         fin = j + 1;
+        nulable = false;
         if (j >= t.Count || t[j].Texto.Length == 0) return "any";
+        if (t[j].Tipo == K.Id) a.Anotaciones.Add(j);
         var tipo = NormalizarTipo(t[j].Texto, a);
         if (fin < t.Count && t[fin].Texto == "[")
         {
             var cierra = CierreAdelante(t, fin);
+            // tipos de los elementos (list[Cliente], dict[str, int]): también deben existir
+            for (var q = fin + 1; q < cierra && q < t.Count; q++)
+                if (t[q].Tipo == K.Id && t[q - 1].Texto is "[" or ",") a.Anotaciones.Add(q);
             if (tipo == "list" && fin + 1 < cierra) tipo = Lista(Anotacion(t, fin + 1, a, out _));
             fin = Math.Min(t.Count, cierra + 1);
         }
-        if (fin < t.Count && t[fin].Texto == "?") fin++;
+        if (fin < t.Count && t[fin].Texto == "?") { fin++; nulable = true; }
         return tipo;
     }
 
-    private static bool Compatible(string esperado, string real)
+    /// <summary>
+    /// fn [nombre](p: Tipo = defecto, ...resto) [-> Tipo]: nombre, parámetros con su token, firma y el índice de la «)».
+    /// Sirve para funciones, métodos y fn anónimas.
+    /// </summary>
+    private static (T? Nombre, List<(T Tok, Param P)> Params, Firma F, int Cierre)? LeerFirma(List<T> t, int i, Analisis a)
     {
-        if (esperado == real || esperado is "any") return true;
-        var e = Limpia(esperado); var r = Limpia(real);
-        if (e == r) return true; // list y list[dict]; instancia Conexion y Conexion
-        return esperado == "num" && r is "int" or "float" || esperado == "float" && r == "int" ||
-               r == "num" && esperado is "int" or "float" || esperado == "list" && r == "rango" ||
-               esperado.StartsWith("instancia") && (real.StartsWith("instancia") || r.Length > 0 && char.IsUpper(r[0]));
+        var j = i + 1;
+        T? nombre = null;
+        if (j < t.Count && t[j].Tipo == K.Id) nombre = t[j++];
+        if (j >= t.Count || t[j].Texto != "(") return null;
+        var cierra = CierreAdelante(t, j);
+        var nivel = t[j].Dentro;
+        var ps = new List<(T, Param)>();
+        var prof = 0;
+        for (var k = j; k < cierra && k < t.Count; k++)
+        {
+            var x = t[k];
+            if (x.Dentro != nivel) continue;
+            if (x.Tipo == K.Sym && x.Texto is "(" or "[" or "{") { prof++; continue; }
+            if (x.Tipo == K.Sym && x.Texto is ")" or "]" or "}") { prof--; continue; }
+            if (prof != 1 || x.Tipo != K.Id || t[k - 1].Texto is not ("(" or "," or "...")) continue;
+            var anotado = k + 2 < t.Count && t[k + 1].Texto == ":";
+            var nulable = false;
+            var fin = k + 1;
+            var tipo = anotado ? Anotacion(t, k + 2, a, out fin, out nulable)
+                     : x.Texto switch { "req" or "solicitud" => "Solicitud", "esquema" => "Esquema", "siguiente" => "fn", _ => "any" };
+            ps.Add((x, new Param(x.Texto, tipo, anotado, nulable, fin < t.Count && t[fin].Texto == "=", t[k - 1].Texto == "...")));
+        }
+        string? ret = null;
+        var retNulable = false;
+        if (cierra + 2 < t.Count && t[cierra + 1].Texto == "->")
+            ret = Anotacion(t, cierra + 2, a, out _, out retNulable);
+        var cuerpo = a.CuerpoDeFn.GetValueOrDefault(i, -1);
+        var firma = new Firma(nombre?.Texto ?? "fn", ps.Select(p => p.Item2).ToList(), ret, retNulable,
+            a.Tipo(a.Bloque[i]) == 'C', i > 0 && t[i - 1].Es("static"), cuerpo, cuerpo >= 0 ? a.Cierres[cuerpo] : -1);
+        return (nombre, ps, firma, cierra);
     }
+
+    /// <summary>Índice del «;» que acaba la declaración que empieza en <paramref name="k"/> (sin contar los de dentro de paréntesis o llaves).</summary>
+    private static int FinDeclaracion(List<T> t, int k, int hasta)
+    {
+        var prof = 0; var nivel = t[k].Dentro;
+        for (var q = k; q < hasta; q++)
+        {
+            if (t[q].Dentro != nivel || t[q].Tipo != K.Sym) continue;
+            if (t[q].Texto is "(" or "[" or "{") prof++;
+            else if (t[q].Texto is ")" or "]" or "}") prof--;
+            else if (prof <= 0 && t[q].Texto == ";") return q;
+        }
+        return hasta - 1;
+    }
+
+    /// <summary>
+    /// Campos (pub/priv, static, const, con su tipo) y métodos (con su firma) del cuerpo de cada clase o interfaz,
+    /// como los lee Parser.Clase.
+    /// </summary>
+    private static void RecogerClases(List<T> t, Analisis a)
+    {
+        foreach (var (abre, idxNombre) in a.NombreDeClase)
+        {
+            var nombre = t[idxNombre].Texto;
+            var info = new ClaseInfo { Nombre = nombre, Interfaz = idxNombre > 0 && t[idxNombre - 1].Texto == "interface" };
+            var implementa = false;
+            for (var k = idxNombre + 1; k < abre; k++)
+            {
+                if (t[k].Texto == "implements") implementa = true;
+                else if (implementa && t[k].Tipo == K.Id && t[k - 1].Texto is "implements" or ",") info.Implementa.Add(t[k].Texto);
+            }
+            a.ClasesInfo[nombre] = info;
+            var cierra = a.Cierres[abre];
+            var k2 = abre + 1;
+            while (k2 < cierra && k2 < t.Count)
+            {
+                if (a.Bloque[k2] != abre || t[k2].Dentro >= 0) { k2++; continue; }
+                bool priv = false, estatico = false, constante = false;
+                if (t[k2].Es("pub")) k2++;
+                else if (t[k2].Es("priv")) { priv = true; k2++; }
+                if (k2 < cierra && t[k2].Es("static")) { estatico = true; k2++; }
+                if (k2 >= cierra) break;
+                if (t[k2].Es("fn"))
+                {
+                    if (LeerFirma(t, k2, a) is { Nombre: { } nm } lf)
+                    {
+                        var m = new Miembro(nm.Texto, "fn", false, false, estatico, false, priv, nm.Ini, lf.F);
+                        info.Miembros[nm.Texto] = m;
+                        a.MiembroEn[nm.Ini] = (nombre, m);
+                    }
+                    var cuerpo = a.CuerpoDeFn.GetValueOrDefault(k2, -1);
+                    k2 = cuerpo >= 0 ? a.Cierres[cuerpo] + 1 : FinDeclaracion(t, k2, cierra) + 1; // los métodos de una interfaz no tienen cuerpo
+                    continue;
+                }
+                if (t[k2].Es("const")) { constante = estatico = true; k2++; }
+                if (k2 < cierra && t[k2].Tipo == K.Id)
+                {
+                    var tok = t[k2];
+                    var j = k2 + 1;
+                    string? tipo = null;
+                    var nulable = false; var anot = -1;
+                    if (j < cierra && t[j].Texto == ":") { anot = j + 1; tipo = Anotacion(t, j + 1, a, out j, out nulable); }
+                    var valor = j < cierra && t[j].Texto == "=" ? j + 1 : -1;
+                    var m = new Miembro(tok.Texto, tipo ?? "any", tipo is not null and not "any", nulable, estatico, constante, priv, tok.Ini, null);
+                    info.Miembros[tok.Texto] = m;
+                    a.MiembroEn[tok.Ini] = (nombre, m);
+                    a.Declaraciones.Add(tok.Ini);
+                    if (tipo is not null) a.Tipadas.Add(new DeclTipada(tok, anot, tipo, nulable, valor, "campo de " + nombre, false));
+                    else if (valor >= 0) a.CamposSinTipo.Add((nombre, tok.Texto, valor));
+                    k2 = FinDeclaracion(t, k2, cierra) + 1;
+                    continue;
+                }
+                k2++;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Al final del análisis: tipo de los campos sin anotar (por su valor inicial), campos que se crean con self.x = …
+    /// en los métodos, y la ayuda de cada campo con su tipo.
+    /// </summary>
+    private static void CompletarClases(List<T> t, Analisis a)
+    {
+        void Poner(ClaseInfo info, Miembro m)
+        {
+            info.Miembros[m.Nombre] = m;
+            if (a.MiembroEn.ContainsKey(m.Declarado)) a.MiembroEn[m.Declarado] = (info.Nombre, m);
+        }
+        foreach (var (clase, campo, valor) in a.CamposSinTipo)
+            if (a.ClasesInfo.TryGetValue(clase, out var info) && info.Miembros.TryGetValue(campo, out var m))
+                Poner(info, m with { Tipo = Inferir(t, valor, a) });
+        for (var k = 0; k + 3 < t.Count; k++)
+        {
+            if (!(t[k].Texto == "self" && t[k + 1].Texto == "." && t[k + 2].Tipo == K.Id && t[k + 3].Tipo == K.Sym && t[k + 3].Texto == "=")) continue;
+            if (a.ClaseEn(t[k].Ini) is not { } clase || !a.ClasesInfo.TryGetValue(clase, out var info)) continue;
+            var campo = t[k + 2].Texto;
+            var tipo = Inferir(t, k + 4, a);
+            if (!info.Miembros.TryGetValue(campo, out var m))
+                Poner(info, new Miembro(campo, tipo, false, false, false, false, false, t[k + 2].Ini, null));
+            else if (!m.Anotado && m.Fn is null)
+                Poner(info, m with { Tipo = Preferir(m.Tipo, tipo) });
+        }
+        // ayuda de los campos declarados en el cuerpo de las clases de este archivo
+        foreach (var (_, idx) in a.NombreDeClase)
+        {
+            if (!a.ClasesInfo.TryGetValue(t[idx].Texto, out var info)) continue;
+            foreach (var m in info.Miembros.Values.Where(m => m.Fn is null && a.MiembroEn.ContainsKey(m.Declarado)))
+            {
+                var tipo = TextoTipo(m.Tipo, m.Nulable);
+                var mods = (m.Priv ? "priv " : "") + (m.Const ? "const " : m.Estatico ? "static " : "");
+                var que = (m.Const ? "Constante" : m.Estatico ? "Campo estático" : "Campo") + $" de la clase {info.Nombre}." +
+                          (m.Priv ? " Es privado: solo se puede usar desde los métodos de la clase." : "") +
+                          (m.Anotado ? $" Tiene tipo: asignarle algo que no sea {tipo} dará ErrorTipo." : "");
+                a.Docs[info.Nombre + "." + m.Nombre] = new DocNexo($"{mods}{info.Nombre}.{m.Nombre}: {tipo}", que);
+            }
+        }
+    }
+
+    /// <summary>Clase del propio código a la que apunta un receptor («instancia Cuenta» o la clase «Cuenta»), o null.</summary>
+    private static string? ClaseDe(string receptor, Analisis a)
+    {
+        var c = Limpia(receptor);
+        return c.Length > 0 && char.IsUpper(c[0]) && a.ClasesInfo.ContainsKey(c) ? c : null;
+    }
+
+    /// <summary>Campo o método <paramref name="nombre"/> de la clase o de sus padres: (clase donde se declara, miembro).</summary>
+    private static (ClaseInfo Duenio, Miembro M)? BuscarMiembro(Analisis a, string clase, string nombre)
+    {
+        var vistos = new HashSet<string>();
+        for (var c = clase; c is not null && vistos.Add(c); c = a.Padres.GetValueOrDefault(c))
+            if (a.ClasesInfo.TryGetValue(c, out var info) && info.Miembros.TryGetValue(nombre, out var m)) return (info, m);
+        return null;
+    }
+
+    /// <summary>Todos los nombres de campos y métodos de la clase y sus padres.</summary>
+    private static IEnumerable<string> NombresMiembros(Analisis a, string clase)
+    {
+        var vistos = new HashSet<string>();
+        for (var c = clase; c is not null && vistos.Add(c); c = a.Padres.GetValueOrDefault(c))
+            if (a.ClasesInfo.TryGetValue(c, out var info))
+                foreach (var n in info.Miembros.Keys) yield return n;
+    }
+
+    /// <summary>La clase y todos sus padres son del propio código (no de la biblioteca): se conocen todos sus métodos.</summary>
+    private static bool CadenaConocida(Analisis a, string clase)
+    {
+        var vistos = new HashSet<string>();
+        for (var c = clase; c is not null; c = a.Padres.GetValueOrDefault(c))
+            if (!vistos.Add(c) || !a.ClasesInfo.TryGetValue(c, out var info) || info.Interfaz) return false;
+        return true;
+    }
+
+    /// <summary>¿<paramref name="sub"/> es <paramref name="sup"/>, hereda de ella o la implementa? null si no se puede saber (padre desconocido).</summary>
+    private static bool? EsSubclase(Analisis a, string sub, string sup)
+    {
+        var vistos = new HashSet<string>();
+        for (var c = sub; c is not null && vistos.Add(c); c = a.Padres.GetValueOrDefault(c))
+        {
+            if (c == sup) return true;
+            if (a.ClasesInfo.TryGetValue(c, out var info)) { if (info.Implementa.Contains(sup)) return true; }
+            else if (!Interprete.TiposNativos.Contains(c)) return null; // Error, ErrorValor, clases de otro archivo…
+        }
+        return false;
+    }
+
+    /// <summary>¿El código que está en <paramref name="pos"/> puede usar los miembros priv de <paramref name="duenio"/>? (como Interprete.PuedeAcceder)</summary>
+    private static bool Accede(Analisis a, int pos, string duenio)
+    {
+        var vistos = new HashSet<string>();
+        for (var c = a.ClaseEn(pos); c is not null && vistos.Add(c); c = a.Padres.GetValueOrDefault(c))
+            if (c == duenio) return true;
+        return false;
+    }
+
+    private static readonly HashSet<string> TiposValor = new() { "int", "float", "num", "str", "bool", "list", "dict", "rango", "fn" };
+
+    /// <summary>
+    /// ¿Un valor del tipo inferido <paramref name="real"/> cabe en <paramref name="esperado"/>? Como Interprete.Cumple
+    /// (int vale como float; una subclase vale como su padre). Si no se sabe, se da por bueno: el linter solo avisa de lo seguro.
+    /// null se comprueba aparte (<see cref="Encaja"/>).
+    /// </summary>
+    private static bool Compatible(string esperado, string real, Analisis a)
+    {
+        if (esperado == real) return true;
+        var e = Limpia(esperado); var r = Limpia(real);
+        if (e == r || e is "any" or "" || r is "any" or "null" or "") return true;
+        if (e == "num" && r is "int" or "float" || e == "float" && r == "int" || r == "num" && e is "int" or "float") return true;
+        if (e == "fn") return r is "fn" or "clase";
+        var eClase = char.IsUpper(e[0]);
+        var rClase = char.IsUpper(r[0]);
+        if (eClase && rClase) return EsSubclase(a, r, e) ?? true;
+        if (eClase) return !TiposValor.Contains(r);
+        if (TiposValor.Contains(e)) return !(TiposValor.Contains(r) || rClase);
+        return true;
+    }
+
+    /// <summary>Compatible teniendo en cuenta null: solo cabe si la anotación lleva «?» (o es any).</summary>
+    private static bool Encaja(string esperado, bool nulable, string real, Analisis a) =>
+        real == "null" ? nulable || Limpia(esperado) is "any" or "null" : Compatible(esperado, real, a);
+
+    /// <summary>Tipo tal como lo escribe el programador: «float», «Cuenta?», «list[dict]».</summary>
+    private static string TextoTipo(string tipo, bool nulable) => Mostrar(tipo) + (nulable ? "?" : "");
 
     // ───────── tipos con elemento: «list[dict]» es una lista cuyos elementos son dict ─────────
 
@@ -693,7 +1142,7 @@ public sealed class AsistenteNexo : IAsistenteCodigo
     private sealed class Inferidor
     {
         /// <summary>Lo que hay en un punto de la expresión: su tipo y, si se puede llamar, su nombre y el receptor del método.</summary>
-        private readonly record struct V(string Tipo, string? Nombre = null, string? Receptor = null);
+        private readonly record struct V(string Tipo, string? Nombre = null, string? Receptor = null, Firma? Fn = null, bool Usuario = false);
 
         private readonly List<T> _t;
         private readonly int _fin, _nivel, _prof;
@@ -902,13 +1351,12 @@ public sealed class AsistenteNexo : IAsistenteCodigo
             if (_loc.TryGetValue(n, out var tl)) return new V(tl);
             // self no es palabra reservada para el Lexer: dentro de una clase es el propio objeto
             if (n == "self" && _a.ClaseEn(x.Ini) is { } cs) return new V("instancia " + cs);
-            if (_a.Local(n, x.Ini) is { } l) return new V(l.Tipo);
-            if (_a.Simbolos.TryGetValue(n, out var s))
+            if (_a.Resolver(n, x.Ini) is { } s)
                 return s.Tipo switch
                 {
-                    "módulo" => new V("módulo", _a.ModuloReal.GetValueOrDefault(n, n)),
-                    "clase" => new V("clase", n),
-                    _ => new V(s.Tipo, n),
+                    "módulo" => new V("módulo", _a.ModuloReal.GetValueOrDefault(n, n), Usuario: true),
+                    "clase" => new V("clase", n, Usuario: true),
+                    _ => new V(s.Tipo, n, Fn: s.Fn, Usuario: true),
                 };
             if (Parser.ModulosEstandar.Contains(n)) return new V("módulo", n);
             if (char.IsUpper(n[0])) return new V("clase", n);
@@ -927,8 +1375,11 @@ public sealed class AsistenteNexo : IAsistenteCodigo
                     if (Act is not { Tipo: K.Id or K.Kw } m) return new V("any");
                     Avanzar();
                     var rec = ReceptorDe(v);
-                    // miembro de un módulo: función, clase o valor; el campo de un objeto no se conoce
-                    var campo = Miembros(rec).TryGetValue(m.Texto, out var k) && k is "fn" or "clase" or "módulo" ? k : "any";
+                    // miembro de un módulo (función, clase o valor) o campo/método de una clase propia (con su tipo)
+                    string campo;
+                    if (Miembros(rec).TryGetValue(m.Texto, out var k) && k is "fn" or "clase" or "módulo") campo = k;
+                    else if (ClaseDe(rec, _a) is { } cl && BuscarMiembro(_a, cl, m.Texto) is { } mi) campo = mi.M.Fn is not null ? "fn" : mi.M.Tipo;
+                    else campo = "any";
                     v = new V(campo, m.Texto, rec);
                 }
                 else if (x.Texto == "[")
@@ -976,8 +1427,10 @@ public sealed class AsistenteNexo : IAsistenteCodigo
             if (f.Receptor is not null && f.Nombre is not null) return Metodo(f.Receptor, f.Nombre, args);
             if (f.Nombre is not { } n) return "any";
             if (f.Tipo == "clase") return "instancia " + n;
-            if (_a.Retornos.TryGetValue(n, out var rt)) return rt;
-            if (f.Tipo != "fn" || _a.Simbolos.ContainsKey(n)) return "any";
+            // función del propio código: lo que diga su «-> Tipo» («-> void» devuelve null)
+            if (f.Fn is { } fn) return fn.Retorno is null ? "any" : fn.Retorno == "void" ? "null" : fn.Retorno;
+            if (f.Usuario) return f.Tipo == "fn" && _a.Retornos.TryGetValue(n, out var rt) ? rt : "any";
+            if (f.Tipo != "fn") return "any";
             string Arg(int k) => k < args.Count ? args[k].Tipo : "any";
             switch (n)
             {
@@ -1012,6 +1465,8 @@ public sealed class AsistenteNexo : IAsistenteCodigo
                     }
                 }
             if (b == "dict" && m == "obtener") return args.Count > 1 ? Arg(1) : "any";
+            // un método con ese nombre en alguna clase propia: no se puede adivinar qué devuelve
+            if (b == "any" && _a.ClasesInfo.Values.Any(c => c.Miembros.ContainsKey(m))) return "any";
             if (b == "any")
                 return m switch
                 {
@@ -1106,25 +1561,6 @@ public sealed class AsistenteNexo : IAsistenteCodigo
             SaltarHasta(cierra);
             return tipos.Count == 0 ? "list" : Lista(tipos.Aggregate(Unir));
         }
-    }
-
-    /// <summary>¿Qué es el objeto antes del punto? módulo («db»), tipo («str», «list»), objeto («Conexion») o clase del usuario.</summary>
-    private static string? TipoDe(T objeto, Analisis a)
-    {
-        if (objeto.Tipo == K.Str) return "str";
-        if (objeto.Texto == "self" && objeto.Tipo is K.Id or K.Kw && a.ClaseEn(objeto.Ini) is { } cs) return cs;
-        if (objeto.Tipo != K.Id) return null;
-        if (a.Local(objeto.Texto, objeto.Ini) is { } l) return l.Tipo is "any" or "null" ? null : Mostrar(l.Tipo);
-        if (a.Simbolos.TryGetValue(objeto.Texto, out var s))
-        {
-            if (s.Tipo == "módulo") return a.ModuloReal.TryGetValue(objeto.Texto, out var real) ? real : objeto.Texto;
-            if (s.Tipo == "clase") return objeto.Texto;
-            var tipo = Mostrar(s.Tipo);
-            return tipo is "any" or "null" ? null : tipo;
-        }
-        if (Parser.ModulosEstandar.Contains(objeto.Texto)) return objeto.Texto;
-        if (Globales().Contains(objeto.Texto) && char.IsUpper(objeto.Texto[0])) return objeto.Texto; // Campo, Modelo…
-        return null;
     }
 
     /// <summary>Índice del token anterior del mismo nivel (salta las {expresiones} de dentro de una f-string); -1 si no hay.</summary>
@@ -1295,7 +1731,7 @@ public sealed class AsistenteNexo : IAsistenteCodigo
     }
 
     /// <summary>Variables de un for o de una comprensión: valen dentro del bloque (o de los corchetes) y son elementos del iterable.</summary>
-    private static void VariablesFor(List<T> t, int i, int j, List<T> vars, Analisis a)
+    private static bool VariablesFor(List<T> t, int i, int j, List<T> vars, Analisis a)
     {
         int ini, fin;
         string iter;
@@ -1310,7 +1746,7 @@ public sealed class AsistenteNexo : IAsistenteCodigo
                 if (tx is ")" or "]" or "}") prof++;
                 else if (tx is "(" or "[" or "{") { if (prof == 0) break; prof--; }
             }
-            if (abre < 0) return;
+            if (abre < 0) return false;
             var cierra = CierreAdelante(t, abre);
             ini = t[abre].Ini;
             fin = cierra < t.Count ? t[cierra].Ini : int.MaxValue;
@@ -1328,9 +1764,9 @@ public sealed class AsistenteNexo : IAsistenteCodigo
                 if (tx is "(" or "[") prof++;
                 else if (tx is ")" or "]") prof--;
                 else if (tx == "{" && prof <= 0) break;
-                else if (tx == ";") return;
+                else if (tx == ";") return false;
             }
-            if (llave >= t.Count) return;
+            if (llave >= t.Count) return false;
             var cierra = CierreAdelante(t, llave);
             ini = vars[0].Ini;
             fin = cierra < t.Count ? t[cierra].Ini : int.MaxValue;
@@ -1338,6 +1774,7 @@ public sealed class AsistenteNexo : IAsistenteCodigo
         var (t1, t2) = TiposFor(iter, vars.Count);
         for (var n = 0; n < vars.Count; n++)
             a.AgregarLocal(ini, fin, vars[n].Texto, n == 0 ? t1 : n == 1 ? t2 : "any", vars[n].Ini, "variable del bucle");
+        return true;
     }
 
     /// <summary>Documentación de tipo.miembro subiendo por la herencia (Cuenta.buscar → Modelo.buscar).</summary>
@@ -1365,10 +1802,12 @@ public sealed class AsistenteNexo : IAsistenteCodigo
         return null;
     }
 
-    private static Color Pintura(Simbolo s)
+    private static Color Pintura(Simbolo s) => PinturaTipo(s.Tipo);
+
+    private static Color PinturaTipo(string tipoCompleto)
     {
-        var tipo = Limpia(s.Tipo); // list[dict] se pinta como list
-        var clave = s.Tipo.StartsWith("instancia") || tipo.Length > 0 && char.IsUpper(tipo[0]) ? "instancia" : tipo;
+        var tipo = Limpia(tipoCompleto); // list[dict] se pinta como list
+        var clave = tipoCompleto.StartsWith("instancia") || tipo.Length > 0 && char.IsUpper(tipo[0]) ? "instancia" : tipo;
         return ColorTipo.TryGetValue(clave, out var c) ? c : ColorTipo["any"];
     }
 
@@ -1376,7 +1815,8 @@ public sealed class AsistenteNexo : IAsistenteCodigo
     private static string Tarjeta(Simbolo s, Analisis a)
     {
         var linea = a.Linea(s.Declarado);
-        if (s.Detalle is not ("parámetro" or "variable del bucle") && a.Docs.TryGetValue(s.Nombre, out var du)) return du.Tarjeta($"Definida en la línea {linea}.");
+        if (s.Detalle is not ("parámetro" or "variable del bucle" or "variable" or "constante" or "error capturado") && a.Docs.TryGetValue(s.Nombre, out var du))
+            return du.Tarjeta($"Definida en la línea {linea}.");
         if (s.Tipo == "módulo")
         {
             var real = a.ModuloReal.TryGetValue(s.Nombre, out var r) ? r : s.Nombre;
@@ -1386,7 +1826,7 @@ public sealed class AsistenteNexo : IAsistenteCodigo
         if (s.Tipo == "clase" && a.Padres.TryGetValue(s.Nombre, out var padre))
             return $"class {s.Nombre} extends {padre}" + TarjetaHover.Sep + (a.Docs.TryGetValue(s.Nombre, out var dcl) ? dcl.Que : $"Clase del proyecto.") +
                    (CatalogoNexo.Buscar(padre) is { } dp ? $"\nHereda de {padre}: {dp.Que}" : "") + TarjetaHover.Sep;
-        var tipo = Mostrar(s.Tipo);
+        var tipo = TextoTipo(s.Tipo, s.Nulable);
         var elem = Elemento(s.Tipo);
         var firma = s.Detalle switch
         {
@@ -1408,7 +1848,8 @@ public sealed class AsistenteNexo : IAsistenteCodigo
             "error" => "El error capturado: e.mensaje tiene el texto.",
             _ => CatalogoNexo.Buscar(Limpia(tipo)) is { } dt ? dt.Que : $"Objeto de la clase {tipo}."
         };
-        return firma + TarjetaHover.Sep + que + $"\nDeclarada en la línea {linea}." + (s.Constante && s.Detalle == "constante" ? " Es constante: no puede cambiar." : "") + TarjetaHover.Sep;
+        return firma + TarjetaHover.Sep + que + $"\nDeclarada en la línea {linea}." + (s.Constante && s.Detalle == "constante" ? " Es constante: no puede cambiar." : "") +
+               (s.Anotado ? $" Tiene tipo: asignarle algo que no sea {tipo} dará ErrorTipo." : "") + TarjetaHover.Sep;
     }
 
     private static string Describir(Simbolo s)
@@ -1463,7 +1904,10 @@ public sealed class AsistenteNexo : IAsistenteCodigo
                 var clave = tipoObj is null ? null : Limpia(tipoObj) + "." + x.Texto;
                 var doc = tipoObj is null ? null : DocMiembro(Limpia(tipoObj), x.Texto, a);
                 var tipoMiembro = tipoObj is not null && Miembros(Limpia(tipoObj)).TryGetValue(x.Texto, out var tm) ? tm : null;
-                var color = tipoMiembro is not null && ColorTipo.TryGetValue(tipoMiembro, out var cm) ? cm : llamada ? ColorTipo["fn"] : ColorTipo["any"];
+                var propio = tipoObj is not null && ClaseDe(tipoObj, a) is { } claseObj ? BuscarMiembro(a, claseObj, x.Texto) : null;
+                var color = tipoMiembro is not null && ColorTipo.TryGetValue(tipoMiembro, out var cm) ? cm
+                          : propio is { } pm ? pm.M.Fn is not null ? ColorTipo["fn"] : PinturaTipo(pm.M.Tipo)
+                          : llamada ? ColorTipo["fn"] : ColorTipo["any"];
                 string ayuda;
                 if (doc is not null) ayuda = doc.Tarjeta();
                 else if (tipoObj is not null && tipoMiembro is not null) ayuda = $"{tipoObj}.{x.Texto}" + TarjetaHover.Sep + $"Miembro del módulo {tipoObj} ({tipoMiembro}).";
@@ -1473,22 +1917,31 @@ public sealed class AsistenteNexo : IAsistenteCodigo
                 r.Add(new TokenColor(x.Ini, x.Len, color, ayuda));
                 continue;
             }
+            if (a.MiembroEn.TryGetValue(x.Ini, out var dm))
+            {
+                // campo o método en el cuerpo de su clase: color de su tipo y su ayuda
+                var (claseM, mi) = dm;
+                var ayudaM = DocMiembro(claseM, mi.Nombre, a)?.Tarjeta() ?? $"{claseM}.{mi.Nombre}" + TarjetaHover.Sep + $"Miembro de la clase {claseM}." + TarjetaHover.Sep;
+                r.Add(new TokenColor(x.Ini, x.Len, mi.Fn is not null ? ColorTipo["fn"] : PinturaTipo(mi.Tipo), ayudaM, Negrita: mi.Const));
+                continue;
+            }
             if (Tipos.Contains(x.Texto) && i > 0 && t[i - 1].Texto is ":" or "->" or "[" or "|")
             { r.Add(new TokenColor(x.Ini, x.Len, ColorTipo["clase"], $"tipo {x.Texto}" + TarjetaHover.Sep + TipoTexto(x.Texto) + TarjetaHover.Sep)); continue; }
+            if (a.Anotaciones.Contains(i) && Interprete.TiposNativos.Contains(x.Texto) && a.Resolver(x.Texto, x.Ini) is null)
+            {
+                // Conexion, Sentencia, Solicitud…: clases internas que se pueden usar como tipo sin importarlas
+                r.Add(new TokenColor(x.Ini, x.Len, ColorTipo["clase"], CatalogoNexo.Buscar(x.Texto)?.Tarjeta() ??
+                    $"tipo {x.Texto}" + TarjetaHover.Sep + $"Clase interna de Nexo ({x.Texto}). Se puede usar como tipo: let v: {x.Texto} = …" + TarjetaHover.Sep));
+                continue;
+            }
             if (x.Texto == "self" && a.ClaseEn(x.Ini) is { } claseSelf)
             {
                 // self es un identificador para el Lexer: dentro de la clase es el propio objeto
                 r.Add(new TokenColor(x.Ini, x.Len, ColorTipo["instancia"], $"self: {claseSelf}" + TarjetaHover.Sep + $"El propio objeto de la clase {claseSelf} dentro de sus métodos." + TarjetaHover.Sep));
                 continue;
             }
-            if (a.Local(x.Texto, x.Ini) is { } loc)
-            {
-                // parámetro de una fn anónima o variable de comprensión / for: tapa a la global del mismo nombre
-                var sl = new Simbolo(x.Texto, loc.Tipo, loc.Tipo, false, loc.Declarado, loc.Detalle);
-                r.Add(new TokenColor(x.Ini, x.Len, Pintura(sl), Tarjeta(sl, a)));
-                continue;
-            }
-            if (a.Simbolos.TryGetValue(x.Texto, out var s))
+            // el local más interior (parámetro, variable del bloque, de un for…) tapa a la global del mismo nombre
+            if (a.Resolver(x.Texto, x.Ini) is { } s)
             {
                 r.Add(new TokenColor(x.Ini, x.Len, Pintura(s), Tarjeta(s, a), Negrita: s.Constante && s.Tipo is not ("clase" or "módulo" or "fn")));
                 continue;
@@ -1508,7 +1961,8 @@ public sealed class AsistenteNexo : IAsistenteCodigo
     {
         "int" => "Número entero (…, -1, 0, 1, 2, …).", "float" => "Número decimal (3.14).", "str" => "Texto entre comillas.", "bool" => "true o false.",
         "list" => "Lista ordenada de valores: [1, 2, 3].", "dict" => "Diccionario clave → valor: {\"id\": 1}.", "null" => "Ausencia de valor.",
-        "any" => "Cualquier tipo.", "num" => "int o float.", "void" => "La función no devuelve nada.", "fn" => "Una función.", _ => ""
+        "any" => "Cualquier tipo.", "num" => "int o float.", "void" => "La función no devuelve nada.", "fn" => "Una función.",
+        "rango" => "Rango de enteros: 0..5 (sin el 5) o 0..=5 (con el 5).", _ => ""
     };
 
     public List<Diagnostico> Diagnosticar(string texto)
@@ -1530,29 +1984,29 @@ public sealed class AsistenteNexo : IAsistenteCodigo
 
         var t = Escanear(texto);
         var a = AnalizarTodo(t, texto);
-        foreach (var (tok, msg) in a.Errores) res.Add(new Diagnostico(tok.Ini, tok.Len, Gravedad.Error, msg));
         foreach (var (tok, msg) in a.ErroresImport) res.Add(new Diagnostico(tok.Ini, tok.Len, Gravedad.Error, msg));
         var profundidad = 0;
 
         var globales = Globales();
-        var usos = new Dictionary<string, int>();
+        var usados = new HashSet<int>(); // dónde se declaró cada nombre que se usa
         for (var i = 0; i < t.Count; i++)
         {
             var x = t[i];
             if (x.Tipo == K.Sym) { if (x.Texto is "(" or "[") profundidad++; else if (x.Texto is ")" or "]") profundidad = Math.Max(0, profundidad - 1); }
             if (x.Tipo != K.Id) continue;
             if (i > 0 && Previo(t, i) is var ant && ant >= 0 && t[ant].Tipo == K.Sym && t[ant].Texto is "." or "?.") continue;
-            if (a.Declaraciones.Contains(x.Ini) || a.EnUse(x.Ini) || x.Texto == "_") continue;
+            if (a.Declaraciones.Contains(x.Ini) || a.EnUse(x.Ini) || a.Anotaciones.Contains(i) || x.Texto == "_") continue;
             // argumentos con nombre: Campo.texto(unico=true), csv.leer(ruta, separador=";")
             if (profundidad > 0 && i + 1 < t.Count && t[i + 1].Texto == "=") continue;
-            usos[x.Texto] = usos.GetValueOrDefault(x.Texto) + 1;
+            var s = a.Resolver(x.Texto, x.Ini);
+            if (s is not null) usados.Add(s.Declarado);
             var sigT = i + 1 < t.Count ? t[i + 1] : null;
             var prev = i > 0 ? t[i - 1] : null;
             // nombres de tipos, claves de diccionario y argumentos con nombre
             if (prev is { Texto: ":" or "->" or "|" or "[" } && (Tipos.Contains(x.Texto) || char.IsUpper(x.Texto[0]))) continue;
             if (sigT is { Texto: ":" }) continue;
 
-            if (a.Simbolos.TryGetValue(x.Texto, out var s))
+            if (s is not null)
             {
                 // reasignar una constante
                 if (s.Constante && s.Tipo is not ("clase" or "módulo" or "fn") && sigT is { Texto: "=" or "+=" or "-=" or "*=" or "/=" } && !(prev is { Texto: "let" or "const" }))
@@ -1560,15 +2014,18 @@ public sealed class AsistenteNexo : IAsistenteCodigo
                 continue;
             }
             if (globales.Contains(x.Texto) || Parser.ModulosEstandar.Contains(x.Texto)) continue;
-            var p = Textos.Parecida(x.Texto, a.Simbolos.Keys.Concat(globales));
+            var p = Textos.Parecida(x.Texto, a.Simbolos.Keys.Concat(a.VisiblesEn(x.Ini)).Concat(globales));
             res.Add(new Diagnostico(x.Ini, x.Len, Gravedad.Aviso, p is not null
                 ? $"«{x.Texto}» no está declarada. ¿Quisiste decir «{p}»?"
                 : $"«{x.Texto}» no está declarada: decláralo antes con let (o impórtalo con use). Al ejecutar dará ErrorNombre."));
         }
-        // 2) variables que no se usan
-        foreach (var s in a.Simbolos.Values.Where(s => s.Detalle is "variable" && !s.Nombre.StartsWith('_') && !usos.ContainsKey(s.Nombre)))
+        // 2) variables que no se usan (globales y locales)
+        foreach (var s in a.Simbolos.Values.Concat(a.TodosLocales).Where(s => s.Detalle is "variable" && !s.Nombre.StartsWith('_') && !usados.Contains(s.Declarado)))
             res.Add(new Diagnostico(s.Declarado, s.Nombre.Length, Gravedad.Sugerencia, $"La variable «{s.Nombre}» se declara pero no se usa."));
-        // 3) secretos escritos en el código: contraseña dentro de una URL de conexión
+        // 3) tipos: anotaciones, asignaciones, llamadas, return y miembros de las clases
+        try { ComprobarTipos(t, a, res); }
+        catch { /* el análisis nunca rompe el editor */ }
+        // 4) secretos escritos en el código: contraseña dentro de una URL de conexión
         foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(texto, @"[a-z]+://[^\s:/@""']+:[^\s@""']+@[^\s""']+"))
         {
             if (Textos.EnLiteralOComentario(texto, m.Index) is false) continue;
@@ -1578,6 +2035,250 @@ public sealed class AsistenteNexo : IAsistenteCodigo
                 "Secreto en el código: esta URL lleva la contraseña y acabará en el repositorio. Ponla en .env (DB_URL=…) y léela con entorno.requerir(\"DB_URL\")."));
         }
         return res;
+    }
+
+    // =====================================================================
+    //  Comprobación de tipos (lo mismo que comprueba el intérprete al ejecutar, pero antes)
+    // =====================================================================
+
+    private static Diagnostico Err(T tok, string msg) => new(tok.Ini, tok.Len, Gravedad.Error, msg);
+
+    /// <summary>¿Existe el tipo <paramref name="n"/> en <paramref name="pos"/>? Básicos, clases internas, clases propias o importadas, errores…</summary>
+    private static bool TipoValido(string n, int pos, Analisis a) =>
+        Tipos.Contains(n) || Interprete.TiposNativos.Contains(n) ||
+        a.Resolver(n, pos) is { } s && (s.Tipo == "clase" || s.Detalle.StartsWith("importado")) ||
+        n.Length > 0 && char.IsUpper(n[0]) && Globales().Contains(n);
+
+    /// <summary>¿El tipo normalizado <paramref name="tipo"/> es una clase que no existe? (ya se avisó en su anotación)</summary>
+    private static bool ClaseDesconocida(string tipo, int pos, Analisis a)
+    {
+        var l = Limpia(tipo);
+        return l.Length > 0 && char.IsUpper(l[0]) && !TipoValido(l, pos, a);
+    }
+
+    private static void ComprobarTipos(List<T> t, Analisis a, List<Diagnostico> res)
+    {
+        // 1) tipos que no existen (Interprete.Cumple: «Tipo desconocido»)
+        var desconocidos = new HashSet<int>();
+        foreach (var k in a.Anotaciones.OrderBy(k => k))
+        {
+            var n = t[k].Texto;
+            if (TipoValido(n, t[k].Ini, a)) continue;
+            desconocidos.Add(k);
+            var p = Textos.Parecida(n, Tipos.Concat(Interprete.TiposNativos).Concat(a.ClasesInfo.Keys));
+            res.Add(Err(t[k], $"Tipo desconocido «{n}»." + (p is not null ? $" ¿Quisiste decir «{p}»?" : " Usa int, float, num, str, bool, list, dict, fn, any o el nombre de una clase.") +
+                              " Al ejecutar dará ErrorTipo."));
+        }
+
+        // 2) valor inicial de let, const y campos de clase con tipo
+        foreach (var d in a.Tipadas)
+        {
+            if (d.Anot >= 0 && desconocidos.Contains(d.Anot) || Limpia(d.Tipo) == "any") continue;
+            var tipo = TextoTipo(d.Tipo, d.Nulable);
+            var esCampo = d.Que.StartsWith("campo");
+            var quien = esCampo ? $"El campo «{d.Nombre.Texto}» de {d.Que[9..]}" : $"«{d.Nombre.Texto}»";
+            if (d.Valor < 0)
+            {
+                if (d.ExigeValor && !d.Nulable)
+                    res.Add(Err(d.Nombre, $"La variable «{d.Nombre.Texto}: {tipo}» necesita un valor inicial (o declara el tipo como «{tipo}?»)."));
+                continue;
+            }
+            var real = Inferir(t, d.Valor, a);
+            if (Encaja(d.Tipo, d.Nulable, real, a)) continue;
+            res.Add(Err(d.Nombre, real == "null"
+                ? $"{quien} es de tipo {tipo} y no admite null: declara el tipo como «{tipo}?»."
+                : esCampo ? $"{quien} es {tipo}, pero su valor inicial es un {Mostrar(real)}."
+                          : $"«{d.Nombre.Texto}» se declara como {tipo} pero le das un {Mostrar(real)}."));
+        }
+
+        bool Limite(int k) => k < 0 || t[k].Tipo == K.Sym && t[k].Texto is ";" or "{" or "}";
+
+        // 3) asignaciones: x = …, self.campo = …, obj.campo += …, Clase.ESTATICO = …
+        for (var q = 0; q < t.Count; q++)
+        {
+            var op = t[q];
+            if (op.Tipo != K.Sym || op.Texto is not ("=" or "+=" or "-=" or "*=" or "/=" or "%=" or "??=")) continue;
+            var p1 = Previo(t, q);
+            if (p1 < 0 || t[p1].Tipo != K.Id) continue;
+            var p0 = Previo(t, p1);
+            var objetivo = t[p1];
+            string esperado, quien;
+            bool nulable;
+            if (Limite(p0))
+            {
+                if (a.Tipo(a.Bloque[q]) == 'C') continue; // declaración de un campo en el cuerpo de la clase
+                if (a.Resolver(objetivo.Texto, objetivo.Ini) is not { Anotado: true } s) continue;
+                esperado = s.Tipo; nulable = s.Nulable; quien = $"«{s.Nombre}» es {TextoTipo(esperado, nulable)}";
+            }
+            else if (t[p0].Tipo == K.Sym && t[p0].Texto == "." && Previo(t, p0) is var r && r >= 0 && t[r].Tipo == K.Id && Limite(Previo(t, r)))
+            {
+                if (TipoReceptor(t, p0, a) is not { } rec || ClaseDe(rec, a) is not { } cl || BuscarMiembro(a, cl, objetivo.Texto) is not { } mm) continue;
+                var (duenio, m) = mm;
+                if (m.Fn is not null) continue;
+                if (m.Const) { res.Add(Err(objetivo, $"«{duenio.Nombre}.{m.Nombre}» es una constante y no se puede modificar.")); continue; }
+                if (m.Priv && !Accede(a, objetivo.Ini, duenio.Nombre)) { res.Add(Err(objetivo, Privado(m, duenio))); continue; }
+                if (!m.Anotado) continue;
+                esperado = m.Tipo; nulable = m.Nulable; quien = $"El campo «{m.Nombre}» de {duenio.Nombre} es {TextoTipo(esperado, nulable)}";
+            }
+            else continue;
+            if (ClaseDesconocida(esperado, objetivo.Ini, a)) continue;
+            var valor = Inferir(t, q + 1, a);
+            if (op.Texto is not ("=" or "??=")) valor = valor == "any" ? "any" : Arit(op.Texto[..^1], Limpia(esperado), valor);
+            if (Encaja(esperado, nulable, valor, a)) continue;
+            res.Add(new Diagnostico(objetivo.Ini, op.Fin() - objetivo.Ini, Gravedad.Error, valor == "null"
+                ? $"{quien} y no admite null (declara el tipo como «{TextoTipo(esperado, false)}?»)."
+                : $"{quien}: no se le puede asignar un {Mostrar(valor)}. Al ejecutar dará ErrorTipo."));
+        }
+
+        // 4) miembros de clases propias (priv, métodos que no existen) y llamadas (número y tipo de los argumentos)
+        HashSet<string>? asignados = null; // nombres que se asignan como obj.nombre = … (atributos añadidos al vuelo)
+        for (var k = 0; k < t.Count; k++)
+        {
+            var x = t[k];
+            if (x.Tipo != K.Id) continue;
+            var sig = k + 1 < t.Count && t[k + 1].Dentro == x.Dentro ? t[k + 1] : null;
+            var llamada = sig is { Tipo: K.Sym, Texto: "(" };
+            var ant = Previo(t, k);
+            if (ant >= 0 && t[ant].Tipo == K.Sym && t[ant].Texto is "." or "?.")
+            {
+                if (sig is { Tipo: K.Sym, Texto: "=" or "+=" or "-=" or "*=" or "/=" or "%=" or "??=" }) continue; // ya visto en 3)
+                if (TipoReceptor(t, ant, a) is not { } rec || ClaseDe(rec, a) is not { } cl) continue;
+                var esObjeto = rec.StartsWith("instancia ");
+                if (BuscarMiembro(a, cl, x.Texto) is { } mm)
+                {
+                    var (duenio, m) = mm;
+                    if (m.Priv && !Accede(a, x.Ini, duenio.Nombre)) { res.Add(Err(x, Privado(m, duenio))); continue; }
+                    // por la clase solo se comprueban los static (Clase.metodo(obj, …) pasa self a mano)
+                    if (llamada && m.Fn is { } f && (esObjeto || f.Estatico))
+                        ComprobarArgumentos(t, k + 1, f, $"{cl}.{x.Texto}", a, res, x);
+                }
+                else if (llamada && esObjeto && !x.Texto.StartsWith("__") && CadenaConocida(a, cl))
+                {
+                    asignados ??= Enumerable.Range(0, t.Count - 1)
+                        .Where(z => t[z].Tipo == K.Id && Previo(t, z) is var pz && pz >= 0 && t[pz].Texto == "." && t[z + 1].Texto == "=")
+                        .Select(z => t[z].Texto).ToHashSet();
+                    // una subclase puede definirlo (variable anotada con el padre que guarda un hijo)
+                    if (asignados.Contains(x.Texto) || a.ClasesInfo.Values.Any(c => c.Miembros.ContainsKey(x.Texto) && EsSubclase(a, c.Nombre, cl) == true)) continue;
+                    var p = Textos.Parecida(x.Texto, NombresMiembros(a, cl).Where(n => !n.StartsWith("__")));
+                    res.Add(new Diagnostico(x.Ini, x.Len, Gravedad.Aviso, $"La clase {cl} no tiene el método «{x.Texto}»." +
+                        (p is not null ? $" ¿Quisiste decir «{p}»?" : "") + " Al ejecutar dará ErrorAtributo."));
+                }
+                continue;
+            }
+            if (!llamada || ant >= 0 && t[ant].Es("fn")) continue;
+            var nuevo = ant >= 0 && t[ant].Es("new");
+            var s = a.Resolver(x.Texto, x.Ini);
+            if (nuevo || s is { Tipo: "clase" })
+            {
+                // crear un objeto: los argumentos van a __init (sin self)
+                if (!a.ClasesInfo.TryGetValue(x.Texto, out var info)) continue;
+                if (info.Interfaz) { res.Add(Err(x, $"«{x.Texto}» es una interfaz: no se pueden crear objetos de ella; crea una clase que la implemente.")); continue; }
+                if (BuscarMiembro(a, x.Texto, "__init") is { M.Fn: { } init }) ComprobarArgumentos(t, k + 1, init, x.Texto, a, res, x);
+                else if (CadenaConocida(a, x.Texto) && CierreAdelante(t, k + 1) > k + 2)
+                    res.Add(Err(x, $"La clase «{x.Texto}» no define __init, así que no recibe argumentos."));
+                continue;
+            }
+            if (s?.Fn is { } fn) ComprobarArgumentos(t, k + 1, fn, x.Texto, a, res, x);
+        }
+
+        // 5) return de las funciones con «-> Tipo»
+        foreach (var (f, clase) in a.Firmas)
+        {
+            if (f.Retorno is null || f.CuerpoIni < 0) continue;
+            if (ClaseDesconocida(f.Retorno, t[f.CuerpoIni].Ini, a)) continue;
+            var nombre = clase is null ? f.Nombre : $"{clase}.{f.Nombre}";
+            var tipo = TextoTipo(f.Retorno, f.RetornoNulable);
+            for (var q = f.CuerpoIni + 1; q < f.CuerpoFin && q < t.Count; q++)
+            {
+                if (!t[q].Es("return") || a.FnEnvolvente(q) != f.CuerpoIni) continue; // los return de una fn anónima son suyos
+                var vacio = q + 1 >= t.Count || t[q + 1].Texto is ";" or "}";
+                var real = vacio ? "null" : Inferir(t, q + 1, a);
+                if (f.Retorno == "void")
+                {
+                    if (!vacio && real != "null") res.Add(Err(t[q], $"{nombre}() está declarada «-> void»: no puede devolver un valor (devuelve un {Mostrar(real)})."));
+                    continue;
+                }
+                if (Encaja(f.Retorno, f.RetornoNulable, real, a)) continue;
+                res.Add(Err(t[q], real == "null"
+                    ? $"{nombre}() debe devolver {tipo}, pero aquí devuelve null{(vacio ? " (return sin valor)" : "")}. Declara «-> {Mostrar(f.Retorno)}?» si puede no devolver nada."
+                    : $"{nombre}() debe devolver {tipo}, pero aquí devuelve un {Mostrar(real)}. Al ejecutar dará ErrorTipo."));
+            }
+        }
+    }
+
+    private static string Privado(Miembro m, ClaseInfo duenio) =>
+        $"«{m.Nombre}» es privado (priv) de la clase {duenio.Nombre}: solo se puede usar desde sus métodos. Al ejecutar dará ErrorAcceso.";
+
+    /// <summary>
+    /// Argumentos de la llamada cuya «(» está en <paramref name="abre"/> contra la firma, como Interprete.LlamarFuncion:
+    /// cuántos, con qué nombres y de qué tipo. En los métodos no cuenta self.
+    /// </summary>
+    private static void ComprobarArgumentos(List<T> t, int abre, Firma f, string nombre, Analisis a, List<Diagnostico> res, T tokNombre)
+    {
+        var cierra = CierreAdelante(t, abre);
+        if (cierra >= t.Count) return; // llamada a medio escribir
+        var nivel = t[abre].Dentro;
+        var args = new List<(int Ini, int Fin, string? Nombre, int Valor)>();
+        int prof = 0, ini = abre + 1;
+        for (var q = abre + 1; q <= cierra; q++)
+        {
+            if (t[q].Dentro != nivel) continue;
+            var sym = t[q].Tipo == K.Sym ? t[q].Texto : "";
+            if (q == cierra || prof == 0 && sym == ",")
+            {
+                if (q > ini)
+                {
+                    if (t[ini].Texto == "...") return; // f(...lista): no se sabe cuántos son
+                    var conNombre = t[ini].Tipo == K.Id && ini + 1 < q && t[ini + 1].Tipo == K.Sym && t[ini + 1].Texto == "=";
+                    args.Add((ini, q, conNombre ? t[ini].Texto : null, conNombre ? ini + 2 : ini));
+                }
+                ini = q + 1;
+                continue;
+            }
+            if (sym is "(" or "[" or "{") prof++;
+            else if (sym is ")" or "]" or "}") prof--;
+        }
+        Diagnostico En((int Ini, int Fin, string? Nombre, int Valor) arg, string msg)
+        {
+            var fin = Enumerable.Range(arg.Ini, arg.Fin - arg.Ini).Where(z => t[z].Dentro == nivel).Max(z => t[z].Fin());
+            return new Diagnostico(t[arg.Ini].Ini, fin - t[arg.Ini].Ini, Gravedad.Error, msg);
+        }
+        var ps = f.Params;
+        var inicio = f.EsMetodo && !f.Estatico && ps.Count > 0 && ps[0].Nombre == "self" ? 1 : 0;
+        var posicionales = args.Where(z => z.Nombre is null).ToList();
+        var conNombres = args.Where(z => z.Nombre is not null).GroupBy(z => z.Nombre!).ToDictionary(g => g.Key, g => g.First());
+        var iPos = 0;
+        void Revisar((int Ini, int Fin, string? Nombre, int Valor) arg, Param p)
+        {
+            if (!p.Anotado || p.Tipo == "any" || ClaseDesconocida(p.Tipo, t[arg.Ini].Ini, a)) return;
+            var real = Inferir(t, arg.Valor, a);
+            if (Encaja(p.Tipo, p.Nulable, real, a)) return;
+            var tipo = TextoTipo(p.Tipo, p.Nulable);
+            res.Add(En(arg, real == "null"
+                ? $"El parámetro «{p.Nombre}» de {nombre}() es {tipo} y no admite null."
+                : $"El parámetro «{p.Nombre}» de {nombre}() es {tipo}, pero le pasas un {Mostrar(real)}. Al ejecutar dará ErrorTipo."));
+        }
+        for (var k = inicio; k < ps.Count; k++)
+        {
+            var p = ps[k];
+            if (p.Variadico) { iPos = posicionales.Count; continue; }
+            if (iPos < posicionales.Count)
+            {
+                var arg = posicionales[iPos++];
+                if (conNombres.TryGetValue(p.Nombre, out var doble)) res.Add(En(doble, $"{nombre}() recibe dos valores para el parámetro «{p.Nombre}»."));
+                Revisar(arg, p);
+            }
+            else if (conNombres.TryGetValue(p.Nombre, out var arg)) Revisar(arg, p);
+            else if (!p.ConDefecto) res.Add(Err(tokNombre, $"Falta el argumento «{p.Nombre}» al llamar a {nombre}()."));
+        }
+        if (iPos < posicionales.Count)
+        {
+            var max = ps.Count - inicio;
+            res.Add(En(posicionales[iPos], $"{nombre}() recibe {max} argumento{(max == 1 ? "" : "s")}, pero le pasas {posicionales.Count}."));
+        }
+        foreach (var (k, arg) in conNombres)
+            if (!ps.Skip(inicio).Any(p => p.Nombre == k && !p.Variadico))
+                res.Add(En(arg, $"{nombre}() no tiene ningún parámetro llamado «{k}»."));
     }
 
     public string? Sugerir(string texto, int cursor)
@@ -1614,7 +2315,7 @@ public sealed class AsistenteNexo : IAsistenteCodigo
             }
             if (palabra.Length == 0) return (new(), palabra);
             var an = AnalizarTodo(t, texto);
-            var candidatas = an.Simbolos.Keys.Where(k => k != palabra).OrderBy(k => k.Length)
+            var candidatas = an.Simbolos.Keys.Concat(an.VisiblesEn(cursor)).Where(k => k != palabra).OrderBy(k => k.Length)
                 .Concat(Lexer.PalabrasReservadas.OrderBy(k => k.Length))
                 .Concat(Globales().OrderBy(k => k.Length))
                 .Concat(Parser.ModulosEstandar);

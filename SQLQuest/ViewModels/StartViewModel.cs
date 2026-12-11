@@ -83,13 +83,40 @@ public class StartViewModel : ViewModelBase
         CreditosCommand = new RelayCommand(() => _main.MostrarManual("13-creditos"));
         LaboratorioCommand = new RelayCommand(_main.MostrarLaboratorio);
         ContinuarCommand = new RelayCommand(Continuar);
-        ReiniciarPerfilCommand = new RelayCommand(() =>
+        ReiniciarPerfilCommand = new RelayCommand(ReiniciarPerfil);
+    }
+
+    // ───────── reiniciar el perfil: pide un segundo clic (borra todo el progreso y no tiene vuelta atrás) ─────────
+
+    private bool _confirmarReinicio;
+    private int _armadoReinicio; // cada vez que se arma; el temporizador solo desarma si sigue siendo el mismo
+
+    public string TextoReiniciarPerfil => _confirmarReinicio ? "> ¿seguro? pulsa otra vez (6 s)" : "> reiniciar__perfil()";
+
+    private void ReiniciarPerfil()
+    {
+        if (!_confirmarReinicio)
         {
-            _main.Perfil.Reiniciar();
-            foreach (var e in Etapas) e.Refrescar();
-            SeleccionarEtapa(Etapas[0]);
-            RefrescarPerfil();
-        });
+            _confirmarReinicio = true;
+            var armado = ++_armadoReinicio;
+            OnPropertyChanged(nameof(TextoReiniciarPerfil));
+            _main.Notificar("⚠ Reiniciar el perfil borra tu XP, monedas, misiones completadas y etapas abiertas, y no se puede deshacer. " +
+                            "Pulsa otra vez «reiniciar__perfil()» en 6 s para confirmar.", 6);
+            Avalonia.Threading.DispatcherTimer.RunOnce(() =>
+            {
+                if (armado != _armadoReinicio || !_confirmarReinicio) return;
+                _confirmarReinicio = false;
+                OnPropertyChanged(nameof(TextoReiniciarPerfil));
+            }, TimeSpan.FromSeconds(6));
+            return;
+        }
+        _confirmarReinicio = false;
+        OnPropertyChanged(nameof(TextoReiniciarPerfil));
+        _main.Perfil.Reiniciar();
+        foreach (var e in Etapas) e.Refrescar();
+        SeleccionarEtapa(Etapas[0]);
+        RefrescarPerfil();
+        _main.Notificar("🧹 Perfil reiniciado: empiezas de cero.", 5, sonar: false);
     }
 
     public RelayCommand JugarCommand { get; }

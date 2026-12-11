@@ -854,6 +854,7 @@ public class MissionViewModel : ViewModelBase, IDisposable
                     cumple = objetivo.Negado ? !contiene : contiene;
                 }
                 else if (Motor is not { } motor) cumple = false;
+                else if (motor.LecturasEnPausa) cumple = false; // solo BEGIN/SET desde la última vez: nada nuevo que comprobar
                 else
                 {
                     // fuera del hilo de la interfaz: con un servidor lento la ventana se quedaba congelada
@@ -940,9 +941,22 @@ public class MissionViewModel : ViewModelBase, IDisposable
         }
     }
 
+    /// <summary>
+    /// «EJECUTAR PASO» del modo guiado. Marca la conexión como ocupada como Ejecutar y la terminal: antes no lo hacía,
+    /// y un Enter en la terminal (o ♻ Restaurar) mientras se refrescaban las tablas lanzaba otra consulta sobre la
+    /// misma conexión («A command is already in progress» en PostgreSQL).
+    /// </summary>
     private async Task EjecutarPaso(PasoVm paso)
     {
-        if (_finalizada || !paso.Habilitado || paso.Completado) return;
+        if (_finalizada || !paso.Habilitado || paso.Completado || Ocupado()) return;
+        _ocupado = true;
+        try { await EjecutarPasoOcupado(paso); }
+        catch (Exception ex) { LogLinea("Error inesperado: " + ex.Message, "error"); }
+        finally { _ocupado = false; }
+    }
+
+    private async Task EjecutarPasoOcupado(PasoVm paso)
+    {
         if (!ComprobarConexion()) return;
 
         var incorrectos = paso.HuecosIncorrectos();
@@ -1250,15 +1264,26 @@ public class MissionViewModel : ViewModelBase, IDisposable
             SubioDeRango = rangoNuevo != rangoAnterior
         };
 
-        // la oficina celebra unos segundos antes de pasar a la pantalla de resultados
         Director($"¡Misión cumplida! {premio.TextoXp}. Así se trabaja en BANCOMAX.");
         if (_oficina is not null) Oficina = Planificador.ConVeredicto(_oficina, true);
-        Avalonia.Threading.DispatcherTimer.RunOnce(() =>
-        {
-            if (!ReferenceEquals(_main.PaginaActual, this)) return;
-            _consola.Dispose();
-            _main.MostrarResultado(sesion);
-        }, TimeSpan.FromSeconds(2.8));
+        _ = MostrarResultadoTrasOficina(sesion);
+    }
+
+    /// <summary>La vista la rellena: espera a que la oficina termine de animar (null si no hay oficina en pantalla).</summary>
+    public Func<Task>? EsperarOficina { get; set; }
+
+    /// <summary>
+    /// Pasa a la pantalla de resultados cuando la oficina termina de representar la última sentencia y el sello de
+    /// aprobado, y tras unos segundos de celebración. Antes esperaba 2,8 s fijos y la animación quedaba cortada.
+    /// </summary>
+    private async Task MostrarResultadoTrasOficina(GameSession sesion)
+    {
+        if (EsperarOficina is { } esperar)
+            await Task.WhenAny(esperar(), Task.Delay(TimeSpan.FromMinutes(2))); // tope por si se deja en pausa
+        await Task.Delay(TimeSpan.FromSeconds(2.5));   // sello y felicitación del director
+        if (!ReferenceEquals(_main.PaginaActual, this)) return;
+        _consola.Dispose();
+        _main.MostrarResultado(sesion);
     }
 
     // ------------------------------------------------------------------
@@ -1268,7 +1293,11 @@ public class MissionViewModel : ViewModelBase, IDisposable
     /// <summary>Lo que se lee de la base para refrescar los paneles (se puede leer fuera del hilo de la interfaz).</summary>
     private sealed record DatosRefresco(List<TablaVm> Tablas, SchemaGraph? Grafo, List<string> Errores);
 
-    private void RefrescarTodo() => AplicarRefresco(LeerRefresco(Motor));
+    private void RefrescarTodo()
+    {
+        if (Motor?.LecturasEnPausa == true) return; // tras el BEGIN del jugador los paneles siguen igual (ver IMotorSql.LecturasEnPausa)
+        AplicarRefresco(LeerRefresco(Motor));
+    }
 
     /// <summary>
     /// Igual que <see cref="RefrescarTodo"/> pero las consultas (hasta 40 COUNT(*) + contenido + esquema) van en
@@ -1277,6 +1306,7 @@ public class MissionViewModel : ViewModelBase, IDisposable
     private async Task RefrescarTodoAsync()
     {
         var motor = Motor;
+        if (motor?.LecturasEnPausa == true) return; // tras el BEGIN del jugador los paneles siguen igual (ver IMotorSql.LecturasEnPausa)
         DatosRefresco datos;
         try { datos = await Espera.EnSegundoPlano("Actualizando tablas y esquema…", () => LeerRefresco(motor)); }
         catch (Exception ex) { datos = new DatosRefresco(new(), null, new() { "Error al refrescar: " + ex.Message }); }

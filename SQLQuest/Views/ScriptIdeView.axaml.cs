@@ -43,6 +43,9 @@ public partial class ScriptIdeView : UserControl
         {
             _subs.Limpiar();
             if (DataContext is not ScriptIdeViewModel vm) return;
+            // al aprobar, la misión espera a que esta oficina termine de animar antes de enseñar los resultados
+            _subs.Evento<Func<System.Threading.Tasks.Task>>(h => vm.EsperarOficina = h, h => { if (vm.EsperarOficina == h) vm.EsperarOficina = null; },
+                Oficina.EsperarFinAnimacionAsync);
             Visor.TextoVacio = "Ejecuta tu programa o pulsa un rack del centro de desarrollo: aquí verás la tabla y qué le hace tu código a cada fila.";
             // primera misión de Scripting (y de las sub-etapas 3 y 4): tutorial del jefe de desarrollo, una vez por sub-etapa
             _subs.Evento<Action>(h => Oficina.DiscursoTerminado += h, h => Oficina.DiscursoTerminado -= h, () =>

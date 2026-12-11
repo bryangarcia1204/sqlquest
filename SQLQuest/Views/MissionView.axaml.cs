@@ -28,6 +28,9 @@ public partial class MissionView : UserControl
         {
             _subs.Limpiar();
             if (DataContext is not MissionViewModel vm) return;
+            // al aprobar, la misión espera a que esta oficina termine de animar antes de enseñar los resultados
+            _subs.Evento<Func<System.Threading.Tasks.Task>>(h => vm.EsperarOficina = h, h => { if (vm.EsperarOficina == h) vm.EsperarOficina = null; },
+                Oficina.EsperarFinAnimacionAsync);
             if (vm.EsRedis) Visor.TextoVacio = "Ejecuta un comando o pulsa una caja de seguridad de la cámara: aquí verás la clave (string, hash, lista, set…) y qué le pasa a cada elemento.";
             // cuando cambian las tablas o las claves, el linter y los colores se recalculan
             _subs.Evento<System.ComponentModel.PropertyChangedEventHandler>(h => vm.PropertyChanged += h, h => vm.PropertyChanged -= h, (_, e) =>

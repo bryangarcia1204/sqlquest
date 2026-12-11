@@ -20,16 +20,19 @@ internal static class Program
         }
         AppDomain.CurrentDomain.UnhandledException += (_, e) => RegistrarError("no controlado", e.ExceptionObject as Exception);
         System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (_, e) => { RegistrarError("tarea", e.Exception); e.SetObserved(); };
-        RegistrarError("inicio", null);
+        // Una sola ventana del juego por usuario: dos a la vez compartían perfil y servidores, y al cerrar una se
+        // apagaban los servidores de la otra y el último en guardar pisaba el progreso del otro.
+        using var instancia = Services.InstanciaUnica.Adquirir();
+        RegistrarError(instancia is null ? "inicio rechazado: el juego ya está abierto" : "inicio", null);
         try
         {
             BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
-            RegistrarError("cierre normal", null);
+            if (instancia is not null) RegistrarError("cierre normal", null);
         }
         catch (Exception ex) { RegistrarError("fatal", ex); throw; }
         finally
         {
-            Services.Sandbox.ServidoresIncluidos.DetenerTodosAlSalir();
+            if (instancia is not null) Services.Sandbox.ServidoresIncluidos.DetenerTodosAlSalir();
             GC.KeepAlive(señales);
         }
     }

@@ -30,6 +30,8 @@ public sealed class BankProgramViewModel : ViewModelBase, IDisposable
     private bool _running;
     private bool _failed;
     private bool _cerrado;
+    /// <summary>Último esquema leído del motor (el que se muestra mientras sus lecturas están en pausa).</summary>
+    private SchemaGraph? _esquemaReal;
     private bool _completed;
     private bool _engineReady;
     private string _sqlDraft = string.Empty;
@@ -65,7 +67,7 @@ public sealed class BankProgramViewModel : ViewModelBase, IDisposable
     public string DocPista => _bloqueDoc?.Hint ?? "";
 
     /// <summary>Muestra la documentación de un bloque de la bandeja en el inspector.</summary>
-    public void MostrarDocumentacion(SqlPaletteBlockViewModel bloque)
+    public void MostrarDocumentacion(SqlPaletteBlockViewModel? bloque)
     {
         if (ReferenceEquals(_bloqueDoc, bloque)) return;
         _bloqueDoc = bloque;
@@ -229,6 +231,11 @@ public sealed class BankProgramViewModel : ViewModelBase, IDisposable
         Palette.Clear();
         Trace.Clear();
         Output.Clear();
+        // al pasar a la siguiente misión: fuera la ficha del bloque de la bandeja anterior (ya no está en la
+        // bandeja), la oficina de la misión anterior (si el motor no arranca se quedaba a la vista) y su discurso
+        MostrarDocumentacion(null);
+        Oficina = null;
+        DiscursoDirector = new List<string>();
 
         foreach (var block in BankCurriculum.PaletteFor(_mission)) Palette.Add(block);
         _schemaPolicy = BankCurriculum.SchemaPolicy(_mission);
@@ -311,7 +318,7 @@ public sealed class BankProgramViewModel : ViewModelBase, IDisposable
             _motor.EjecutarSetup(_mission.SetupSql);
             _engineReady = true;
             Oficina = Planificador.SoloEstado(Instantanea.Tomar(_motor));
-            if (DiscursoDirector.Count == 0)
+            if (DiscursoDirector.Count == 0)   // una vez por misión (TryCreateMotor también se usa al reiniciar)
             {
                 var presentacion = !_main.Perfil.DirectorPresentado;
                 DiscursoDirector = DirectorSucursal.Discurso(_mission, false, "", presentacion);
@@ -417,7 +424,10 @@ public sealed class BankProgramViewModel : ViewModelBase, IDisposable
 
         try
         {
-            var real = _motor is null ? new SchemaGraph() : SchemaIntrospector.Leer(_motor, 3);
+            // tras un BEGIN no se lee en la conexión de la transacción: se reutiliza el último esquema leído
+            var real = _motor is null ? new SchemaGraph()
+                     : _motor.LecturasEnPausa ? _esquemaReal ?? new SchemaGraph()
+                     : _esquemaReal = SchemaIntrospector.Leer(_motor, 3);
             var planTablas = planned.Select(t => new SchemaTable
             {
                 Nombre = t.Name,
@@ -556,12 +566,8 @@ public sealed class BankProgramViewModel : ViewModelBase, IDisposable
         public TableBlueprint(string name) => Name = name;
     }
 
-    private async Task RunAll()
+    private Task RunAll() => Ejecutar(async () =>
     {
-        if (!CanStartExecution()) return;
-        PrepareExecution();
-        _running = true;
-        NotifyCommands();
         Status = "El trabajador está ejecutando el programa SQL, sentencia por sentencia.";
         // Sin la comprobación de _cerrado/_motor, salir a mitad dejaba este bucle girando para siempre:
         // ExecuteCurrentStatement no avanza sin motor y _failed nunca se pone a true.
@@ -570,26 +576,59 @@ public sealed class BankProgramViewModel : ViewModelBase, IDisposable
             ExecuteCurrentStatement();
             await Task.Delay(720);
         }
-        if (_cerrado) return;
-        if (!_failed && _workerStep >= _statements.Count) VerifyMission();
-        _running = false;
-        OnPropertyChanged(nameof(PuedeEditar));
-        NotifyCommands();
-    }
+    });
 
-    private async Task RunOne()
+    private Task RunOne() => Ejecutar(async () =>
     {
-        if (!CanStartExecution()) return;
-        PrepareExecution();
-        _running = true;
-        NotifyCommands();
         ExecuteCurrentStatement();
         await Task.Delay(650);
-        if (_cerrado) return;
-        if (!_failed && _workerStep >= _statements.Count) VerifyMission();
-        _running = false;
-        OnPropertyChanged(nameof(PuedeEditar));
-        NotifyCommands();
+    });
+
+    /// <summary>
+    /// Ejecuta el programa (todo o un paso) con <c>_running</c> activo. Pase lo que pase, al terminar se vuelve a poder
+    /// restaurar, editar y salir: antes, una excepción no prevista del motor (p. ej. un valor que no cabe en un decimal)
+    /// dejaba <c>_running</c> a true y la pantalla bloqueada, sin poder ni volver al menú.
+    /// </summary>
+    private async Task Ejecutar(Func<Task> trabajo)
+    {
+        if (!CanStartExecution()) return;
+        try
+        {
+            PrepareExecution();
+            _running = true;
+            NotifyCommands();
+            await trabajo();
+            if (!_cerrado && !_failed && _workerStep >= _statements.Count) VerifyMission();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(ex);
+            if (!_cerrado)
+            {
+                Output.Add("ERROR inesperado al ejecutar: " + ex.Message);
+                MostrarFallo("Algo falló al ejecutar esta sentencia. Lee el error, pulsa RESTAURAR y prueba otra vez.");
+            }
+        }
+        finally
+        {
+            _running = false;
+            if (!_cerrado)
+            {
+                OnPropertyChanged(nameof(PuedeEditar));
+                NotifyCommands();
+            }
+        }
+    }
+
+    /// <summary>Deja la ejecución parada como fallida: hay que RESTAURAR para volver a intentarlo.</summary>
+    private void MostrarFallo(string estado)
+    {
+        _failed = true;
+        SQLQuest.Services.Audio.Sonido.Reproducir(SQLQuest.Services.Audio.Efecto.Error);
+        Worker = "⚠️";
+        WorkerAction = "Sentencia rechazada por el motor";
+        Status = estado;
+        DirectorHabla?.Invoke("El motor ha rechazado la sentencia. Lee el error de la consola, pulsa Restaurar y corrígela.", true);
     }
 
     private bool CanStartExecution()
@@ -632,20 +671,14 @@ public sealed class BankProgramViewModel : ViewModelBase, IDisposable
         _consultas.AddRange(queries);
         try { Oficina = Planificador.Crear(statement, fotoAntes, Instantanea.Tomar(_motor), queries, lines, _motor); }
         catch { /* la animación nunca impide ejecutar */ }
+        var rechazada = false;
         foreach (var line in lines)
         {
             Output.Add(line.Texto);
-            if (line.Clase == "error") _failed = true;
+            if (line.Clase == "error") rechazada = true;
         }
 
-        if (_failed)
-        {
-            SQLQuest.Services.Audio.Sonido.Reproducir(SQLQuest.Services.Audio.Efecto.Error);
-            Worker = "⚠️";
-            WorkerAction = "Sentencia rechazada por el motor";
-            Status = "El motor rechazó esta sentencia. Lee el error, pulsa RESTAURAR y corrige el SQL.";
-            DirectorHabla?.Invoke("El motor ha rechazado la sentencia. Lee el error de la consola, pulsa Restaurar y corrígela.", true);
-        }
+        if (rechazada) MostrarFallo("El motor rechazó esta sentencia. Lee el error, pulsa RESTAURAR y corrige el SQL.");
         else
         {
             _workerStep++;

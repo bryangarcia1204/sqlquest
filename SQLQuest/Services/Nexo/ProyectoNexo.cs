@@ -235,6 +235,8 @@ public static class ProyectoNexo
             EXCEPTION WHEN duplicate_object THEN NULL;   -- otra ventana lo creó a la vez
             END $rol$
             """);
+        // si ya existía (servidor de otra instalación) se queda con la contraseña de esta, la que lleva DB_URL
+        bd.EjecutarSetup($"ALTER ROLE {u} PASSWORD '{SandboxManager.Clave}'");
         bd.EjecutarSetup($"GRANT CONNECT, CREATE, TEMPORARY ON DATABASE {nombre} TO {u}");
         bd.EjecutarSetup($$"""
             DO $trasp$ DECLARE r record; BEGIN
@@ -279,6 +281,7 @@ public static class ProyectoNexo
     {
         const string u = SandboxManager.UsuarioNexo;
         admin.EjecutarSetup($"CREATE USER IF NOT EXISTS '{u}'@'%' IDENTIFIED BY '{SandboxManager.Clave}'");
+        admin.EjecutarSetup($"ALTER USER '{u}'@'%' IDENTIFIED BY '{SandboxManager.Clave}'"); // por si ya existía con otra
         admin.EjecutarSetup($"GRANT ALL PRIVILEGES ON `{nombre}`.* TO '{u}'@'%'");
     }
 

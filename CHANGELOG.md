@@ -2,12 +2,80 @@
 
 Todas las versiones de **SQLQuest** — © 2026 Florat Estudios · Brayan Garcias.
 
-## [Sin publicar]
+## [6.5.1] — 2026-12-11
 
 ### Añadido
 - 🤖 **CI/CD en GitHub Actions**: cada push compila y pasa las pruebas; cada push a `main` publica una Release
   nueva con los paquetes de Linux y Windows y la versión siguiente (parche, o `[menor]`/`[mayor]` en el commit).
   `descargar_servidores.sh` baja los servidores portables de sus webs oficiales y comprueba su SHA-256.
+- 🧭 **Linter de Nexo: tipos en clases, ámbitos y llamadas**. Avisa antes de ejecutar de lo mismo que comprueba el
+  intérprete:
+  - campos de clase con tipo (`saldo: float = 0;`): valor inicial, `self.saldo = …`, `obj.saldo = …`, `priv` desde
+    fuera, `const` de clase y métodos que no existen («¿Quisiste decir…?»);
+  - reasignar variables con tipo (`edad = "treinta"`, `n /= 2` con `n: int`) y `null` en tipos sin `?`;
+  - número, nombre y tipo de los argumentos de funciones, métodos y constructores (`__init`);
+  - `return` que no encaja con `-> Tipo` (o que devuelve algo en `-> void`) y tipos que no existen.
+- Cada bloque `{ }` tiene su ámbito en el linter, como en el intérprete: un `let` dentro de un `if`, los
+  parámetros, los `static`/`const` de una clase y los métodos ya no cuentan como nombres globales.
+
+### Corregido
+- `Conexion`, `Sentencia`, `Consulta`, `Redis`, `Solicitud`, `Respuesta`, `Esquema`… se pueden usar como tipo
+  (`let c: Conexion = db.conectar(…)`, `fn f(c: Conexion)`, campos de clase). Antes el editor lo sugería pero al
+  ejecutar daba «Tipo desconocido».
+- El linter ya no da por constante una variable global que se llama igual que un `const` de una clase.
+- **Modo Banco bloqueado**: si el motor fallaba de forma no prevista (en PostgreSQL, `SELECT 'NaN'::numeric` o
+  `SELECT factorial(30)`, valores que no caben en un decimal), la pantalla se quedaba ejecutando para siempre:
+  sin Restaurar, sin editar y sin poder volver al menú. Ahora la sentencia se marca como rechazada con su error en
+  la consola, y PostgreSQL informa de esos errores de conversión como hace MySQL.
+- **`reiniciar__perfil()` pide confirmación**: borraba todo el progreso con un solo clic. Ahora hay que pulsarlo
+  otra vez en 6 segundos (el botón cambia a «¿seguro? pulsa otra vez») y se avisa de lo que se pierde.
+- **La compilación fallaba en local** con «SourceRoot.RevisionId … no es un hash de confirmación válido»: SourceLink
+  no entiende los hashes SHA-256 del repositorio. Se desactiva en `Directory.Build.props` (el juego no publica
+  símbolos de depuración).
+- **Transacciones en PostgreSQL**: la foto de la oficina leía la base entre el `BEGIN` del jugador y su siguiente
+  sentencia, así que `BEGIN; SET TRANSACTION ISOLATION LEVEL …` fallaba con «debe ser llamado antes de cualquier
+  consulta». Ahora la oficina y el panel de tablas esperan (enseñan la última foto) mientras la transacción solo lleva
+  órdenes de control, y `START TRANSACTION` también cuenta como inicio. Además, una lectura interna del juego que
+  fallaba dentro de una transacción la dejaba abortada («current transaction is aborted…»): ahora va protegida con
+  un punto de guardado.
+- **Contraseña de los servidores y contenedores ya creados**: si los contenedores Docker se crearon con otra
+  contraseña (otra instalación, o tras borrar la configuración), el juego esperaba 1–2 minutos y decía «no respondió a
+  tiempo». Ahora detecta el rechazo de la contraseña al momento, adopta la del contenedor y, si no puede, explica
+  que hay que usar «Recrear». Los usuarios `sqlquest_app` y `sqlquest_nexo` que ya existían se actualizan a la
+  contraseña actual (antes conservaban la vieja y los programas Nexo no podían conectar).
+- **Cerrar el juego durante la primera inicialización** (`initdb` / `mysqld --initialize`, de 1 a 5 minutos) dejaba
+  esos procesos vivos sin el juego. Ahora se cierran con él.
+- **«Recrear» con los servidores incluidos** ocultaba los errores al borrar los datos: si algún programa los tenía
+  abiertos podía quedar un clúster a medias que ya no arrancaba. Ahora la carpeta se aparta antes de borrarla; si no
+  se puede, los datos quedan intactos y se avisa.
+- **Volcados de MySQL**: los comentarios ejecutables de `mysqldump` (`/*!40014 SET FOREIGN_KEY_CHECKS=0 */;`) se
+  descartaban como comentarios normales, y restaurar un volcado fallaba al borrar tablas con claves ajenas.
+- **Acciones a la vez sobre la misma conexión**: «Ejecutar paso» del modo guiado no marcaba la misión como ocupada y
+  un Enter en la terminal podía lanzar otra consulta a la vez («A command is already in progress»). En los programas
+  Nexo, «Restaurar» ya no se puede pulsar mientras el programa se ejecuta (borraba el proyecto que estaba usando).
+- **Volver de la Guía, el Manual o el Entorno** repetía el discurso del director y la animación de la oficina. Ahora
+  se enseña el estado final (para volver a verlos están «🎩 Director» y «⟲»). En el modo Banco, al pasar a la
+  siguiente misión ya no quedan el discurso, la ficha del bloque y la oficina de la anterior.
+- **Dos ventanas del juego a la vez**: compartían perfil y servidores; al cerrar una se apagaban los servidores de
+  la otra y el último en guardar pisaba el progreso. Ahora solo se puede abrir una por usuario; la segunda avisa
+  («SQLQuest ya está abierto») y se cierra sin tocar nada. El bloqueo lo libera el sistema aunque el juego se cuelgue.
+- **La terminal se quedaba esperando para siempre** con un apóstrofo escapado (`'it\'s'` en MySQL) o metido en un
+  comentario (`-- don't`): contaba las comillas a mano. Ahora usa el mismo análisis que el separador de sentencias.
+- **Terminar una misión sin COMMIT**: en SQLite un `SAVEPOINT` sin `BEGIN` abre una transacción y no se detectaba (ahora
+  se pregunta al propio SQLite); en MySQL tampoco se detectaban `SET autocommit = 0` ni `COMMIT AND CHAIN`.
+- **La contraseña se veía con `ps`** mientras duraban `mysqldump` y las restauraciones de MySQL (`-pCLAVE`). Ahora va
+  por la variable `MYSQL_PWD`.
+- **`verificar_todo.sh`** usaba la contraseña antigua `sqlquest`; ahora lee la de `servidores.json` (o
+  `SQLQUEST_CLAVE`).
+- **Guía, módulo 08**: la tarjeta «Progresión visual del modo Banco» salía vacía (enlazaba una lista que no existía).
+  Ahora enseña las misiones principales con su tramo del curso, y su número real en lugar de un «22» fijo.
+- **Copiar al portapapeles** podía cerrar el juego si el sistema no dejaba copiar; ahora avisa.
+- **Emulador de Redis**: `SET k v EX` sin segundos decía «Conexión con Redis perdida»; ahora responde
+  `ERR syntax error`, como Redis.
+- **La pantalla de misión cumplida cortaba la animación de la oficina**: aparecía a los 2,8 s (3 s en los
+  programas Nexo) aunque los empleados siguieran trabajando. Ahora espera a que la oficina termine, incluido el sello
+  de aprobado, y deja unos segundos para la felicitación del director. Si la oficina no está a la vista no espera.
+- **Los créditos mostraban la versión 6.4.0**: la versión del ensamblado estaba fijada a mano; ahora sale de la del juego.
 
 ## [6.5.0] — 2026-12-09
 

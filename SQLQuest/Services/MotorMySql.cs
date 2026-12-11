@@ -23,6 +23,9 @@ public sealed class MotorMySql : IMotorSql
     public string Dialecto => Dialectos.MySql;
     public string? RutaArchivo => null;
     public bool TransaccionAbierta => _transaccionAbierta;
+    public bool LecturasEnPausa => _transaccionAbierta && _soloControl;
+    /// <summary>En la transacción abierta el jugador solo ha dado órdenes de control (ver <see cref="IMotorSql.LecturasEnPausa"/>).</summary>
+    private bool _soloControl;
 
     /// <summary>Descripción de la sesión: usuario@host:puerto/base.</summary>
     public string Descripcion { get; }
@@ -147,6 +150,7 @@ public sealed class MotorMySql : IMotorSql
             try
             {
                 var (resultado, cambios) = EjecutarUna(sentencia);
+                AnotarSentenciaJugador(sentencia);
                 if (resultado is not null)
                 {
                     consultas.Add(resultado);
@@ -238,6 +242,15 @@ public sealed class MotorMySql : IMotorSql
         var afectadas = reader.RecordsAffected;
         ActualizarTransaccion(sentencia);
         return (ultimo, afectadas);
+    }
+
+    /// <summary>Tras cada sentencia del jugador: ¿sigue sin haber leído ni cambiado datos en su transacción?</summary>
+    private void AnotarSentenciaJugador(string sentencia)
+    {
+        var c = Regex.Replace(sentencia, @"^(\s*(--[^\n]*\n|/\*.*?\*/))*\s*", "", RegexOptions.Singleline).ToUpperInvariant();
+        if (!_transaccionAbierta) _soloControl = false;
+        else if (ControlTransaccion.Abre(c)) _soloControl = true;
+        else if (!ControlTransaccion.SoloControl(c)) _soloControl = false;
     }
 
     private void ActualizarTransaccion(string sentencia)

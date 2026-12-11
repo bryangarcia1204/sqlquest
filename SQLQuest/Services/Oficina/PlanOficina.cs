@@ -30,12 +30,18 @@ public sealed class Instantanea
     public Archivador? Buscar(string tabla) =>
         Archivadores.FirstOrDefault(a => string.Equals(a.Tabla, tabla, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>Última foto de cada motor: la que se devuelve mientras sus lecturas están en pausa.</summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IMotorSql, Instantanea> _ultima = new();
+
     /// <summary>Lee las tablas del motor. Nunca lanza: lo que no se puede leer simplemente no aparece.</summary>
     public static Instantanea Tomar(IMotorSql? motor)
     {
         var foto = new Instantanea();
         if (motor is MotorRedis redis) return TomarRedis(redis);
         if (motor is null || motor.Dialecto is Dialectos.Redis) return foto;
+        // justo tras el BEGIN del jugador no se lee en su conexión (los datos no han cambiado): la foto de antes
+        if (motor.LecturasEnPausa) return _ultima.TryGetValue(motor, out var previa) ? previa : foto;
+        _ultima.AddOrUpdate(motor, foto);
         List<string> tablas;
         try { tablas = motor.NombresTablas(); }
         catch { return foto; }

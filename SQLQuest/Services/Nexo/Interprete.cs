@@ -267,10 +267,26 @@ public sealed partial class Interprete
         }
         var r = env?.Buscar(t.Nombre) ?? Globales.Buscar(t.Nombre);
         var tipo = r?.Valor is NxPerezoso p ? Resolver(p) : r?.Valor;
-        if (tipo is not NxClase clase)
-            throw Error("ErrorTipo", $"Tipo desconocido «{t.Nombre}» en una anotación de tipo.");
-        return v is NxInstancia inst && inst.Clase.EsSubclaseDe(clase);
+        if (tipo is NxClase clase) return v is NxInstancia inst && inst.Clase.EsSubclaseDe(clase);
+        // clases internas (Conexion, Sentencia…): no son nombres globales, pero sí tipos válidos para anotar
+        if (TiposNativos.Contains(t.Nombre))
+        {
+            for (var c = (v as NxInstancia)?.Clase; c != null; c = c.Padre)
+                if (c.Nombre == t.Nombre) return true;
+            return false;
+        }
+        throw Error("ErrorTipo", $"Tipo desconocido «{t.Nombre}» en una anotación de tipo.");
     }
+
+    /// <summary>
+    /// Clases internas de la biblioteca que se pueden usar en anotaciones de tipo sin importarlas
+    /// (<c>let c: Conexion = db.conectar(...)</c>, <c>fn f(req: Solicitud)</c>). Una clase propia con el mismo nombre manda.
+    /// </summary>
+    public static readonly IReadOnlySet<string> TiposNativos = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "Conexion", "Sentencia", "Consulta", "Redis", "Solicitud", "Respuesta", "Esquema", "Plano", "Columna",
+        "Campo", "Modelo", "Comando", "Controlador", "Ruta", "RutaRegistrada", "Middleware",
+    };
 
     // ───────── llamadas ─────────
 

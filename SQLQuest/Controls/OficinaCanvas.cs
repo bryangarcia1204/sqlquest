@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // © 2026 Florat Estudios · Brayan Garcias — https://byg-dev.vercel.app/
 using System;
+using System.Threading.Tasks;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -62,6 +63,29 @@ public sealed partial class OficinaCanvas : Control
         Asegurar();
     }
 
+    /// <summary>Los empleados aún están representando algo (incluido el sello del veredicto).</summary>
+    public bool Animando => _actual is not null || _cola.Count > 0;
+
+    private TaskCompletionSource? _finAnimacion;
+
+    /// <summary>
+    /// Se completa cuando la oficina termina todo lo que tiene en cola. Si no está en pantalla (otra pestaña, otra
+    /// página) no anima, así que se completa en el acto. La usa la misión para no saltar a la pantalla de resultados
+    /// a mitad de la animación de la última sentencia.
+    /// </summary>
+    public Task EsperarFinAnimacionAsync()
+    {
+        if (!Animando || VisualRoot is null) return Task.CompletedTask;
+        return (_finAnimacion ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+    }
+
+    private void AvisarFinAnimacion()
+    {
+        var t = _finAnimacion;
+        _finAnimacion = null;
+        t?.TrySetResult();
+    }
+
     /// <summary>Vuelve a escuchar la explicación del director.</summary>
     public void RepetirDiscurso()
     {
@@ -72,7 +96,7 @@ public sealed partial class OficinaCanvas : Control
     public void SaltarDiscurso()
     {
         _discursoIdx = _discurso.Count;
-        DiscursoTerminado?.Invoke();
+        DiscursoAcabado();
     }
 
     public event Action? DiscursoTerminado;
@@ -219,7 +243,7 @@ public sealed partial class OficinaCanvas : Control
         {
             _discursoIdx++;
             _letras = 0;
-            if (!Hablando) DiscursoTerminado?.Invoke();
+            if (!Hablando) DiscursoAcabado();
         }
         e.Handled = true;
         InvalidateVisual();
@@ -285,12 +309,23 @@ public sealed partial class OficinaCanvas : Control
         }
         if (change.Property == DiscursoProperty && change.NewValue is IList<string> { Count: > 0 } d)
         {
+            // al volver de la Guía, el Manual o el Entorno la vista es nueva pero el discurso es el mismo:
+            // no se repite (para volver a oírlo está «Repetir»)
+            if (_discursosVistos.TryGetValue(d, out _)) return;
+            _discursoEnCurso = d; // se marca como visto al terminar: si se sale a mitad, al volver se oye entero
             IniciarDiscurso(d);
             return;
         }
         if (change.Property == PlanProperty && change.NewValue is PlanOficina p)
         {
             if (_planConstruido == p.Version && _veredictoConstruido == p.Aprobado) return;
+            if (_planConstruido != p.Version && _planesAnimados.TryGetValue(p, out _))
+            {
+                // plan ya animado en otra vista (se volvió de la Guía…): solo su estado final, sin repetir la animación
+                Construir(new PlanOficina { Antes = p.Despues, Despues = p.Despues, Version = p.Version, Aprobado = p.Aprobado });
+                return;
+            }
+            _planesAnimados.AddOrUpdate(p, Visto);
             if (_planConstruido == p.Version)
             {
                 // mismo plan: solo llegó el veredicto de los objetivos
@@ -315,6 +350,7 @@ public sealed partial class OficinaCanvas : Control
     {
         base.OnDetachedFromVisualTree(e);
         _timer.Stop();
+        AvisarFinAnimacion(); // fuera de pantalla ya no anima: nadie debe quedarse esperando
     }
 
     private void Asegurar()
@@ -374,6 +410,7 @@ public sealed partial class OficinaCanvas : Control
                 if (_cola.Count == 0)
                 {
                     if (_reaccionPendiente is { } r) { _reaccionPendiente = null; DirectorDice(r.Texto, r.Error); }
+                    AvisarFinAnimacion();
                     return;
                 }
                 _actual = _cola.Dequeue();
@@ -424,6 +461,21 @@ public sealed partial class OficinaCanvas : Control
 
     private int _planConstruido = -1;
     private bool? _veredictoConstruido;
+
+    // Lo que ya se ha enseñado, por objeto: el ViewModel (y sus planes y discursos) sobrevive a la vista, que se
+    // crea de nuevo cada vez que se vuelve a la misión; sin esto la oficina nueva repetía discurso y animación.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PlanOficina, object> _planesAnimados = new();
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IList<string>, object> _discursosVistos = new();
+    private static readonly object Visto = new();
+    private IList<string>? _discursoEnCurso;
+
+    /// <summary>El director acabó (o se saltó) el discurso de la propiedad Discurso: ya no se repite al volver.</summary>
+    private void DiscursoAcabado()
+    {
+        if (_discursoEnCurso is { } d) _discursosVistos.AddOrUpdate(d, Visto);
+        _discursoEnCurso = null;
+        DiscursoTerminado?.Invoke();
+    }
 
     private void Construir(PlanOficina plan)
     {

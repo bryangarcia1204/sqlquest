@@ -76,7 +76,16 @@ public sealed class GloboTexto : Border
         {
             var portapapeles = TopLevel.GetTopLevel(this)?.Clipboard;
             if (portapapeles is null) return;
-            await portapapeles.SetTextAsync(Texto ?? "");
+            // manejador async void: una excepción aquí cerraba el juego (en Linux sin gestor de portapapeles,
+            // o con otro programa reteniéndolo en Windows)
+            try { await portapapeles.SetTextAsync(Texto ?? ""); }
+            catch (System.Exception ex)
+            {
+                Program.RegistrarError("portapapeles", ex);
+                _copiar.Content = "✖ No se pudo copiar";
+                DispatcherTimer.RunOnce(() => _copiar.Content = "📋 Copiar", System.TimeSpan.FromSeconds(2.5));
+                return;
+            }
             _copiar.Content = "✔ Copiado";
             DispatcherTimer.RunOnce(() => _copiar.Content = "📋 Copiar", System.TimeSpan.FromSeconds(1.5));
         };

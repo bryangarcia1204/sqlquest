@@ -50,7 +50,20 @@ Usar una variable sin declararla antes con `let` es un error (`ErrorNombre`).
 | `fn`    | `fn(x) => x * 2`                | Funciones |
 
 En las anotaciones también puedes usar `any` (cualquier cosa), `num` (int o float), `void` (no devuelve nada),
-el nombre de una clase (`Cuenta`) y tipos genéricos informativos como `list[int]` (solo se comprueba `list`).
+`rango`, el nombre de una clase (`Cuenta`) y tipos genéricos informativos como `list[int]` (solo se comprueba `list`).
+
+Las clases internas de la biblioteca también son tipos, sin importarlas: `Conexion` (lo que devuelve
+`db.conectar`), `Sentencia` (`c.preparar`), `Consulta` (`Modelo.donde`), `Redis`, `Solicitud`, `Respuesta`,
+`Esquema`, `Modelo`, `Campo`, `Comando`, `Controlador` y `Ruta`:
+
+```nexo
+use db;
+fn contar(c: Conexion) -> int { return c.valor("SELECT COUNT(*) FROM clientes"); }
+let c: Conexion = db.conectar("sqlite://banco.db");
+```
+
+El editor comprueba los tipos anotados mientras escribes (valores iniciales, asignaciones, argumentos, `return` y
+campos de clase) y avisa de lo mismo que daría `ErrorTipo` al ejecutar.
 
 ### Operadores
 

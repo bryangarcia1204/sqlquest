@@ -43,7 +43,7 @@
           <Button Classes="menu" Content="&gt; manual()" Command="{Binding ManualCommand}" />
           <Button Classes="menu" Content="&gt; creditos()" Command="{Binding CreditosCommand}" />
           <Button Classes="menu" Content="&gt; entorno__virtual()" Command="{Binding EntornoCommand}" />
-          <Button Classes="menu" Content="&gt; reiniciar__perfil()" Command="{Binding ReiniciarPerfilCommand}" Foreground="#F87171" />
+          <Button Classes="menu" Content="{Binding TextoReiniciarPerfil}" Command="{Binding ReiniciarPerfilCommand}" Foreground="#F87171" />
         </StackPanel>
         <StackPanel Grid.Row="2" Spacing="8" Margin="8">
           <Border Background="#0B1222" BorderBrush="#1F2A3D" BorderThickness="1" CornerRadius="6" Padding="10">

@@ -387,7 +387,7 @@ public static class ServidoresIncluidos
         {
             if (_parada is null)
             {
-                if (Procesos.IsEmpty && Adoptados.IsEmpty) return;
+                if (Procesos.IsEmpty && Adoptados.IsEmpty) { MatarEnCurso(); return; }
                 // Task.Run: las esperas internas no deben volver al hilo de la interfaz, que está bloqueado
                 // esperando aquí (antes eso era un interbloqueo y la ventana se congelaba 25 s al cerrar).
                 _parada = Task.Run(() => Task.WhenAll(SandboxManager.Servicios
@@ -399,8 +399,21 @@ public static class ServidoresIncluidos
         try { parada.Wait(25000); } catch { }
         foreach (var p in Procesos.Values) { try { p.Kill(true); } catch { } }
         Procesos.Clear();
+        MatarEnCurso();
     }
 
+    /// <summary>
+    /// Órdenes lanzadas con <see cref="EjecutarAsync"/> que aún no han terminado. Si el jugador cierra el juego durante la
+    /// primera inicialización (initdb o mysqld --initialize, de 1 a 5 minutos) seguían corriendo sin padre y el siguiente
+    /// arranque borraba su carpeta mientras ellas aún escribían.
+    /// </summary>
+    private static readonly ConcurrentDictionary<Process, byte> EnCurso = new();
+
+    private static void MatarEnCurso()
+    {
+        foreach (var p in EnCurso.Keys) { try { if (!p.HasExited) p.Kill(true); } catch { } }
+        EnCurso.Clear();
+    }
     private static readonly object CerrojoSalida = new();
     private static Task? _parada;
 
@@ -418,10 +431,35 @@ public static class ServidoresIncluidos
     public static async Task RecrearAsync(ServicioSandbox s, Action<string, string, double> p)
     {
         await DetenerAsync(s);
-        try { await Task.Run(() => BorrarCarpeta(DirDatos(s))); }
-        catch (Exception ex) { throw new InvalidOperationException($"no se pudieron borrar los datos de {s.Nombre} ({ex.Message}); cierra lo que los use y vuelve a intentarlo"); }
+        await BorrarDatosAsync(s);
         await ArrancarAsync(s, p);
     }
+
+    /// <summary>
+    /// Borra los datos de un servidor ya parado. Primero RENOMBRA la carpeta: si algo la tiene abierta (en Windows,
+    /// un proceso que aún no ha soltado un archivo) falla sin haber borrado nada y se avisa; borrar directamente podía
+    /// dejar un clúster a medias (sin tablas pero con PG_VERSION) que ya no arrancaba. Lo apartado se borra después.
+    /// </summary>
+    public static Task BorrarDatosAsync(ServicioSandbox s) => Task.Run(() =>
+    {
+        var datos = DirDatos(s);
+        // restos de reinicios anteriores que no se pudieron borrar
+        foreach (var viejo in Directory.Exists(Datos) ? Directory.GetDirectories(Datos, s.Clave + ".borrando-*") : Array.Empty<string>())
+            try { Directory.Delete(viejo, true); } catch { /* otra vez será */ }
+        if (!Directory.Exists(datos)) return;
+        var apartada = $"{datos}.borrando-{DateTime.Now:yyyyMMddHHmmss}";
+        for (var i = 0; ; i++)
+        {
+            try { Directory.Move(datos, apartada); break; }
+            catch (Exception) when (i < 10) { Thread.Sleep(500); }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException($"no se pudieron borrar los datos de {s.Nombre}: algún programa los tiene abiertos ({ex.Message}). " +
+                                                    "Los datos siguen intactos; cierra lo que los use y vuelve a intentarlo.");
+            }
+        }
+        try { BorrarCarpeta(apartada); } catch { /* ya no son los datos del servidor: se reintenta en el próximo reinicio */ }
+    });
 
     public static string Registro(ServicioSandbox s, int lineas = 25) =>
         string.Join('\n', Cola(Log(s)).Split('\n').TakeLast(lineas));
@@ -516,6 +554,15 @@ public static class ServidoresIncluidos
         }
         else if (servicioBin == "mysql")
         {
+            // la clave nunca en la línea de órdenes (la ve cualquiera con «ps»): se saca de -p…/--password=… a MYSQL_PWD
+            var clave = SandboxManager.Clave;
+            for (var i = args.Count - 1; i >= 0; i--)
+            {
+                if (args[i].StartsWith("--password=", StringComparison.Ordinal)) { clave = args[i][11..]; args.RemoveAt(i); }
+                else if (args[i].StartsWith("-p", StringComparison.Ordinal) && args[i].Length > 2) { clave = args[i][2..]; args.RemoveAt(i); }
+                else if (args[i] is "-p" or "--password") args.RemoveAt(i);
+            }
+            env["MYSQL_PWD"] = clave;
             args.InsertRange(0, new[] { "--no-defaults", "-h127.0.0.1", $"-P{SandboxManager.MySql.PuertoHost}", "--protocol=TCP" });
         }
         if (haciaArchivo is not null) Directory.CreateDirectory(Path.GetDirectoryName(haciaArchivo)!);
@@ -593,24 +640,29 @@ public static class ServidoresIncluidos
             if (env is not null) foreach (var (k, v) in env) psi.Environment[k] = v;
             using var p = Process.Start(psi);
             if (p is null) return (-1, "", "no se pudo lanzar " + exe);
-            Task<string> salida;
-            if (salidaArchivo is not null)
+            EnCurso[p] = 0;
+            try
             {
-                var fs = File.Create(salidaArchivo);
-                salida = p.StandardOutput.BaseStream.CopyToAsync(fs, ct).ContinueWith(_ => { fs.Dispose(); return ""; }, TaskScheduler.Default);
+                Task<string> salida;
+                if (salidaArchivo is not null)
+                {
+                    var fs = File.Create(salidaArchivo);
+                    salida = p.StandardOutput.BaseStream.CopyToAsync(fs, ct).ContinueWith(_ => { fs.Dispose(); return ""; }, TaskScheduler.Default);
+                }
+                else salida = p.StandardOutput.ReadToEndAsync(ct);
+                var error = p.StandardError.ReadToEndAsync(ct);
+                if (entrada is not null && File.Exists(entrada))
+                {
+                    await using (var f = File.OpenRead(entrada)) await f.CopyToAsync(p.StandardInput.BaseStream, ct);
+                }
+                p.StandardInput.Close();
+                using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                cts.CancelAfter(timeoutMs);
+                try { await p.WaitForExitAsync(cts.Token); }
+                catch (OperationCanceledException) { try { p.Kill(true); } catch { } return (-2, "", "tiempo de espera agotado"); }
+                return (p.ExitCode, await salida, await error);
             }
-            else salida = p.StandardOutput.ReadToEndAsync(ct);
-            var error = p.StandardError.ReadToEndAsync(ct);
-            if (entrada is not null && File.Exists(entrada))
-            {
-                await using (var f = File.OpenRead(entrada)) await f.CopyToAsync(p.StandardInput.BaseStream, ct);
-            }
-            p.StandardInput.Close();
-            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            cts.CancelAfter(timeoutMs);
-            try { await p.WaitForExitAsync(cts.Token); }
-            catch (OperationCanceledException) { try { p.Kill(true); } catch { } return (-2, "", "tiempo de espera agotado"); }
-            return (p.ExitCode, await salida, await error);
+            finally { EnCurso.TryRemove(p, out _); }
         }
         catch (Exception ex) { return (-1, "", ex.Message); }
     }

@@ -28,3 +28,8 @@ __pycache__/
 
 # Música local del autor: su licencia no permite redistribuirla (ni en paquetes ni en el repositorio)
 SQLQuest/Assets/Musica/*.mp3
+
+# Guía y skills de Claude Code: solo en el equipo del autor, no se publican
+CLAUDE.md
+CLAUDE.local.md
+.claude/

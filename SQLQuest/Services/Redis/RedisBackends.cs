@@ -327,7 +327,16 @@ public sealed class RedisEmulador : IRedisBackend
     public object? Ejecutar(params string[] args)
     {
         if (args.Length == 0) throw new RedisError("ERR empty command");
-        lock (Cerrojo) return EjecutarInterno(args[0].ToUpperInvariant(), args.Skip(1).ToArray());
+        try
+        {
+            lock (Cerrojo) return EjecutarInterno(args[0].ToUpperInvariant(), args.Skip(1).ToArray());
+        }
+        // a una opción le falta su valor («SET k v EX»): Redis responde «syntax error». Antes la excepción
+        // se tomaba por un fallo de la conexión y la terminal decía «Conexión con Redis perdida».
+        catch (Exception e) when (e is IndexOutOfRangeException or ArgumentOutOfRangeException)
+        {
+            throw new RedisError("ERR syntax error");
+        }
     }
 
     private Entrada? Obtener(string clave)

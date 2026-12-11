@@ -1,0 +1,14 @@
+<!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+<!-- © 2026 Florat Estudios · Brayan Garcias — https://byg-dev.vercel.app/ -->
+<!-- Ajustes comunes a todos los proyectos de la solución (SQLQuest, SQLQuest.Verificador y Nexo.Pruebas). -->
+<Project>
+  <PropertyGroup>
+    <!--
+      El repositorio usa hashes SHA-256 (formato de objetos sha256 de git) y SourceLink, que el SDK de .NET activa
+      solo, solo entiende hashes SHA-1: la compilación fallaba con «SourceRoot.RevisionId … no es un hash de
+      confirmación válido». El juego no publica símbolos de depuración, así que no hace falta.
+    -->
+    <EnableSourceLink>false</EnableSourceLink>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+  </PropertyGroup>
+</Project>

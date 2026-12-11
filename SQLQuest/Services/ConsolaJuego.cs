@@ -442,6 +442,13 @@ public sealed class ConsolaJuego : IDisposable
         return r;
     }
 
+    /// <summary>
+    /// Cómo reciben la contraseña mysqldump y mysql sin escribirla en la orden: «-pCLAVE» se veía con «ps» (y en
+    /// los argumentos de «docker exec») mientras duraba la copia. En el contenedor se toma de su propia variable
+    /// MYSQL_ROOT_PASSWORD, que es la clave del juego; los servidores incluidos la pasan por MYSQL_PWD.
+    /// </summary>
+    private static string ClaveMySql => SandboxManager.UsaIncluidos ? "" : "MYSQL_PWD=\"$MYSQL_ROOT_PASSWORD\" ";
+
     private bool SentenciaCompleta(string texto)
     {
         if (_dialecto == Dialectos.MySql && Regex.IsMatch(texto, @"^\s*DELIMITER\s+(?!;)", RegexOptions.IgnoreCase | RegexOptions.Multiline))
@@ -449,13 +456,7 @@ public sealed class ConsolaJuego : IDisposable
             // Bloque con DELIMITER propio: termina cuando se vuelve a "DELIMITER ;".
             return Regex.IsMatch(texto, @"^\s*DELIMITER\s+;\s*$", RegexOptions.IgnoreCase | RegexOptions.Multiline);
         }
-        var sentencias = SqlScriptSplitter.Split(texto, _dialecto == Dialectos.MySql);
-        if (sentencias.Count == 0) return true;
-        // Completa si el texto (sin comentarios finales) termina en ';' fuera de cadenas/$$.
-        var recortado = Regex.Replace(texto, @"--[^\n]*", "").TrimEnd();
-        if (!recortado.EndsWith(';')) return false;
-        var dolares = Regex.Matches(texto, @"\$[A-Za-z_]*\$").Count;
-        return dolares % 2 == 0 && texto.Count(ch => ch == '\'') % 2 == 0;
+        return SqlScriptSplitter.Completa(texto, _dialecto == Dialectos.MySql);
     }
 
     /// <summary>\x de psql: vista expandida, una columna por línea (cómodo con tablas anchas).</summary>
@@ -637,7 +638,7 @@ public sealed class ConsolaJuego : IDisposable
             }
             if (objetos.Count == 0) objetos.Add(SandboxManager.BaseLab);
             if (usuario != "root" && !NombreSeguro.IsMatch(usuario)) usuario = "root";
-            var comando = $"mkdir -p {DirBackupsContenedor} && mysqldump -u{usuario} -p{SandboxManager.Clave} {string.Join(' ', opciones)} {string.Join(' ', objetos)} > {DirBackupsContenedor}/{archivo}";
+            var comando = $"mkdir -p {DirBackupsContenedor} && {ClaveMySql}mysqldump -u{usuario} {string.Join(' ', opciones)} {string.Join(' ', objetos)} > {DirBackupsContenedor}/{archivo}";
             var (cod, _, err) = await SandboxManager.ExecAsync(SandboxManager.MySql, "sh", "-c", comando);
             var errLimpio = string.Join('\n', err.Split('\n').Where(l => !l.Contains("Using a password", StringComparison.Ordinal) && l.Trim().Length > 0));
             r.Lineas.Add(cod == 0
@@ -701,7 +702,7 @@ public sealed class ConsolaJuego : IDisposable
             baseDestino ??= "";
             if (baseDestino.Length > 0 && !NombreSeguro.IsMatch(baseDestino)) { r.Lineas.Add(new LineaSalida("mysql: nombre de base no válido", "error")); return r; }
             var (c, _, e) = await SandboxManager.ExecAsync(SandboxManager.MySql, "sh", "-c",
-                $"mysql -uroot -p{SandboxManager.Clave} {baseDestino} < {DirBackupsContenedor}/{archivo}");
+                $"{ClaveMySql}mysql -uroot {baseDestino} < {DirBackupsContenedor}/{archivo}");
             var err = string.Join('\n', e.Split('\n').Where(l => !l.Contains("Using a password", StringComparison.Ordinal) && l.Trim().Length > 0));
             r.Lineas.Add(c == 0 ? new LineaSalida($"Restauración MySQL completada desde backups/{archivo}.", "exito") : new LineaSalida("mysql: " + err, "error"));
             r.SeEjecuto = c == 0;

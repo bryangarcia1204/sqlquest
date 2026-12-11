@@ -48,15 +48,18 @@ public class MotorSql : IMotorSql
     private const int AnchoMaximoColumna = 30;
 
     private readonly SqliteConnection _conexion;
-    private bool _transaccionAbierta;
-
     public string Dialecto => Dialectos.Sqlite;
 
     /// <summary>Ruta del archivo .db real; null si la base esta en memoria.</summary>
     public string? RutaArchivo { get; }
 
-    /// <summary>True si el jugador hizo BEGIN y todavia no COMMIT/ROLLBACK.</summary>
-    public bool TransaccionAbierta => _transaccionAbierta;
+    /// <summary>
+    /// True si hay una transacción sin confirmar. Se pregunta al propio SQLite: antes se deducía del texto (BEGIN /
+    /// COMMIT) y un <c>SAVEPOINT</c> fuera de una transacción —que en SQLite ABRE una— pasaba desapercibido, así que
+    /// se podía terminar la misión sin confirmar nada.
+    /// </summary>
+    public bool TransaccionAbierta =>
+        _conexion.State == System.Data.ConnectionState.Open && SQLitePCL.raw.sqlite3_get_autocommit(_conexion.Handle) == 0;
 
     /// <summary>Base de datos en memoria.</summary>
     public MotorSql() : this(null)
@@ -325,34 +328,12 @@ public class MotorSql : IMotorSql
                 }
                 filas.Add(fila);
             }
-            ActualizarTransaccion(cabeceraSql);
             return (new ResultadoConsulta(columnas, filas), filas.Count);
         }
 
         while (reader.Read()) { }
         var cambios = reader.RecordsAffected;
-        ActualizarTransaccion(cabeceraSql);
         return (null, cambios);
-    }
-
-    /// <summary>Lleva la cuenta de si hay una transaccion abierta (BEGIN sin COMMIT/ROLLBACK).</summary>
-    private void ActualizarTransaccion(string cabecera)
-    {
-        var c = cabecera.Trim().ToUpperInvariant();
-        if (c.StartsWith("BEGIN", StringComparison.Ordinal))
-        {
-            _transaccionAbierta = true;
-        }
-        else if (c.StartsWith("COMMIT", StringComparison.Ordinal) ||
-                 c.StartsWith("END", StringComparison.Ordinal))
-        {
-            _transaccionAbierta = false;
-        }
-        else if (c.StartsWith("ROLLBACK", StringComparison.Ordinal) &&
-                 !c.Contains(" TO ", StringComparison.Ordinal))
-        {
-            _transaccionAbierta = false;
-        }
     }
 
     private void EjecutarPrivado(string sentencia)

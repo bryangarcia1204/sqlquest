@@ -75,6 +75,25 @@ public static partial class Pruebas
         Check("PostgreSQL/SQLite: la barra no escapa la comilla", pgBarra.Count == 2, string.Join(" | ", pgBarra));
         var myBarra = SqlScriptSplitter.Split(@"INSERT INTO t VALUES ('it\'s; ok'); SELECT 1;", barraEscapa: true);
         Check("MySQL: «\\'» sigue escapando", myBarra.Count == 2 && myBarra[0].Contains("ok')"), string.Join(" | ", myBarra));
+        const string volcado = "-- MySQL dump 10.13\n/*!40101 SET NAMES utf8mb4 */;\n/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;\n" +
+                               "/* comentario normal */;\nDROP TABLE IF EXISTS `clientes`;\n/*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;";
+        var dump = SqlScriptSplitter.Split(volcado, barraEscapa: true);
+        Check("MySQL: los comentarios ejecutables /*!…*/ de mysqldump se ejecutan; los normales no",
+            dump.Count == 4 && dump[1].Contains("FOREIGN_KEY_CHECKS=0") && dump[3].Contains("@OLD_FOREIGN_KEY_CHECKS"), string.Join(" | ", dump));
+        Check("PostgreSQL/SQLite: /*!…*/ sigue siendo solo un comentario", SqlScriptSplitter.Split("/*!40101 SET NAMES utf8 */;").Count == 0);
+        // terminal: ¿ya se puede enviar lo escrito? (antes contaba comillas y se quedaba esperando para siempre)
+        Check("terminal: «'it\\'s';» en MySQL está completa", SqlScriptSplitter.Completa(@"INSERT INTO t VALUES ('it\'s');", true));
+        Check("terminal: un «don't» en un comentario no la deja abierta",
+            SqlScriptSplitter.Completa("-- don't panic\nSELECT 1;") && SqlScriptSplitter.Completa("SELECT 1; -- y no olvides el 'commit"));
+        Check("terminal: /* it's */ tampoco", SqlScriptSplitter.Completa("SELECT /* it's */ 1;"));
+        Check("terminal: sigue esperando si falta el «;», la comilla o el $$",
+            !SqlScriptSplitter.Completa("SELECT 1") && !SqlScriptSplitter.Completa("SELECT 'a;") &&
+            !SqlScriptSplitter.Completa("CREATE FUNCTION f() RETURNS int AS $$ BEGIN RETURN 1;") &&
+            !SqlScriptSplitter.Completa("SELECT 1; /* sin cerrar;"));
+        Check("terminal: un trigger de SQLite espera hasta su END;",
+            !SqlScriptSplitter.Completa("CREATE TRIGGER tr AFTER INSERT ON t BEGIN\n  UPDATE t SET b = 1;") &&
+            SqlScriptSplitter.Completa("CREATE TRIGGER tr AFTER INSERT ON t BEGIN\n  UPDATE t SET b = 1;\nEND;"));
+        Check("terminal: solo comentarios cuenta como completa (no hay nada que esperar)", SqlScriptSplitter.Completa("-- nada"));
         var eStr = SqlScriptSplitter.Split(@"SELECT E'a\'; b'; SELECT 2;");
         Check("PostgreSQL E'…': la barra escapa", eStr.Count == 2, string.Join(" | ", eStr));
         var normal = SqlScriptSplitter.Split("SELECT 'a;b'; SELECT 'x''y;'; CREATE FUNCTION f() RETURNS int AS $$ BEGIN RETURN 1; END $$ LANGUAGE plpgsql;");
@@ -103,6 +122,22 @@ public static partial class Pruebas
         var delimComillas = SQLQuest.Services.MotorMySql.Dividir("DELIMITER //\nCREATE PROCEDURE p() BEGIN SELECT 'http://x//y'; SELECT \"a//b\"; -- fin // no\n SELECT 1; END //\nDELIMITER ;\nSELECT 2;");
         Check("MySQL DELIMITER //: no corta dentro de textos ni comentarios", delimComillas.Count == 2 && delimComillas[0].Contains("'http://x//y'") && delimComillas[0].TrimEnd().EndsWith("END"),
             string.Join(" | ", delimComillas));
+
+        Seccion("Transacción abierta al terminar la misión (SQLite)");
+        using (var tx = new MotorSql())
+        {
+            tx.EjecutarSetup("CREATE TABLE c(id INTEGER PRIMARY KEY, s INT); INSERT INTO c VALUES (1, 10);");
+            tx.EjecutarJugador("SAVEPOINT a; UPDATE c SET s = 0;", out _);
+            Check("SAVEPOINT sin BEGIN abre una transacción (antes se podía terminar sin confirmar)", tx.TransaccionAbierta);
+            tx.EjecutarJugador("RELEASE a;", out _);
+            Check("RELEASE del savepoint exterior la confirma", !tx.TransaccionAbierta);
+            tx.EjecutarJugador("BEGIN; UPDATE c SET s = 5;", out _);
+            Check("BEGIN … sin COMMIT sigue abierta", tx.TransaccionAbierta);
+            tx.EjecutarJugador("COMMIT;", out _);
+            Check("tras COMMIT ya no", !tx.TransaccionAbierta);
+            tx.EjecutarJugador("BEGIN; ROLLBACK;", out _);
+            Check("BEGIN; ROLLBACK la cierra", !tx.TransaccionAbierta);
+        }
 
         Seccion("Traductor SQL de Nexo (SQLite → PostgreSQL/MySQL)");
         var tr = TraductorSql.Traducir("CREATE TABLE notas (id INTEGER PRIMARY KEY AUTOINCREMENT, t TEXT, v REAL); INSERT INTO notas(t, v) VALUES ('Cuenta REAL; PRAGMA x;', 1.5);", ProyectoNexo.Postgres);
@@ -141,5 +176,12 @@ public static partial class Pruebas
         srv.Stop();
         Check($"si Redis corta a mitad de respuesta, error en vez de bucle infinito ({sw.ElapsedMilliseconds} ms)",
             termino && error is IOException, error?.ToString() ?? "sin error / colgado");
+
+        var emu = new RedisEmulador();
+        string? errSet = null;
+        try { emu.Ejecutar("SET", "prueba:ex", "v", "EX"); } catch (RedisError e) { errSet = e.Message; } catch (Exception e) { errSet = "NO RedisError: " + e.GetType().Name; }
+        Check("emulador: «SET k v EX» sin segundos da «syntax error» (no «conexión perdida»)", errSet == "ERR syntax error", errSet ?? "sin error");
+        Check("emulador: «SET k v EX 60» sigue funcionando", emu.Ejecutar("SET", "prueba:ex", "v", "EX", "60") as string == "OK");
+        emu.Ejecutar("DEL", "prueba:ex");
     }
 }

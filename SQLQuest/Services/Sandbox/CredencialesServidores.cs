@@ -103,6 +103,18 @@ public static class CredencialesServidores
         Pendiente = false;
     }
 
+    /// <summary>
+    /// Usa la contraseña con la que se crearon los contenedores Docker existentes (de otra instalación o de antes
+    /// de borrar la configuración): solo se aplica al crearlos, así que es la única que aceptan.
+    /// </summary>
+    public static void Adoptar(string clave)
+    {
+        if (Validar(clave, permitirHeredada: true) is { } error) throw new ArgumentException(error, nameof(clave));
+        Guardar(clave);
+        SandboxManager.Clave = clave;
+        Pendiente = false;
+    }
+
     private static void Guardar(string clave)
     {
         Directory.CreateDirectory(Carpeta);

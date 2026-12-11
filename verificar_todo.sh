@@ -42,8 +42,14 @@ python3 -I verificar_misiones.py >"$LOG/py.txt" 2>&1; c=$?
 tail -3 "$LOG/py.txt"; resultado "verificar_misiones.py" $c
 
 paso "2 · Pruebas de Nexo y del juego"
-if [ "$MODO" != rapido ] && abierto 55432; then export NEXO_PG="postgres://sqlquest:sqlquest@127.0.0.1:55432/sqlquest_lab"; fi
-if [ "$MODO" != rapido ] && abierto 53306; then export NEXO_MYSQL="mysql://sqlquest:sqlquest@127.0.0.1:53306/sqlquest_lab"; fi
+# Desde la 6.5 cada instalación elige su contraseña (servidores.json); «sqlquest» solo vale en las anteriores.
+# SQLQUEST_CLAVE la fuerza a mano.
+CLAVE="${SQLQUEST_CLAVE:-$(python3 -I -c 'import json,os,sys
+p=os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),"SQLQuest","servidores.json")
+try: print(json.load(open(p))["Clave"])
+except Exception: print("sqlquest")' 2>/dev/null || echo sqlquest)}"
+if [ "$MODO" != rapido ] && abierto 55432; then export NEXO_PG="postgres://sqlquest:$CLAVE@127.0.0.1:55432/sqlquest_lab"; fi
+if [ "$MODO" != rapido ] && abierto 53306; then export NEXO_MYSQL="mysql://sqlquest:$CLAVE@127.0.0.1:53306/sqlquest_lab"; fi
 dotnet Nexo.Pruebas/bin/Debug/net10.0/Nexo.Pruebas.dll test >"$LOG/nexo.txt" 2>&1; c=$?
 grep -E '✗|omitido|Resultado' "$LOG/nexo.txt" | head -20; resultado "Nexo.Pruebas" $c
 

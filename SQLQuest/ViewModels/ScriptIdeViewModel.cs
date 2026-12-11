@@ -212,12 +212,15 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
         AbrirCommand = new RelayCommand(p => { if (p is ArchivoNodoVm n && !n.EsCarpeta) Abrir(n.Ruta); });
         CerrarPestanaCommand = new RelayCommand(p => { if (p is PestanaArchivoVm t) Cerrar(t); });
         ActivarPestanaCommand = new RelayCommand(p => { if (p is PestanaArchivoVm t) Activar(t); });
+        // no mientras el programa corre: Restaurar borra la carpeta del proyecto y recrea banco.db, y el programa
+        // (en segundo plano) seguía leyendo y escribiendo en ella → errores de E/S y objetivos sobre el proyecto ya borrado
         RestaurarCommand = new RelayCommand(() =>
         {
+            if (_ejecutando) return;
             if (EsLaboratorio && !Confirmar(ref _confirmarProyecto, "«Empezar de cero» borra TODOS los archivos de tu proyecto del laboratorio")) return;
             RestaurarProyecto();
             Linea(EsLaboratorio ? "🧪 Proyecto del laboratorio vuelto al ejemplo inicial." : "Proyecto restaurado a su estado inicial.", "info");
-        });
+        }, () => !_ejecutando);
         RestablecerBdCommand = new RelayCommand(() =>
         {
             if (EsLaboratorio && !Confirmar(ref _confirmarBd, "«Vaciar BD» borra las tablas y los datos de tu laboratorio")) return;
@@ -1204,12 +1207,23 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
             RangoNuevo = rangoNuevo,
             SubioDeRango = rangoAntes != rangoNuevo
         };
-        // unos segundos para ver a la oficina terminar y al director felicitar
-        // solo si el jugador sigue en esta pantalla (si se fue a la Guía o al menú, no se le cambia la pantalla)
-        DispatcherTimer.RunOnce(() =>
-        {
-            if (ReferenceEquals(_main.PaginaActual, this)) _main.MostrarResultado(sesion);
-        }, TimeSpan.FromSeconds(3));
+        _ = MostrarResultadoTrasOficina(sesion);
+    }
+
+    /// <summary>La vista la rellena: espera a que la oficina termine de animar (null si no hay oficina en pantalla).</summary>
+    public Func<Task>? EsperarOficina { get; set; }
+
+    /// <summary>
+    /// Pasa a los resultados cuando la oficina termina de animar y tras unos segundos para ver al director felicitar
+    /// (antes eran 3 s fijos y la animación quedaba cortada). Solo si el jugador sigue en esta pantalla: si se fue a
+    /// la Guía o al menú, no se le cambia la pantalla.
+    /// </summary>
+    private async Task MostrarResultadoTrasOficina(GameSession sesion)
+    {
+        if (EsperarOficina is { } esperar)
+            await Task.WhenAny(esperar(), Task.Delay(TimeSpan.FromMinutes(2))); // tope por si se deja en pausa
+        await Task.Delay(TimeSpan.FromSeconds(2.5));
+        if (ReferenceEquals(_main.PaginaActual, this)) _main.MostrarResultado(sesion);
     }
 
     // ------------------------------------------------------------------
@@ -1408,6 +1422,7 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
         EjecutarCommand.RaiseCanExecuteChanged();
         DetenerCommand.RaiseCanExecuteChanged();
         RestablecerBdCommand.RaiseCanExecuteChanged();
+        RestaurarCommand.RaiseCanExecuteChanged();
         EnviarForjaCommand.RaiseCanExecuteChanged();
     }
 }

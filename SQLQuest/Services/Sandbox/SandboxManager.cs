@@ -248,7 +248,7 @@ public static class SandboxManager
             {
                 await ServidoresIncluidos.ArrancarAsync(s, p, ct);
                 p($"{s.Nombre}: esperando a que el servidor acepte conexiones…", "info", 0.6);
-                if (!await EsperarListoAsync(s, ct)) throw new TimeoutException("el servidor no respondió a tiempo");
+                await EsperarOAdoptarClaveAsync(s, p, ct);
                 if (s.Clave == "postgres") await AsegurarRolAppAsync();
                 s.Estado = EstadoServicio.Listo;
                 s.Detalle = $"{Host}:{s.PuertoHost} (incluido)";
@@ -305,8 +305,7 @@ public static class SandboxManager
             }
 
             p($"{s.Nombre}: esperando a que el servidor acepte conexiones…", "info", 0.5);
-            var listo = await EsperarListoAsync(s, ct);
-            if (!listo) throw new TimeoutException("el servidor no respondió a tiempo");
+            await EsperarOAdoptarClaveAsync(s, p, ct);
             if (s.Clave == "postgres") await AsegurarRolAppAsync();
             s.Estado = EstadoServicio.Listo;
             s.Detalle = $"{Host}:{s.PuertoHost}";
@@ -340,6 +339,8 @@ public static class SandboxManager
                     CREATE ROLE {{UsuarioApp}} LOGIN PASSWORD '{{Clave}}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
                   END IF;
                 END $rol$;
+                -- si el rol ya existía (contenedor de otra instalación) se queda con la contraseña de esta
+                ALTER ROLE {{UsuarioApp}} PASSWORD '{{Clave}}';
                 GRANT CONNECT, CREATE, TEMPORARY ON DATABASE {{BaseLab}} TO {{UsuarioApp}};
                 DO $esq$
                 DECLARE e text;
@@ -368,7 +369,53 @@ public static class SandboxManager
         try { MySqlConnector.MySqlConnection.ClearAllPools(); } catch { /* sin pools */ }
     }
 
-    private static async Task<bool> EsperarListoAsync(ServicioSandbox s, CancellationToken ct)
+    private enum Espera { Listo, NoResponde, ClaveIncorrecta }
+
+    private static async Task<bool> EsperarListoAsync(ServicioSandbox s, CancellationToken ct) => await EsperarAsync(s, ct) == Espera.Listo;
+
+    /// <summary>
+    /// Espera a que el servidor responda. Si rechaza la contraseña: con Docker, el contenedor se creó en otra
+    /// instalación (o tras borrar la configuración) con otra clave, que solo se aplica al crearlo; se adopta la suya,
+    /// que «docker inspect» enseña a quien tenga acceso a Docker. Antes se esperaban 60–120 s y el aviso era un
+    /// engañoso «no respondió a tiempo».
+    /// </summary>
+    private static async Task EsperarOAdoptarClaveAsync(ServicioSandbox s, Action<string, string, double> p, CancellationToken ct)
+    {
+        var r = await EsperarAsync(s, ct);
+        if (r == Espera.ClaveIncorrecta && !UsaIncluidos && await ClaveDelContenedorAsync(s, ct) is { } suya && suya != Clave)
+        {
+            if (CredencialesServidores.Validar(suya, permitirHeredada: true) is null)
+            {
+                CredencialesServidores.Adoptar(suya);
+                p($"{s.Nombre}: el contenedor {s.Contenedor} se creó con otra contraseña; el juego usa ahora la suya (guardada en servidores.json).", "pista", 0.7);
+                r = await EsperarAsync(s, ct);
+            }
+        }
+        switch (r)
+        {
+            case Espera.NoResponde: throw new TimeoutException("el servidor no respondió a tiempo");
+            case Espera.ClaveIncorrecta:
+                throw new InvalidOperationException(UsaIncluidos
+                    ? "el servidor rechaza la contraseña guardada en servidores.json (sus datos se crearon con otra). En ⚙ Entorno usa «Recrear» para empezarlo de cero"
+                    : $"el contenedor {s.Contenedor} rechaza la contraseña del juego (se creó con otra). En ⚙ Entorno usa «Recrear» para crearlo de nuevo");
+        }
+    }
+
+    /// <summary>Contraseña con la que se creó el contenedor (su variable de entorno), o null.</summary>
+    private static async Task<string?> ClaveDelContenedorAsync(ServicioSandbox s, CancellationToken ct)
+    {
+        var variable = s.Clave == "mysql" ? "MYSQL_ROOT_PASSWORD=" : "POSTGRES_PASSWORD=";
+        var (c, salida, _) = await DockerAsync(new[] { "inspect", "-f", "{{range .Config.Env}}{{println .}}{{end}}", s.Contenedor }, 8000, ct);
+        if (c != 0) return null;
+        return salida.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith(variable, StringComparison.Ordinal))?[variable.Length..];
+    }
+
+    /// <summary>El servidor respondió pero no acepta usuario y contraseña (PostgreSQL 28P01/28000, MySQL 1045).</summary>
+    private static bool EsClaveIncorrecta(Exception ex) =>
+        ex is Npgsql.PostgresException { SqlState: "28P01" or "28000" } ||
+        ex is MySqlConnector.MySqlException { ErrorCode: MySqlConnector.MySqlErrorCode.AccessDenied };
+
+    private static async Task<Espera> EsperarAsync(ServicioSandbox s, CancellationToken ct)
     {
         LimpiarPools();
         var limite = DateTime.UtcNow.AddSeconds(s.Clave == "mysql" ? 120 : 60);
@@ -389,7 +436,7 @@ public static class SandboxManager
                             // ida y vuelta real: tras un reinicio el servidor acepta TCP pero puede estar en recuperación
                             await using var cmd = new Npgsql.NpgsqlCommand("SELECT 1", c);
                             await cmd.ExecuteScalarAsync(ct);
-                            return true;
+                            return Espera.Listo;
                         }
                         case "mysql":
                         {
@@ -398,14 +445,19 @@ public static class SandboxManager
                             await c.OpenAsync(ct);
                             await using var cmd = new MySqlConnector.MySqlCommand("SELECT 1", c);
                             await cmd.ExecuteScalarAsync(ct);
-                            return true;
+                            return Espera.Listo;
                         }
                         default:
                         {
                             using var r = new Redis.RedisRespClient(Host, s.PuertoHost);
-                            return r.Ejecutar("PING") as string == "PONG";
+                            if (r.Ejecutar("PING") as string == "PONG") return Espera.Listo;
+                            break;
                         }
                     }
+                }
+                catch (Exception ex) when (EsClaveIncorrecta(ex))
+                {
+                    return Espera.ClaveIncorrecta; // responde, pero con otra clave: esperar no lo arregla
                 }
                 catch
                 {
@@ -414,7 +466,7 @@ public static class SandboxManager
             }
             await Task.Delay(1000, ct);
         }
-        return false;
+        return Espera.NoResponde;
     }
 
     private static bool PuertoAbierto(int puerto)
@@ -467,7 +519,7 @@ public static class SandboxManager
         {
             await ServidoresIncluidos.DetenerAsync(s);
             LimpiarPools();
-            try { var d = Path.Combine(ServidoresIncluidos.Datos, s.Clave); if (Directory.Exists(d)) Directory.Delete(d, true); } catch { }
+            await ServidoresIncluidos.BorrarDatosAsync(s); // si no se puede, lanza y avisa sin haber tocado los datos
             await PrepararServicioAsync(s, p);
             return;
         }

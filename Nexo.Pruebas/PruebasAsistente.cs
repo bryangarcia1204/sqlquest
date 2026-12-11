@@ -138,7 +138,119 @@ public static partial class Pruebas
             var d = Asistente().Diagnosticar("let x: int = \"hola\";\nprint(x);\n");
             Check("el linter sigue avisando de un tipo anotado incompatible", d.Any(z => z.Mensaje.Contains("se declara como int")));
         }
+        TiposYClasesPruebas();
         AutocompletadoPruebas();
+    }
+
+    /// <summary>Errores y avisos del linter (sin sugerencias).</summary>
+    private static List<Diagnostico> Problemas(string codigo) =>
+        Asistente().Diagnosticar(codigo).Where(d => d.Gravedad is Gravedad.Error or Gravedad.Aviso).ToList();
+
+    /// <summary>
+    /// El linter y el intérprete deben estar de acuerdo: avisa (con ese texto) exactamente cuando ejecutar daría error,
+    /// y calla cuando el programa funciona.
+    /// </summary>
+    private static void TiposYClasesPruebas()
+    {
+        Seccion("Asistente de Nexo: tipos en clases, ámbitos, llamadas y return (de acuerdo con el intérprete)");
+        void Falla(string que, string codigo, string mensaje)
+        {
+            var p = Problemas(codigo);
+            var r = Correr(codigo);
+            Check(que, !r.Exito && p.Any(d => d.Mensaje.Contains(mensaje)),
+                $"ejecución: {(r.Exito ? "sin error" : r.Errores[0].Mensaje)} · linter: {string.Join(" | ", p.Select(d => d.Mensaje))}");
+        }
+        void Vale(string que, string codigo)
+        {
+            var p = Problemas(codigo);
+            var r = Correr(codigo);
+            Check(que, r.Exito && p.Count == 0,
+                $"ejecución: {(r.Exito ? "bien" : r.Errores[0].Mensaje)} · linter: {string.Join(" | ", p.Select(d => d.Mensaje))}");
+        }
+
+        // tipos internos como anotación (antes: «Tipo desconocido «Conexion»» al ejecutar)
+        Vale("let c: Conexion = db.conectar(…) y fn f(c: Conexion) funcionan",
+            "use db;\nfn contar(c: Conexion) -> int { return c.valor(\"SELECT 1\"); }\nlet c: Conexion = db.conectar(\"sqlite://:memory:\");\n" +
+            "let s: Sentencia = c.preparar(\"SELECT 1\");\nprint(contar(c), s);\n");
+        Vale("campo de clase con tipo Conexion",
+            "use db;\nclass Repo {\n  con: Conexion;\n  fn __init(self, con: Conexion) { self.con = con; }\n  fn n(self) { return self.con.valor(\"SELECT 1\"); }\n}\nprint(Repo(db.conectar(\"sqlite://:memory:\")).n());\n");
+        Falla("let c: Conexion = 5", "use db;\nlet c: Conexion = 5;\nprint(c);\n", "se declara como Conexion pero le das un int");
+        Falla("una Sentencia no es una Conexion", "use db;\nlet c = db.conectar(\"sqlite://:memory:\");\nlet s: Conexion = c.preparar(\"SELECT 1\");\nprint(s);\n",
+            "le das un Sentencia");
+        Falla("pasar un texto a un parámetro Conexion", "use db;\nfn contar(c: Conexion) { return 1; }\nprint(contar(\"sqlite://x\"));\n",
+            "es Conexion, pero le pasas un str");
+        Falla("tipo que no existe", "let x: Cosa = 5;\nprint(x);\n", "Tipo desconocido «Cosa»");
+
+        // campos de clase con tipo
+        Falla("campo int con valor inicial str", "class Cuenta {\n  saldo: int = \"hola\";\n}\nprint(Cuenta().saldo);\n", "su valor inicial es un str");
+        Falla("self.campo = otro tipo", "class Cuenta {\n  saldo: float = 0;\n  fn romper(self) { self.saldo = \"mucho\"; }\n}\nCuenta().romper();\n",
+            "El campo «saldo» de Cuenta es float: no se le puede asignar un str");
+        Falla("obj.campo = otro tipo", "class Cuenta {\n  saldo: float = 0;\n}\nlet c = Cuenta();\nc.saldo = \"mucho\";\n", "no se le puede asignar un str");
+        Falla("campo de tipo clase recibe int", "class Cliente {}\nclass Cuenta {\n  titular: Cliente? = null;\n}\nlet c = Cuenta();\nc.titular = 5;\n",
+            "es Cliente?: no se le puede asignar un int");
+        Falla("campo priv desde fuera", "class Cuenta {\n  priv pin: str = \"0000\";\n}\nprint(Cuenta().pin);\n", "es privado (priv)");
+        Falla("constante de clase", "class C {\n  const MAX = 3;\n}\nC.MAX = 4;\n", "«C.MAX» es una constante");
+        Falla("método mal escrito", "class Cuenta {\n  fn depositar(self, m) {}\n}\nlet c = Cuenta();\nc.depositr(5);\n", "¿Quisiste decir «depositar»?");
+        Falla("constructor con argumento de otro tipo", "class Cuenta {\n  saldo: float = 0;\n  fn __init(self, saldo: float) { self.saldo = saldo; }\n}\nprint(Cuenta(\"mucho\"));\n",
+            "El parámetro «saldo» de Cuenta() es float, pero le pasas un str");
+        Falla("clase sin __init con argumentos", "class C {}\nprint(C(1));\n", "no define __init");
+        Falla("objeto de otra clase", "class A {}\nclass B {}\nlet x: A = B();\nprint(x);\n", "se declara como A pero le das un B");
+
+        // ámbitos: lo de dentro de una clase o un bloque no es global
+        Falla("un static de clase no es una variable global", "class Cuenta {\n  static total = 0;\n}\nprint(total);\n", "«total» no está declarada");
+        Falla("un método no es una función global", "class Cuenta {\n  fn depositar(self, m) { return m; }\n}\nprint(depositar(5));\n", "«depositar» no está declarada");
+        Falla("un let dentro de un if no existe fuera", "if true { let x = 1; }\nprint(x);\n", "«x» no está declarada");
+        Vale("const de clase y variable global con el mismo nombre", "class Cuenta {\n  const LIMITE = 5;\n}\nlet LIMITE = 3;\nLIMITE = 4;\nprint(LIMITE);\n");
+        Vale("parámetros con el mismo nombre y distinto tipo en dos funciones",
+            "fn a(v: int) -> int { return v + 1; }\nfn b(v: str) -> str { return v.mayus(); }\nprint(a(1), b(\"x\"));\n");
+
+        // variables, llamadas y return
+        Falla("reasignar una variable con tipo", "let edad: int = 30;\nedad = \"treinta\";\nprint(edad);\n", "«edad» es int: no se le puede asignar un str");
+        Falla("n /= 2 con n: int (la división da float)", "let n: int = 4;\nn /= 2;\nprint(n);\n", "no se le puede asignar un float");
+        Falla("null en un tipo sin «?»", "let x: int = null;\nprint(x);\n", "no admite null");
+        Falla("argumento de otro tipo", "fn doble(x: int) -> int { return x * 2; }\nprint(doble(\"a\"));\n", "es int, pero le pasas un str");
+        Falla("falta un argumento", "fn f(a: int, b: int) { return a + b; }\nprint(f(1));\n", "Falta el argumento «b»");
+        Falla("argumentos de más", "fn f(a) { return a; }\nprint(f(1, 2));\n", "recibe 1 argumento, pero le pasas 2");
+        Falla("argumento con nombre que no existe", "fn f(a = 1) { return a; }\nprint(f(b=2));\n", "no tiene ningún parámetro llamado «b»");
+        Falla("return de otro tipo", "fn nombre() -> int { return \"Ana\"; }\nprint(nombre());\n", "debe devolver int, pero aquí devuelve un str");
+        Falla("return sin valor en «-> int»", "fn f() -> int { return; }\nprint(f());\n", "return sin valor");
+        Falla("«-> void» que devuelve algo", "fn f() -> void { return 5; }\nf();\n", "no puede devolver un valor");
+
+        // código correcto que no debe dar avisos
+        Vale("herencia: variable del padre con un hijo que tiene más métodos",
+            "class A {\n  fn f(self) { return 1; }\n}\nclass B extends A {\n  fn g(self) { return 2; }\n}\nlet x: A = B();\nprint(x.f(), x.g());\n");
+        Vale("interfaz como tipo", "interface Repo {\n  fn buscar(self, id);\n}\nclass Mem implements Repo {\n  datos: dict = {};\n  fn buscar(self, id) { return self.datos.obtener(id); }\n}\n" +
+            "let r: Repo = Mem();\nprint(r.buscar(1));\n");
+        Vale("error propio con super.__init", "class SaldoInsuficiente extends Error {\n  fn __init(self, falta) {\n    super.__init(f\"faltan {falta}\");\n    self.falta = falta;\n  }\n}\n" +
+            "try { throw SaldoInsuficiente(30); } catch SaldoInsuficiente as e { print(e.mensaje, e.falta); }\n");
+        Vale("argumentos con nombre, por defecto y variádicos",
+            "fn saludar(nombre: str = \"mundo\", signo = \"!\") -> str {\n  return f\"Hola {nombre}{signo}\";\n}\nfn sumar(...numeros) { return suma(numeros); }\n" +
+            "print(saludar(), saludar(\"Ana\"), saludar(signo=\"?\", nombre=\"Eva\"), sumar(1, 2, 3));\n");
+        Vale("asignaciones compuestas y tipos con «?»",
+            "let n: int = 0;\nn += 1;\nlet f: float = 0;\nf += 1;\nlet s: str? = null;\ns = \"x\";\nfn g() -> int? { return null; }\nfn h() -> void { return; }\nprint(n, f, s, g(), h());\n");
+        Vale("métodos, self, super, static y const de clase",
+            "class Cuenta {\n  saldo: float = 0;\n  static total: int = 0;\n  const BANCO = \"Nexo\";\n  fn __init(self, saldo: float) { self.saldo = saldo; Cuenta.total += 1; }\n" +
+            "  fn depositar(self, monto: float) -> void { self.saldo += monto; }\n  static fn crear() -> Cuenta { return Cuenta(0); }\n}\n" +
+            "class Ahorro extends Cuenta {\n  fn depositar(self, monto: float) -> void { super.depositar(monto * 1.01); }\n}\n" +
+            "let c = Cuenta.crear();\nc.depositar(5);\nlet a = Ahorro(10);\na.depositar(1);\nprint(c.saldo, a.saldo, Cuenta.total, Cuenta.BANCO);\n");
+        Vale("campo cuyo tipo es una clase definida más abajo",
+            "class Banco {\n  titular: Cliente? = null;\n  fn poner(self, c: Cliente) { self.titular = c; }\n}\nclass Cliente {\n  nombre: str = \"\";\n}\nlet b = Banco();\nb.poner(Cliente());\nprint(b.titular.nombre);\n");
+        Vale("función local que usa una variable de fuera (closure)",
+            "fn contador() {\n  let n = 0;\n  fn sumar() { n += 1; return n; }\n  return sumar;\n}\nlet c = contador();\nprint(c(), c());\n");
+        Vale("match con bloques y fn anónimas que devuelven diccionarios",
+            "fn clasificar(x: int) -> str {\n  let r = match true {\n    x > 10 => \"alto\",\n    x > 5 => { let y = x * 2; print(y); }\n    _ => \"bajo\",\n  };\n  return \"alto\" if x > 10 else \"bajo\";\n}\n" +
+            "let l = [1, 2, 3].mapear(fn(v) => {\"v\": v});\nlet dobles = [1, 2].mapear(fn(v) { return v * 2; });\nprint(clasificar(3), l, dobles);\n");
+        Vale("modelo del ORM con su propia clase como tipo",
+            "use db;\nuse orm.{Modelo, Campo};\nuse orm;\nclass Cliente extends Modelo {\n  static tabla = \"clientes\";\n  static campos = {\"nombre\": Campo.texto(nulo=false)};\n}\n" +
+            "orm.usar(db.conectar(\"sqlite://:memory:\"));\norm.migrar([Cliente]);\nlet ana: Cliente = Cliente.crear({\"nombre\": \"Ana\"});\nlet x: Cliente? = Cliente.buscar(1);\n" +
+            "ana.nombre = \"Ana B\";\nana.guardar();\nprint(x.nombre, Cliente.todos().longitud());\n");
+
+        // ayudas del editor
+        const string cuenta = "class Cuenta {\n  priv saldo: float = 0;\n}\nlet c: Conexion = null;\n";
+        Check("hover del campo en el cuerpo de la clase: su tipo", Firma(TokenEn(cuenta, "saldo")) == "priv Cuenta.saldo: float", Firma(TokenEn(cuenta, "saldo")));
+        Check("hover del tipo Conexion en una anotación", TokenEn(cuenta, "Conexion")?.Descripcion?.Contains("Conexi") == true, Firma(TokenEn(cuenta, "Conexion")));
+        Check("autocompletado: parámetros de la función en la que está el cursor",
+            Asistente().Sugerir("fn f(valor_total: int) {\n  print(valor_t", "fn f(valor_total: int) {\n  print(valor_t".Length) == "otal");
     }
 
     /// <summary>Opciones de autocompletado con el cursor al final del texto.</summary>

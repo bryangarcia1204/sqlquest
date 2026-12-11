@@ -17,10 +17,24 @@ public static class SqlScriptSplitter
     /// <param name="barraEscapa">true en MySQL, donde «\'» escapa la comilla dentro de un texto. En PostgreSQL y
     /// SQLite la barra es un carácter normal ('C:\dir\' termina en la comilla), salvo en los textos E'…' de PostgreSQL.
     /// En MySQL además «#» abre un comentario de línea y no existen los textos $$…$$.</param>
-    public static List<string> Split(string? sql, bool barraEscapa = false)
+    public static List<string> Split(string? sql, bool barraEscapa = false) => Dividir(sql, barraEscapa, out _);
+
+    /// <summary>
+    /// La terminal puede enviar ya lo escrito: termina en «;» fuera de cadenas, comentarios de bloque, textos $$…$$ y
+    /// cuerpos BEGIN…END de un trigger. Usa el mismo análisis que <see cref="Split"/>: antes la terminal contaba las
+    /// comillas a mano y se quedaba esperando para siempre con <c>'it\'s'</c> en MySQL o un «don't» en un comentario.
+    /// </summary>
+    public static bool Completa(string? sql, bool barraEscapa = false)
+    {
+        Dividir(sql, barraEscapa, out var abierto);
+        return !abierto;
+    }
+
+    private static List<string> Dividir(string? sql, bool barraEscapa, out bool abierto)
     {
         var mysql = barraEscapa;
         var result = new List<string>();
+        abierto = false;
         if (string.IsNullOrWhiteSpace(sql)) return result;
 
         var current = new StringBuilder();
@@ -206,7 +220,11 @@ public static class SqlScriptSplitter
             current.Append(c);
         }
 
+        // sigue abierto si se acaba dentro de algo, o si tras el último «;» queda código (no solo comentarios)
+        var antes = result.Count;
         AddIfCode(result, current, mysql);
+        abierto = single || doubleQuoted || backtick || bracket || blockCommentDepth > 0 || dollarTag is not null
+                  || profundidad > 0 || result.Count > antes;
         return result;
     }
 
@@ -233,7 +251,10 @@ public static class SqlScriptSplitter
                 visible = newline >= 0 ? trimmed[(newline + 1)..] : string.Empty;
                 continue;
             }
-            if (trimmed.StartsWith("/*", StringComparison.Ordinal))
+            // En MySQL «/*!40014 SET FOREIGN_KEY_CHECKS=0 */» es código que el servidor SÍ ejecuta (comentario
+            // ejecutable de mysqldump). Descartarlo hacía fallar la restauración de un volcado: el DROP TABLE de una
+            // tabla con claves ajenas daba el error 3730 y los TIMESTAMP se desplazaban según la zona horaria.
+            if (trimmed.StartsWith("/*", StringComparison.Ordinal) && !(mysql && trimmed.StartsWith("/*!", StringComparison.Ordinal)))
             {
                 var end = trimmed.IndexOf("*/", StringComparison.Ordinal);
                 visible = end >= 0 ? trimmed[(end + 2)..] : string.Empty;

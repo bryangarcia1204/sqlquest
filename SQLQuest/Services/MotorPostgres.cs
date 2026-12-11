@@ -21,6 +21,9 @@ public sealed class MotorPostgres : IMotorSql
     public string Dialecto => Dialectos.Postgres;
     public string? RutaArchivo => null;
     public bool TransaccionAbierta => _transaccionAbierta;
+    public bool LecturasEnPausa => _transaccionAbierta && _soloControl;
+    /// <summary>En la transacción abierta el jugador solo ha dado órdenes de control (ver <see cref="IMotorSql.LecturasEnPausa"/>).</summary>
+    private bool _soloControl;
 
     public MotorPostgres(string connectionString)
     {
@@ -68,6 +71,7 @@ public sealed class MotorPostgres : IMotorSql
             try
             {
                 var (resultado, cambios) = EjecutarUna(sentencia);
+                AnotarSentenciaJugador(sentencia);
                 if (resultado is not null)
                 {
                     consultas.Add(resultado);
@@ -84,8 +88,12 @@ public sealed class MotorPostgres : IMotorSql
                     lineas.Add(new LineaSalida("OK — comando PostgreSQL ejecutado.", "exito"));
                 }
             }
-            catch (Exception ex) when (ex is NpgsqlException || ex is InvalidOperationException || ex is ArgumentException)
+            // también los errores al leer los valores (como en MotorMySql): SELECT 'NaN'::numeric o factorial(30)
+            // no caben en un decimal de .NET y Npgsql lanza InvalidCastException/OverflowException al convertirlos
+            catch (Exception ex) when (ex is NpgsqlException or InvalidOperationException or ArgumentException or InvalidCastException
+                                           or FormatException or OverflowException or System.IO.IOException)
             {
+                AnotarSentenciaJugador(sentencia);
                 lineas.Add(new LineaSalida("ERROR PostgreSQL: " + MensajeAmigable(ex.Message), "error"));
                 lineas.Add(new LineaSalida("La ejecución se detuvo. Corrige el SQL y reinicia el escenario para descartar cambios parciales.", "info"));
                 return lineas;
@@ -101,8 +109,14 @@ public sealed class MotorPostgres : IMotorSql
             EjecutarUna(sentencia);
     }
 
+    /// <summary>
+    /// Lectura interna del juego (paneles, oficina, objetivos). Dentro de la transacción del jugador va en un SAVEPOINT:
+    /// en PostgreSQL un error (tabla sin permiso, política RLS…) aborta la transacción entera, y el jugador
+    /// perdería su trabajo por una consulta que ni siquiera escribió.
+    /// </summary>
     public ResultadoConsulta? Consultar(string sql)
     {
+        var protegida = _transaccionAbierta && Interna("SAVEPOINT sqlquest_lectura");
         try
         {
             ResultadoConsulta? ultima = null;
@@ -111,12 +125,36 @@ public sealed class MotorPostgres : IMotorSql
                 var (resultado, _) = EjecutarUna(sentencia);
                 if (resultado is not null) ultima = resultado;
             }
+            if (protegida) Interna("RELEASE SAVEPOINT sqlquest_lectura");
             return ultima;
         }
         catch
         {
+            if (protegida && Interna("ROLLBACK TO SAVEPOINT sqlquest_lectura")) Interna("RELEASE SAVEPOINT sqlquest_lectura");
             return null;
         }
+    }
+
+    /// <summary>Orden interna sin resultado; false si falla (p. ej. la transacción ya estaba abortada).</summary>
+    private bool Interna(string sql)
+    {
+        try
+        {
+            using var command = _conexion.CreateCommand();
+            command.CommandText = sql;
+            command.ExecuteNonQuery();
+            return true;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>Tras cada sentencia del jugador: ¿sigue sin haber leído ni cambiado datos en su transacción?</summary>
+    private void AnotarSentenciaJugador(string sentencia)
+    {
+        var c = Cabecera(sentencia).ToUpperInvariant();
+        if (!_transaccionAbierta) _soloControl = false;
+        else if (ControlTransaccion.Abre(c)) _soloControl = true;
+        else if (!ControlTransaccion.SoloControl(c)) _soloControl = false;
     }
 
     public List<string> NombresTablas()
@@ -192,8 +230,9 @@ public sealed class MotorPostgres : IMotorSql
     private void ActualizarTransaccion(string header)
     {
         var c = header.Trim().ToUpperInvariant();
-        if (c.StartsWith("BEGIN", StringComparison.Ordinal)) _transaccionAbierta = true;
-        else if (c.StartsWith("COMMIT", StringComparison.Ordinal) || c.StartsWith("END", StringComparison.Ordinal)) _transaccionAbierta = false;
+        if (ControlTransaccion.Abre(c)) _transaccionAbierta = true;
+        else if (c.StartsWith("COMMIT", StringComparison.Ordinal) || c.StartsWith("END", StringComparison.Ordinal) ||
+                 c.StartsWith("ABORT", StringComparison.Ordinal)) _transaccionAbierta = false;
         else if (c.StartsWith("ROLLBACK", StringComparison.Ordinal) && !c.Contains(" TO ", StringComparison.Ordinal)) _transaccionAbierta = false;
     }
 

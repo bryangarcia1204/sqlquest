@@ -8,9 +8,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>SQLQuest</RootNamespace>
     <AssemblyName>SQLQuest</AssemblyName>
-    <Version>6.5.0</Version>
-    <AssemblyVersion>6.4.0.0</AssemblyVersion>
-    <FileVersion>6.4.0.0</FileVersion>
+    <Version>6.5.1</Version>
+    <!-- AssemblyVersion y FileVersion salen de <Version> (los créditos la muestran): fijadas a mano se quedaron en 6.4 -->
     <!-- Autoría (propiedades del .exe en Windows y metadatos del ensamblado) -->
     <Product>SQLQuest</Product>
     <AssemblyTitle>SQLQuest · Ascenso en BANCOMAX</AssemblyTitle>

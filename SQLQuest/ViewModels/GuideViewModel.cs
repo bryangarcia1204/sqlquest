@@ -130,6 +130,17 @@ public sealed class GuideViewModel : ViewModelBase
 
     public bool MostrarGuiaVisual => !MostrarApuntes;
     public bool MostrarMapaBanco => SelectedModule.Code == "08";
+
+    /// <summary>
+    /// Mapa del modo Banco del módulo 08: sus misiones principales en orden, con el tramo del curso de cada una.
+    /// La vista ya lo enlazaba pero la propiedad no existía, y la tarjeta salía vacía.
+    /// </summary>
+    public List<GuideCardViewModel> BankStages => _bankStages ??= _main.Misiones.BancoPrincipales()
+        .Select((m, i) => new GuideCardViewModel((i + 1).ToString("00"), m.Titulo, BankCurriculum.TrackFor(m)))
+        .ToList();
+    private List<GuideCardViewModel>? _bankStages;
+
+    public string TituloMapaBanco => $"Progresión visual del modo Banco · {BankStages.Count} misiones";
     public string DocumentTitle { get => _documentTitle; private set => SetProperty(ref _documentTitle, value); }
     public string DocumentHint { get => _documentHint; private set => SetProperty(ref _documentHint, value); }
 
