@@ -2,6 +2,28 @@
 
 Todas las versiones de **SQLQuest** — © 2026 Florat Estudios · Brayan Garcias.
 
+## [Sin publicar]
+
+### Añadido
+- 🧭 **El editor de Nexo conoce la «t» de las migraciones**. En `esquema.crear("tarjetas", fn(t) { … })` la `t` es
+  ahora un `Plano`: al escribir `t.` salen sus métodos (`id`, `texto`, `entero`, `decimal`, `booleano`, `fecha`,
+  `foranea`, `marcas_tiempo`) con su ayuda, y tras `t.texto("email").` salen los de la columna (`nulo`, `unico`,
+  `defecto`). Antes la `t` era «tipo dinámico»: ni ayuda ni autocompletado, y no había forma de saber qué se podía
+  hacer con ella.
+- El editor también sabe qué son otros valores que Nexo rellena solo, se llamen como se llamen: el parámetro de
+  `Ruta.get("/x", fn(r) => …)` (una `Solicitud`), el de `c.transaccion(fn(cx) { … })` (la `Conexion`), el
+  `esquema` de `fn subir(self, e)` en una migración, `fn manejar(self, req, siguiente)` de un middleware y los
+  `args` de `fn manejar(self, args)` de un comando (lista de textos).
+- Ayuda y autocompletado para lo que faltaba en el editor: el módulo `entorno` (`requerir`, `obtener`, `ocultar`…),
+  las clases `Sentencia`, `Redis`, `Respuesta` (y `con_cabecera`), `Consulta` y `Middleware`, `Ruta.patch`,
+  `Ruta.borrar`, `Ruta.lista`, `mates.E`, `orm.conexion`, `orm.limpiar_sql`, `Campo.real` y los alias de Redis
+  (`del`, `exists`, `expire`, `keys`, `flushdb`). Una prueba nueva comprueba que todo lo que existe en el intérprete
+  tiene su ayuda en el editor, para que no vuelva a quedarse nada fuera.
+
+### Corregido
+- Tras `Ruta.get(…).` el editor ofrecía `get`, `post`… como si fuera la clase `Ruta`; ahora ofrece lo que tiene la
+  ruta creada (`.middleware(…)`), y la ayuda de `Ruta.middleware` explica que, escrito así, es global.
+
 ## [6.5.1] — 2026-12-11
 
 ### Añadido

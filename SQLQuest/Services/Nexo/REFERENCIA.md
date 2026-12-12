@@ -720,6 +720,9 @@ class CrearClientes {
 }
 ```
 
+La `t` es un `Plano` (la tabla que estás definiendo): `t.id(nombre="id")`, `t.entero(n)`, `t.texto(n)`, `t.decimal(n)`,
+`t.booleano(n)`, `t.fecha(n)`, `t.foranea(n, tabla)` y `t.marcas_tiempo()`. Cada uno (menos `marcas_tiempo`) devuelve la
+`Columna` creada, que se encadena con `.nulo()`, `.unico()` y `.defecto(valor)`.
 Las columnas son NOT NULL salvo que uses `.nulo()`. También: `esquema.eliminar("tabla")`, `esquema.existe("tabla")`,
 `esquema.sql("ALTER TABLE ...")`. Las migraciones aplicadas se guardan en la tabla `migraciones`.
 

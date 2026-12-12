@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // © 2026 Florat Estudios · Brayan Garcias — https://byg-dev.vercel.app/
+using System.Reflection;
 using Avalonia.Media;
 using SQLQuest.Controls.Editor;
 using SQLQuest.Services.Lenguajes;
+using SQLQuest.Services.Nexo;
 
 namespace NexoPruebas;
 
@@ -140,6 +142,8 @@ public static partial class Pruebas
         }
         TiposYClasesPruebas();
         AutocompletadoPruebas();
+        ParametrosDeNexoPruebas();
+        CatalogoCompletoPruebas();
     }
 
     /// <summary>Errores y avisos del linter (sin sugerencias).</summary>
@@ -329,5 +333,175 @@ public static partial class Pruebas
         Nada("en un texto normal no sugiere: \"ruta.", "let ruta = \"\";\nprint(\"ruta.");
         Nada("número decimal a medio escribir: 3.", "let x = 3.");
         Completa("nombres sin punto siguen funcionando: sal → «do_total»", "let saldo_total = 1;\nprint(sal", "do_total");
+    }
+
+    /// <summary>Ayuda (firma|explicación|ejemplo) del token en la <paramref name="n"/>-ésima aparición de <paramref name="buscar"/>, en un archivo del proyecto.</summary>
+    private static string AyudaEn(string archivo, string codigo, string buscar, int n = 0)
+    {
+        var pos = -1;
+        for (var k = 0; k <= n; k++) { pos = codigo.IndexOf(buscar, pos + 1, StringComparison.Ordinal); if (pos < 0) return "(no está)"; }
+        var tok = new AsistenteNexo(() => null, archivo).Colorear(codigo)
+            .Where(t => pos >= t.Inicio && pos < t.Inicio + t.Longitud).OrderByDescending(t => t.Inicio).FirstOrDefault();
+        return tok?.Descripcion?.Replace('\u001F', '|') ?? "(sin ayuda)";
+    }
+
+    /// <summary>
+    /// Valores que Nexo pasa por su cuenta: la «t» de esquema.crear, el req de una ruta con fn, la conexión de transaccion
+    /// y los parámetros de subir/manejar que rellena Forja, se llamen como se llamen. El linter les da el tipo que tienen
+    /// al ejecutar (lo que dice tipo(x) en el intérprete), con su ayuda y su autocompletado.
+    /// </summary>
+    private static void ParametrosDeNexoPruebas()
+    {
+        Seccion("Asistente de Nexo: parámetros que rellena Nexo (la «t» de esquema.crear, req, args…)");
+        void TieneEn(string que, string archivo, string texto, params string[] esperados)
+        {
+            var o = new AsistenteNexo(() => null, archivo).Candidatas(texto, texto.Length);
+            Check(que, esperados.All(o.Contains), "opciones: " + string.Join(", ", o));
+        }
+        void NoTieneEn(string que, string archivo, string texto, string noEsperado)
+        {
+            var o = new AsistenteNexo(() => null, archivo).Candidatas(texto, texto.Length);
+            Check(que, !o.Contains(noEsperado), "opciones: " + string.Join(", ", o));
+        }
+        void AyudaEmpieza(string que, string archivo, string codigo, string buscar, string firma)
+        {
+            var ayuda = AyudaEn(archivo, codigo, buscar);
+            Check(que, ayuda.StartsWith(firma + "|"), ayuda);
+        }
+
+        // la migración tal cual la escribe un jugador (antes «t» era any: ni ayuda ni autocompletado)
+        const string mig = "migraciones/2024_05_01_crear_tarjetas.nx";
+        const string tarjetas = """
+            class CrearTarjetas {
+                fn subir(self, esquema){
+                    esquema.crear("tarjetas", fn(t) {
+                        t.id();
+                        t.foranea("cuenta_id", "cuentas");
+                        t.texto("ultimos4");
+                        t.texto("caducidad");
+                        t.booleano("activa").defecto(true);
+                        t.marcas_tiempo();
+                    });
+                }
+            }
+            """;
+        AyudaEmpieza("la «t» de esquema.crear(…, fn(t) {…}) es un Plano", mig, tarjetas, "t) {", "(parámetro) t: Plano");
+        AyudaEmpieza("t.id(): ayuda con lo que devuelve", mig, tarjetas, "id()", "t.id(nombre=\"id\") -> Columna");
+        AyudaEmpieza("t.foranea(…): ayuda", mig, tarjetas, "foranea", "t.foranea(nombre, tabla) -> Columna");
+        AyudaEmpieza("t.marcas_tiempo(): ayuda", mig, tarjetas, "marcas_tiempo", "t.marcas_tiempo()");
+        AyudaEmpieza("t.booleano(…).defecto(…): ayuda de Columna", mig, tarjetas, "defecto", "columna.defecto(valor) -> Columna");
+        var diag = new AsistenteNexo(() => null, mig).Diagnosticar(tarjetas);
+        Check("la migración no da avisos", diag.Count == 0, string.Join(" | ", diag.Select(d => d.Mensaje)));
+
+        const string dentro = "class M {\n    fn subir(self, esquema) {\n        esquema.crear(\"x\", fn(t) {\n            t.";
+        TieneEn("t. → columnas que se pueden añadir", mig, dentro, "id", "entero", "texto", "decimal", "booleano", "fecha", "foranea", "marcas_tiempo");
+        TieneEn("t.texto(\"email\"). → métodos de Columna", mig, dentro + "texto(\"email\").", "nulo", "unico", "defecto");
+        TieneEn("t.texto(\"email\").unico(). → se sigue encadenando", mig, dentro + "texto(\"email\").unico().", "nulo", "defecto");
+        TieneEn("fn(t: Plano) anotado también vale fuera de una migración", "main.nx", "let f = fn(t: Plano) {\n    t.", "texto", "foranea");
+
+        // lo que Forja pasa a subir/manejar, se llame como se llame el parámetro
+        TieneEn("migración: fn subir(self, e) → e es el Esquema", mig, "class M {\n    fn subir(self, e) {\n        e.", "crear", "eliminar", "existe", "sql");
+        TieneEn("migración con función suelta: fn subir(s) → s es el Esquema", mig, "fn subir(s) {\n    s.", "crear");
+        NoTieneEn("fuera de migraciones/, un subir(self, x) cualquiera no es un Esquema", "app/servicios/Limites.nx",
+            "class Limite {\n    fn subir(self, x) {\n        x.", "crear");
+        TieneEn("middleware: fn manejar(self, peticion, sig) → peticion es la Solicitud", "app/middleware/SoloAdmin.nx",
+            "class SoloAdmin {\n    fn manejar(self, peticion, sig) {\n        peticion.", "cabecera", "entrada");
+        TieneEn("comando: fn manejar(self, opciones) de un Comando → lista de textos", "app/comandos/Informe.nx",
+            "class Informe extends Comando {\n    static firma = \"i:x\";\n    fn manejar(self, opciones) {\n        opciones.", "filtrar", "agregar");
+
+        // fn que Nexo llama con sus propios valores
+        TieneEn("Ruta.get(\"/x\", fn(r) => r. → métodos de Solicitud", "rutas/web.nx", "Ruta.get(\"/hola\", fn(r) => r.", "entrada", "param", "cabecera");
+        TieneEn("Ruta.get(…). → la ruta creada (middleware)", "rutas/web.nx", "Ruta.get(\"/x\", \"C@m\").", "middleware");
+        NoTieneEn("Ruta.get(…). no ofrece post (no es la clase Ruta)", "rutas/web.nx", "Ruta.get(\"/x\", \"C@m\").", "post");
+        TieneEn("c.transaccion(fn(cx) { cx. → métodos de Conexion", "main.nx",
+            "use db;\nlet c = db.conectar(\"sqlite://:memory:\");\nc.transaccion(fn(cx) {\n    cx.", "consultar", "ejecutar");
+        TieneEn("respuesta.json(…). → métodos de Respuesta", "app/controladores/C.nx",
+            "class C {\n    fn f(self, req) {\n        return respuesta.json({}).", "con_cabecera");
+        Check("entorno.requerir(…) devuelve str", TipoDeVariable("use entorno;\nlet u = entorno.requerir(\"X\");\n", "u") == "let u: str",
+            TipoDeVariable("use entorno;\nlet u = entorno.requerir(\"X\");\n", "u"));
+
+        // el intérprete da a esos valores el mismo tipo que el linter
+        var raiz = Temp();
+        Escribir(raiz, "config/db.nx", "const CONEXION = \"sqlite://app.db\";\n");
+        Escribir(raiz, "migraciones/2024_05_01_crear_tarjetas.nx", """
+            class CrearTarjetas {
+                fn subir(self, e) {
+                    print("migración:", tipo(e));
+                    e.crear("tarjetas", fn(t) {
+                        print("tabla:", tipo(t), tipo(t.id()), tipo(t.texto("ultimos4").unico().defecto("0000")));
+                    });
+                }
+            }
+            """);
+        Escribir(raiz, "app/comandos/Informe.nx",
+            "class Informe extends Comando {\n    static firma = \"tarjetas:informe\";\n    fn manejar(self, opciones) { print(\"comando:\", tipo(opciones)); }\n}\n");
+        Escribir(raiz, "rutas/web.nx", "print(\"ruta:\", tipo(Ruta.get(\"/tipo\", fn(r) => respuesta.texto(tipo(r)))), tipo(respuesta.json({})));\n");
+        using var app = ForjaApp.Cargar(raiz, new NexoHost { RaizSandbox = raiz });
+        var m = app.Migrar();
+        var c = app.EjecutarComando("tarjetas:informe", new[] { "--todos" });
+        var r = app.Despachar(SolicitudHttp.Crear("GET", "/tipo"));
+        var todo = $"{app.SalidaCarga}{m.Salida}{c.Salida}[{r.Cuerpo}]";
+        Check("al ejecutar son Esquema, Plano, Columna, list, RutaRegistrada, Respuesta y Solicitud (los tipos del linter)",
+            todo.Contains("migración: Esquema") && todo.Contains("tabla: Plano Columna Columna") && todo.Contains("comando: list") &&
+            todo.Contains("ruta: RutaRegistrada Respuesta") && r.Cuerpo == "Solicitud",
+            todo + string.Join("\n", app.ErroresCarga.Concat(m.Errores).Concat(c.Errores).Select(e => e.Descripcion)));
+    }
+
+    /// <summary>
+    /// Todo lo que existe en el intérprete (módulos, clases internas y sus métodos) tiene ayuda en el catálogo del editor,
+    /// que es también de donde sale el autocompletado tras «.». Si alguien añade un método al intérprete sin documentarlo,
+    /// esta prueba lo dice.
+    /// </summary>
+    private static void CatalogoCompletoPruebas()
+    {
+        Seccion("Asistente de Nexo: todo lo del intérprete tiene ayuda y autocompletado");
+        var dir = Temp();
+        var it = new Interprete(new NexoHost { RaizSandbox = dir }, dir);
+        var clases = new Dictionary<string, NxClase>();
+        void Reg(object? o)
+        {
+            if (o is NxClase c) clases.TryAdd(c.Nombre, c);
+            else if (o is NxInstancia i) clases.TryAdd(i.Clase.Nombre, i.Clase);
+        }
+        var faltan = new List<string>();
+        foreach (var m in Parser.ModulosEstandar.OrderBy(x => x))
+        {
+            if (CatalogoNexo.Buscar(m) is null) faltan.Add($"módulo {m}");
+            foreach (var (k, v) in it.ModuloStd(m).Miembros)
+            {
+                Reg(v);
+                if (v is NxModulo sub)
+                    foreach (var k2 in sub.Miembros.Keys)
+                        if (CatalogoNexo.Buscar($"{k}.{k2}") is null) faltan.Add($"{k}.{k2}");
+                if (CatalogoNexo.Buscar($"{m}.{k}") is null && CatalogoNexo.Buscar(k) is null) faltan.Add($"{m}.{k}");
+            }
+        }
+        // clases que solo aparecen al usar otras: conexión, sentencia, Redis, ruta creada…
+        var cx = it.LlamarMetodo(it.ModuloStd("db"), "conectar", new List<object?> { "sqlite://:memory:" }, null);
+        Reg(cx);
+        Reg(it.LlamarMetodo(cx, "preparar", new List<object?> { "SELECT 1" }, null));
+        Reg(it.LlamarMetodo(it.ModuloStd("redis"), "conectar", new List<object?>(), null));
+        Reg(it.LlamarMetodo(it.ModuloStd("forja").Miembros["Ruta"], "get", new List<object?> { "/x", "A@b" }, null));
+        // las de las migraciones y las consultas del ORM se crean por dentro: se piden por reflexión
+        var asm = typeof(Interprete).Assembly;
+        var esquema = asm.GetType("SQLQuest.Services.Nexo.Forja")?.GetMethod("NuevoEsquema")?.Invoke(null, new[] { it, ((NxInstancia)cx!).Nativo! });
+        Reg(esquema);
+        it.LlamarMetodo(esquema, "crear", new List<object?> { "tmp", new NxNativa("definicion", (i, _, a) =>
+        {
+            Reg(a[0]);
+            Reg(i.LlamarMetodo(a[0], "id", new List<object?>(), null));
+            return null;
+        }) }, null);
+        Reg(asm.GetType("SQLQuest.Services.Nexo.Orm")?.GetMethod("CrearConsulta", BindingFlags.NonPublic | BindingFlags.Static)?.Invoke(null, new object[] { it }));
+
+        foreach (var c in clases.Values.OrderBy(c => c.Nombre))
+        {
+            if (CatalogoNexo.Buscar(c.Nombre) is null) faltan.Add($"clase {c.Nombre}");
+            foreach (var met in c.Metodos.Keys.Where(x => !x.StartsWith("__")).OrderBy(x => x))
+                if (CatalogoNexo.Buscar($"{c.Nombre}.{met}") is null) faltan.Add($"{c.Nombre}.{met}");
+        }
+        var sinVer = Interprete.TiposNativos.Where(n => !clases.ContainsKey(n)).ToList();
+        Check("la comprobación llega a todas las clases internas (Esquema, Plano, Columna, Consulta…)", sinVer.Count == 0, "sin ver: " + string.Join(", ", sinVer));
+        Check($"cada módulo, clase y método del intérprete tiene ayuda ({clases.Count} clases)", faltan.Count == 0, "sin ayuda: " + string.Join(", ", faltan));
     }
 }
