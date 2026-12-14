@@ -11,6 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../SQLQuest/Models/Mission.cs" />
+    <Compile Include="../SQLQuest/Models/Equipo.cs" />
     <Compile Include="../SQLQuest/Models/ModoJuego.cs" />
     <Compile Include="../SQLQuest/Services/IMotorSql.cs" />
     <Compile Include="../SQLQuest/Services/MotorSql.cs" />

@@ -32,6 +32,13 @@ public static partial class Pruebas
             OrmPruebas();
             RedisPruebas();
             ForjaPruebas();
+            PlantillasPruebas();
+            ServidorPruebas();
+            EquipoPruebas();
+            RedRetosPruebas();
+            EventosPruebas();
+            ConsolaPruebas();
+            PaginaPruebas();
             Proyecto();
             Limites();
             Robustez();

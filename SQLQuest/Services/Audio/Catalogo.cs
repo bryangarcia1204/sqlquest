@@ -17,6 +17,8 @@ public enum Efecto
     Monedas,
     Victoria,
     Arranque,
+    /// <summary>Evento en vivo: ataque o caída en producción.</summary>
+    Alarma,
 }
 
 /// <summary>Dónde está el jugador: en el trabajo la música baja para no distraer.</summary>
@@ -48,6 +50,7 @@ internal static class Catalogo
         Efecto.Monedas => new(0.50f, 120, false),
         Efecto.Victoria => new(0.78f, 1000, true),
         Efecto.Arranque => new(0.50f, 1000, false),
+        Efecto.Alarma => new(0.66f, 1500, true),
         _ => new(0.5f, 100, false),
     };
 }

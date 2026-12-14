@@ -2,6 +2,120 @@
 
 Todas las versiones de **SQLQuest** — © 2026 Florat Estudios · Brayan Garcias.
 
+## [Sin publicar]
+
+### Añadido
+- 🖼️ **Plantillas HTML en Forja**. Hasta ahora una página había que montarla a mano en un texto con
+  `respuesta.html("<h1>" + nombre + "</h1>")`, y un nombre con `<script>` se ejecutaba en el navegador. Ahora las
+  páginas van en `vistas/*.html` y se pintan con `respuesta.vista("clientes/indice", {"clientes": …})`: `{{ valor }}`
+  escapa el HTML por defecto (el XSS deja de colarse), `{{ valor | crudo }}` no escapa, y hay `{% if %}`, `{% for %}`
+  (con `bucle.indice`, `bucle.ultimo`…), `{% extiende "base.html" %}` con `{% bloque %}`, `{% incluye %}`, `{% let %}`
+  y filtros como `moneda` (1.234,50 €), `fecha` («14 de diciembre de 2026»), `mayus`, `json`, `truncar`… Si algo
+  falla, el error dice la plantilla y la línea.
+- 📁 **Archivos estáticos**: lo que pongas en `publico/` (css, js, imágenes) se sirve con su tipo, por ejemplo
+  `publico/css/app.css` en `/css/app.css`. El `.env`, las bases de datos, el código y `config/` nunca se sirven,
+  aunque alguien pida `/../.env`.
+- 🌐 **Tu web, de verdad**: el botón **🌐 Web** de las misiones web y del laboratorio arranca tu app en un servidor
+  HTTP real, solo en tu equipo, y abre la página en tu navegador. Antes solo se podía ver la app a través del
+  simulador del juego. Guardas, recargas y ves el cambio; si algo falla, el navegador enseña el error con su archivo
+  y su línea. El servidor se para al salir de la misión.
+- 🧭 **Navegador dentro del juego**. El botón **🧭 Navegador** de las misiones web cambia la oficina por un navegador
+  de verdad (Chromium, incluido en el paquete: no hay que instalar nada) con tu web, su CSS y su JavaScript
+  funcionando. Tiene barra de dirección, atrás/adelante, recargar y DevTools; se recarga solo al guardar o al
+  ejecutar, y los `console.log`, avisos y errores de JavaScript de la página salen en la terminal. Solo navega por
+  tu servidor local: cualquier otra web, ventana emergente o script externo se bloquea y se avisa. **🏢 Oficina**
+  vuelve a la oficina y «↗» abre la misma página en tu navegador de siempre.
+- ⌨️ **Consola de peticiones en todas las misiones web** (antes solo existía en el laboratorio): `GET /clientes`,
+  `POST /clientes {"nombre": "Ana"} -H "X-Rol: admin"`, `curl -X POST /login -d "usuario=ana&clave=1234"`, `--ip`
+  para hacerse pasar por otro cliente, ↑/↓ para el historial y `ayuda`. Enseña el estado, las cabeceras, el cuerpo
+  (el JSON con sangría), el tiempo y cuántas consultas SQL hizo. Habla con la misma app que ve el navegador, y la
+  pestaña TRÁFICO HTTP apunta todas las peticiones.
+- 🧭 **El editor entiende las plantillas**: colorea el HTML y las partes `{{ }}`/`{% %}`, marca los errores con su
+  línea mientras escribes, avisa de cada `| crudo` (riesgo de XSS) y de `{% incluye %}`/`{% extiende %}` a plantillas
+  que no existen, y autocompleta los filtros tras `|` y las etiquetas tras `{%`. En el código Nexo,
+  `respuesta.vista("x")` avisa si la plantilla `vistas/x.html` no existe.
+- Objetivo de misión nuevo, `pagina`, que comprueba el HTML de una ruta: qué textos están y cuáles no, y cuántos
+  elementos casan con un selector sencillo (`table#clientes tr.fila`). Lo entienden el juego y el verificador.
+- 👥 **Trabajo en equipo: git, despliegues y producción**. Las misiones de desarrollador web ya no se limitan a tu
+  carpeta: el proyecto es un repositorio con la historia de tus compañeros, y lo que ven los clientes es
+  **producción**, que solo cambia cuando despliegas. Desde la consola de Forja: `git status`, `diff`, `add`,
+  `commit`, `log`, `show`, `revert`, `reset`, `pull` y `push` (simulados: no hace falta tener git instalado), y
+  `forja desplegar` / `forja rollback`. Un despliegue con código roto **tumba el servicio**: indicador 🔴 CAÍDA en la
+  barra, usuarios que reciben errores y un contador de caída hasta que lo arreglas o vuelves atrás. Con
+  `GET /ruta --prod` pruebas producción en vez de tu copia local.
+- 🖥️ **Consola de servidor**: `servidor estado`, `servidor logs [-f]`, `servidor reiniciar`, `servidor config`,
+  `servidor metricas`, `firewall bloquear <ip>`, `secretos rotar <CLAVE>` y `cache limpiar`. Los usuarios simulados
+  visitan producción cada pocos segundos (👥 en TRÁFICO HTTP).
+- 📨 **Tickets**: la pestaña MISIÓN enseña quién pide el trabajo (gerencia, soporte, seguridad…), con prioridad y
+  cuenta atrás. Cerrar la misión dentro de plazo da un 10 % más de XP.
+- Tres misiones nuevas al final de la sub-etapa 4: tu primer commit llega a producción, el commit de un compañero
+  tumba la web (rollback + `git revert`) y un ataque de fuerza bruta con la clave secreta subida al repositorio
+  (firewall, rotar el secreto y sacar `.env` del repositorio).
+- 🏦 **La web de BANCOMAX, de principio a fin**. La segunda mitad de la sub-etapa 3 es ahora un proyecto que dura toda la
+  campaña, la web pública del banco, construida ticket a ticket en la misma carpeta, con el mismo repositorio y el
+  mismo servidor de producción:
+  - portada y hoja de estilos;
+  - catálogo con migración y semilla;
+  - formulario de contacto con validación y sin XSS;
+  - API JSON para la app móvil;
+  - simulador de préstamos;
+  - zona interna protegida con la clave del `.env`;
+  - un incidente y el desafío de lanzamiento.
+- 🛠️ **Sub-etapa 4: ingeniero de software sobre la web fija**. Todas sus misiones trabajan sobre la web de BANCOMAX que
+  construiste, cada una con su ticket (quién lo pide, prioridad y plazo), commits de tus compañeros que llegan con
+  `git pull` (uno de cada tres no carga y, si lo despliegas sin mirar, tumba producción) y el objetivo de dejar tu
+  arreglo subido y desplegado. Al pasar de un ticket al siguiente tu trabajo no se pierde: se fusiona con el código del
+  ticket como haría `git merge`, y si chocáis, tu versión queda en la historia. Dos tickets nuevos de páginas: la landing
+  de la campaña de primavera y el buscador de oficinas (con una inyección SQL y un XSS que arreglar).
+- 🧩 **Plantillas desde la sub-etapa 2**: tres misiones nuevas (la primera página con `respuesta.vista`, el XSS de
+  `| crudo` y la plantilla base con el CSS en `publico/`).
+- La web con Forja y Redis (las dos primeras misiones de la antigua sub-etapa 4) pasan a la mitad de la sub-etapa 3: a
+  mitad de la 3 ya has visto scripting, Forja, PostgreSQL/MySQL desde Nexo y Redis. Tu progreso se conserva: las
+  misiones mantienen su número y las que ya tenías completadas siguen completadas.
+- 🧭 **El editor de Nexo conoce la «t» de las migraciones**. En `esquema.crear("tarjetas", fn(t) { … })` la `t` es
+  ahora un `Plano`: al escribir `t.` salen sus métodos (`id`, `texto`, `entero`, `decimal`, `booleano`, `fecha`,
+  `foranea`, `marcas_tiempo`) con su ayuda, y tras `t.texto("email").` salen los de la columna (`nulo`, `unico`,
+  `defecto`). Antes la `t` era «tipo dinámico»: ni ayuda ni autocompletado, y no había forma de saber qué se podía
+  hacer con ella.
+- El editor también sabe qué son otros valores que Nexo rellena solo, se llamen como se llamen: el parámetro de
+  `Ruta.get("/x", fn(r) => …)` (una `Solicitud`), el de `c.transaccion(fn(cx) { … })` (la `Conexion`), el
+  `esquema` de `fn subir(self, e)` en una migración, `fn manejar(self, req, siguiente)` de un middleware y los
+  `args` de `fn manejar(self, args)` de un comando (lista de textos).
+- Ayuda y autocompletado para lo que faltaba en el editor: el módulo `entorno` (`requerir`, `obtener`, `ocultar`…),
+  las clases `Sentencia`, `Redis`, `Respuesta` (y `con_cabecera`), `Consulta` y `Middleware`, `Ruta.patch`,
+  `Ruta.borrar`, `Ruta.lista`, `mates.E`, `orm.conexion`, `orm.limpiar_sql`, `Campo.real` y los alias de Redis
+  (`del`, `exists`, `expire`, `keys`, `flushdb`). Una prueba nueva comprueba que todo lo que existe en el intérprete
+  tiene su ayuda en el editor, para que no vuelva a quedarse nada fuera.
+- 🌐 **Red de retos** (sub-etapa 4 de Scripting). Hasta ahora, terminada la web de BANCOMAX solo quedaban sus
+  tickets. Ahora, en cuanto llegas a la sub-etapa 4, aparece el botón **🌐 Red de retos** junto a las pestañas de la
+  etapa: un esquema de red con tu PC en el centro latiendo en verde y **15 servidores** de empresas de ficción
+  (Farmacias Lumen, Hotel Brisa Marina, Biblioteca Municipal Alcor, Clínica Veterinaria Huellas, Mercado Verde y sus
+  proveedores, vecinos y socios). Los cinco de alrededor tienen conexión desde el principio (enlace verde, con
+  paquetes viajando); cada uno abre dos servidores más cuando completas 5 de sus misiones (hasta entonces, enlace rojo
+  discontinuo y «sin conexión»).
+- Cada servidor es una web distinta, con su propio repositorio, su producción y su equipo, y **10 misiones** de
+  dificultad creciente (de ★ a ★★★★★): una web que no arranca, una página que falta, XSS, inyección SQL u `ORDER BY`
+  inyectable, una ruta de depuración que enseña la clave secreta, fuerza bruta contra el login, clientes que ven datos
+  de otros, altas sin validar, un compañero que tumba producción y un desafío final en el que hay que integrar el
+  trabajo de los demás. **150 misiones** en total, todas comprobadas con el verificador. Al terminar una, «Volver al
+  mapa de red» te deja en el mismo servidor.
+- 🚨 **Eventos en vivo**. Antes los ciberataques y las caídas solo existían como misiones fijas. Ahora, mientras
+  trabajas en una misión con producción de la sub-etapa 4 o de la red de retos, puede saltar una **alarma en
+  cualquier momento**: un escáner buscando archivos olvidados, fuerza bruta contra el login, una avalancha de
+  peticiones que acaba tumbando el servidor, el proceso colgado, el disco lleno de registros, una clave secreta
+  filtrada o una botnet contra el login. Suena una alarma y aparece una franja roja con el **nivel de amenaza**
+  (BAJO, MEDIO, ALTO, CRÍTICO), la **dificultad de la solución** (★ a ★★★★★), los pasos que faltan (se marcan solos),
+  el tiempo, los clientes afectados y tu **reputación**. Se resuelven desde la consola (`firewall`, `secretos rotar`,
+  `servidor reiniciar`, `servidor logs rotar`…) y, la botnet, con código: un límite de intentos desplegado.
+  Resolverlos da monedas; tardar o dejarlos pasar baja la reputación. Con un evento abierto el ticket no se cierra.
+  Nunca saltan en tutoriales, ni en misiones que ya son un incidente, ni en el primer minuto; como mucho dos por
+  misión. Con `simulacro <tipo>` puedes practicar cualquiera cuando quieras, sin coste.
+- Consola del servidor: `servidor disco` (espacio libre) y `servidor logs rotar` (archiva los registros antiguos).
+
+### Corregido
+- Tras `Ruta.get(…).` el editor ofrecía `get`, `post`… como si fuera la clase `Ruta`; ahora ofrece lo que tiene la
+  ruta creada (`.middleware(…)`), y la ayuda de `Ruta.middleware` explica que, escrito así, es global.
+
 ## [6.5.1] — 2026-12-11
 
 ### Añadido

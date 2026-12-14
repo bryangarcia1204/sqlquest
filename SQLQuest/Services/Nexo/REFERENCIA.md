@@ -639,6 +639,8 @@ app/controladores/*.nx     controladores
 app/middleware/*.nx        middlewares propios
 app/comandos/*.nx          comandos de consola
 rutas/web.nx               rutas
+vistas/*.html              plantillas HTML (respuesta.vista)
+publico/                   archivos estáticos: css, js, imágenes (se sirven tal cual)
 migraciones/*.nx           cambios del esquema, en orden de nombre
 semillas/*.nx              datos iniciales
 ```
@@ -681,7 +683,8 @@ La solicitud `req` tiene: `req.metodo`, `req.ruta`, `req.ip`, `req.query`, `req.
 `req.cabecera("Authorization")`.
 
 Respuestas: `respuesta.json(datos, estado=200)`, `respuesta.texto(txt, estado=200)`, `respuesta.html(html)`,
-`respuesta.error(mensaje, estado=400)`, `respuesta.vacia(204)`, `respuesta.redirigir(url)`.
+`respuesta.vista("carpeta/plantilla", {datos}, estado=200)` (ver **Plantillas**), `respuesta.error(mensaje, estado=400)`,
+`respuesta.vacia(204)`, `respuesta.redirigir(url)`.
 Una respuesta tiene `estado`, `cuerpo`, `tipo` y `cabeceras` (dict). Si el controlador devuelve un dict, lista
 u objeto, se envía como JSON; un texto se envía como texto. Lanzar `ErrorHttp("mensaje", 404)` responde con
 ese código; cualquier otro error no capturado responde 500.
@@ -720,6 +723,9 @@ class CrearClientes {
 }
 ```
 
+La `t` es un `Plano` (la tabla que estás definiendo): `t.id(nombre="id")`, `t.entero(n)`, `t.texto(n)`, `t.decimal(n)`,
+`t.booleano(n)`, `t.fecha(n)`, `t.foranea(n, tabla)` y `t.marcas_tiempo()`. Cada uno (menos `marcas_tiempo`) devuelve la
+`Columna` creada, que se encadena con `.nulo()`, `.unico()` y `.defecto(valor)`.
 Las columnas son NOT NULL salvo que uses `.nulo()`. También: `esquema.eliminar("tabla")`, `esquema.existe("tabla")`,
 `esquema.sql("ALTER TABLE ...")`. Las migraciones aplicadas se guardan en la tabla `migraciones`.
 
@@ -747,6 +753,95 @@ class InformeClientes extends Comando {
 ```
 
 Métodos de `Comando`: `linea(texto)`, `info(texto)`, `error(texto)`, `tabla(cabeceras, filas)`.
+
+#### Plantillas (`vistas/*.html`)
+
+`respuesta.vista("clientes/indice", {"clientes": Cliente.todos(), "titulo": "Clientes"})` pinta
+`vistas/clientes/indice.html` con esos datos y responde HTML. El nombre va sin `vistas/` y sin `.html`; las plantillas
+solo se buscan dentro de `vistas/` (con `..` → `ErrorSeguridad`).
+
+```html
+{% extiende "base.html" %}
+{% bloque contenido %}
+<h1>{{ titulo }}</h1>
+<table>
+  {% for c in clientes %}
+  <tr class="{{ 'moroso' if c.saldo < 0 else '' }}">
+    <td>{{ bucle.indice }}</td>
+    <td>{{ c.nombre | titulo }}</td>
+    <td>{{ c.saldo | moneda }}</td>
+  </tr>
+  {% else %}
+  <tr><td>Sin clientes</td></tr>
+  {% fin %}
+</table>
+{% incluye "parciales/pie.html" %}
+{% fin %}
+```
+
+| Sintaxis | Qué hace |
+|---|---|
+| `{{ expr }}` | Pinta el valor **escapado** para HTML (`<` → `&lt;`…): un `<script>` en los datos se ve como texto y no se ejecuta. `null` no pinta nada. |
+| `{{ expr \| crudo }}` | Pinta **sin escapar**. Solo para HTML de confianza: con datos de clientes o formularios abre la puerta al **XSS**. |
+| `{% if c %}…{% elif c %}…{% else %}…{% fin %}` | Condiciones (expresiones de Nexo). |
+| `{% for x in lista %}…{% else %}…{% fin %}` | Bucle; el `else` se pinta si la lista está vacía. Dentro: `bucle.indice` (1, 2…), `bucle.indice0`, `bucle.primero`, `bucle.ultimo`, `bucle.largo`. Con un dict: `{% for clave, valor in d %}`. |
+| `{% let total = a + b %}` | Guarda un valor para el resto de la plantilla. |
+| `{% extiende "base.html" %}` | Hereda de otra plantilla. Tiene que ser lo primero; después solo cuentan los `{% bloque %}`. |
+| `{% bloque nombre %}…{% fin %}` | Hueco con nombre: la hija lo rellena; si no, queda el contenido por defecto. |
+| `{% incluye "parciales/menu.html" %}` | Pinta otra plantilla aquí, con los mismos datos. |
+| `{# comentario #}` | No sale en el HTML. |
+
+Las expresiones son de Nexo (`len(l)`, `x if c else y`, comprensiones…) y solo ven los datos que pasas a la vista.
+Dentro de una plantilla, `fila.nombre` también lee la clave de un diccionario (las filas de `db` lo son); en el código
+Nexo sigue siendo `fila["nombre"]`. Una etiqueta `{% %}` sola en su línea no deja una línea en blanco en el HTML.
+
+Filtros (se encadenan: `{{ nombre | recortar | mayus }}`):
+
+| Filtro | Ejemplo |
+|---|---|
+| `mayus`, `minus`, `capital`, `titulo`, `recortar` | `{{ "ana pérez" \| titulo }}` → `Ana Pérez` |
+| `moneda(simbolo="€", decimales=2)` | `{{ 1234.5 \| moneda }}` → `1.234,50 €` |
+| `numero(decimales=0)`, `redondear(decimales=0)` | `{{ 1234567 \| numero }}` → `1.234.567` |
+| `fecha(formato="corta")` | `"2026-12-14"` → `14/12/2026`; `"larga"` → `14 de diciembre de 2026`; `"hora"`; o un patrón `"dd/MM/yyyy HH:mm"` |
+| `largo`, `primero`, `ultimo`, `unir(sep=", ")` | `{{ etiquetas \| unir(" · ") }}` |
+| `defecto(valor)` | `{{ telefono \| defecto("—") }}` (si es `null` o `""`) |
+| `truncar(largo=50, final="…")` | `{{ descripcion \| truncar(80) }}` |
+| `json` | `<script>const datos = {{ datos \| json }};</script>` (seguro dentro de `<script>`) |
+| `url` | `<a href="/buscar?q={{ q \| url }}">` |
+| `saltos` | escapa y convierte los saltos de línea en `<br>` |
+| `escapar`, `crudo` | escapar ya, o no escapar nada |
+
+Los errores señalan la plantilla y su línea (`ErrorNombre en vistas/clientes/indice.html, línea 7: La variable
+«cliente» no está definida…`); en la web, una petición del navegador que falla muestra una página de error de desarrollo
+con el archivo y la línea.
+
+#### Archivos estáticos (`publico/`)
+
+Todo lo que hay en `publico/` se sirve tal cual en la raíz de la web, con su tipo (MIME): `publico/css/app.css` →
+`GET /css/app.css`, `publico/img/logo.png` → `GET /img/logo.png`. Se sirven antes que las rutas, y si ninguna ruta
+atiende `/`, se sirve `publico/index.html`. **Nunca** se sirve nada fuera de `publico/`, ni archivos ocultos (`.env`,
+`.git`), bases de datos (`.db`, `.sqlite`), código (`.nx`) ni carpetas `config`: responden 404 como si no existieran.
+
+#### El servidor web y la consola de peticiones
+
+En las misiones web (y en el laboratorio), **🌐 Web** arranca tu app en un servidor HTTP de verdad, solo en tu
+equipo (`http://127.0.0.1:<puerto libre>/`), y abre la página en tu navegador. Cada cambio que guardes se ve al recargar
+la página, y el servidor se para al salir de la misión. Si algo falla, el navegador muestra el error con su archivo y su
+línea, y la terminal también.
+
+La **consola `forja>`** de la terminal habla con esa misma app (↑/↓ = historial):
+
+```
+GET /clientes?pagina=2
+POST /clientes {"nombre": "Ana", "email": "ana@bancomax.es"} -H "X-Rol: admin"
+DELETE /clientes/3 -H "Authorization: Bearer abc123"
+curl -X POST /login -d "usuario=ana&clave=1234"
+curl /api/saldo -H 'X-Rol: admin' --ip 10.0.0.66        (--ip simula otro cliente)
+forja migrar · forja sembrar · forja rutas · forja comandos · forja clientes:informe
+web · ayuda
+```
+
+Enseña el estado, las cabeceras, el cuerpo (el JSON con sangría), el tiempo y cuántas consultas SQL hizo la petición.
 
 ### `http`
 

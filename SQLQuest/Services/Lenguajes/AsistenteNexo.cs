@@ -254,6 +254,10 @@ public sealed class AsistenteNexo : IAsistenteCodigo
 
     private sealed class Analisis
     {
+        /// <summary>Ruta del archivo dentro del proyecto («migraciones/2024_crear.nx»); "" si no se sabe.</summary>
+        public string Archivo = "";
+        /// <summary>Es un archivo de una app Forja (app/, rutas/, migraciones/…).</summary>
+        public bool Forja;
         public readonly Dictionary<string, Simbolo> Simbolos = new();
         public readonly Dictionary<string, string> Retornos = new();
         public readonly HashSet<string> Modulos = new();
@@ -546,7 +550,7 @@ public sealed class AsistenteNexo : IAsistenteCodigo
     private static readonly (string Nombre, string Tipo)[] InyectadosForja =
         { ("Ruta", "clase"), ("respuesta", "módulo"), ("Comando", "clase"), ("Controlador", "clase"), ("Modelo", "clase"), ("Campo", "clase") };
 
-    private Analisis AnalizarTodo(List<T> t, string texto) => Analizar(t, texto, ResolverUse, EsArchivoForja());
+    private Analisis AnalizarTodo(List<T> t, string texto) => Analizar(t, texto, ResolverUse, EsArchivoForja(), _archivo.Replace('\\', '/'));
 
     private bool EsArchivoForja()
     {
@@ -566,7 +570,7 @@ public sealed class AsistenteNexo : IAsistenteCodigo
         {
             if (!p.TryGetValue(rel, out var src)) return null;
             if (_cacheModulos.TryGetValue(rel, out var c) && c.Texto == src) return c.A;
-            var an = Analizar(Escanear(src), src, null, rel.StartsWith("app/") || rel.StartsWith("rutas/") || rel.StartsWith("config/") || rel.StartsWith("migraciones/") || rel.StartsWith("semillas/"));
+            var an = Analizar(Escanear(src), src, null, rel.StartsWith("app/") || rel.StartsWith("rutas/") || rel.StartsWith("config/") || rel.StartsWith("migraciones/") || rel.StartsWith("semillas/"), rel);
             _cacheModulos[rel] = (src, an);
             return an;
         }
@@ -599,9 +603,9 @@ public sealed class AsistenteNexo : IAsistenteCodigo
         if (alias is not null && mod.ClasesInfo.TryGetValue(nombre, out var ci)) a.ClasesInfo.TryAdd(alias, ci);
     }
 
-    private static Analisis Analizar(List<T> t, string texto = "", Resolutor? resolver = null, bool forja = false)
+    private static Analisis Analizar(List<T> t, string texto = "", Resolutor? resolver = null, bool forja = false, string archivo = "")
     {
-        var a = new Analisis();
+        var a = new Analisis { Archivo = archivo, Forja = forja };
         Estructura(t, a);
         DocumentarUsuario(texto, t, a);
         if (forja)
@@ -734,10 +738,15 @@ public sealed class AsistenteNexo : IAsistenteCodigo
                     {
                         // los parámetros valen dentro del cuerpo
                         var finCuerpo = firma.CuerpoIni >= 0 ? FinBloque(t, a, firma.CuerpoIni) : -1;
+                        var claseFn = enClase ? t[a.NombreDeClase[bloque]].Texto : null;
+                        var indice = 0;
                         foreach (var (tok, p) in lf.Params)
                         {
+                            var n = indice++;
                             if (finCuerpo < 0) { a.Declaraciones.Add(tok.Ini); continue; }
-                            a.AgregarLocal(tok.Ini, finCuerpo, new Simbolo(p.Nombre, p.Variadico ? "list" : p.Tipo, p.Tipo.StartsWith("instancia") ? "instancia" : p.Tipo, false, tok.Ini, "parámetro")
+                            var tipoP = p.Variadico ? "list"
+                                      : !p.Anotado && p.Tipo == "any" && TipoForja(a, nombre.Texto, claseFn, n, lf.Params.Count) is { } tf ? tf : p.Tipo;
+                            a.AgregarLocal(tok.Ini, finCuerpo, new Simbolo(p.Nombre, tipoP, tipoP.StartsWith("instancia") ? "instancia" : tipoP, false, tok.Ini, "parámetro")
                                 { Anotado = p.Anotado && !p.Variadico && p.Tipo != "any", Nulable = p.Nulable });
                         }
                         a.Firmas.Add((firma, enClase ? t[a.NombreDeClase[bloque]].Texto : null));
@@ -862,6 +871,25 @@ public sealed class AsistenteNexo : IAsistenteCodigo
         var firma = new Firma(nombre?.Texto ?? "fn", ps.Select(p => p.Item2).ToList(), ret, retNulable,
             a.Tipo(a.Bloque[i]) == 'C', i > 0 && t[i - 1].Es("static"), cuerpo, cuerpo >= 0 ? a.Cierres[cuerpo] : -1);
         return (nombre, ps, firma, cierra);
+    }
+
+    /// <summary>
+    /// Tipo de un parámetro sin anotar que rellena Forja, se llame como se llame (como ForjaApp.Migrar, el middleware y
+    /// EjecutarComando): fn subir(self, esquema) de una migración → Esquema; fn manejar(self, req, siguiente) en una app
+    /// Forja → Solicitud y fn; fn manejar(self, args) de una clase hija de Comando → list[str]. null si no aplica.
+    /// <paramref name="indice"/> cuenta self; <paramref name="total"/> es el número de parámetros con self.
+    /// </summary>
+    private static string? TipoForja(Analisis a, string funcion, string? clase, int indice, int total)
+    {
+        var desdeSelf = clase is null ? 0 : 1;          // en un método el primer parámetro es self
+        var pos = indice - desdeSelf;
+        var args = total - desdeSelf;
+        if (pos < 0) return null;
+        if (funcion == "subir" && args == 1 && a.Archivo.StartsWith("migraciones/")) return "Esquema";
+        if (funcion != "manejar" || clase is null) return null;
+        if (args == 1 && EsSubclase(a, clase, "Comando") == true) return "list[str]";
+        if (args == 2 && a.Forja) return pos == 0 ? "Solicitud" : "fn";
+        return null;
     }
 
     /// <summary>Índice del «;» que acaba la declaración que empieza en <paramref name="k"/> (sin contar los de dentro de paréntesis o llaves).</summary>
@@ -1701,26 +1729,30 @@ public sealed class AsistenteNexo : IAsistenteCodigo
             }
         }
         var fin = finIdx < t.Count ? t[finIdx].Ini : int.MaxValue;
-        // tipos que da el contexto: lista.metodo(fn(x) => …)
+        // tipos que da el contexto: lista.metodo(fn(x) => …), esquema.crear("tabla", fn(t) { … }), Ruta.get("/x", fn(req) => …)…
         var tipos = new List<string>();
-        var abre = Previo(t, i);
-        if (abre >= 0 && t[abre].Tipo == K.Sym && t[abre].Texto == "(")
+        if (ArgumentoDeLlamada(t, i) is var (abre, posicion) && abre >= 0)
         {
             var metodo = Previo(t, abre);
-            if (metodo >= 0 && t[metodo].Tipo == K.Id && TipoAntesDelPunto(t, metodo, a) is { } rec && Limpia(rec) == "list")
+            if (metodo >= 0 && t[metodo].Tipo == K.Id && TipoAntesDelPunto(t, metodo, a) is { } rec)
             {
-                var elem = Elemento(rec);
-                switch (t[metodo].Texto)
+                if (Limpia(rec) == "list" && posicion == 0)
                 {
-                    case "filtrar": case "mapear": case "ordenar": case "todos": case "alguno": case "buscar":
-                        tipos.Add(elem);
-                        break;
-                    case "reducir":
-                        // reducir(fn(acumulado, x) => …, inicial): el acumulado es del tipo del valor inicial
-                        tipos.Add(finIdx < t.Count && t[finIdx].Texto == "," ? Inferir(t, finIdx + 1, a) : elem);
-                        tipos.Add(elem);
-                        break;
+                    var elem = Elemento(rec);
+                    switch (t[metodo].Texto)
+                    {
+                        case "filtrar": case "mapear": case "ordenar": case "todos": case "alguno": case "buscar":
+                            tipos.Add(elem);
+                            break;
+                        case "reducir":
+                            // reducir(fn(acumulado, x) => …, inicial): el acumulado es del tipo del valor inicial
+                            tipos.Add(finIdx < t.Count && t[finIdx].Texto == "," ? Inferir(t, finIdx + 1, a) : elem);
+                            tipos.Add(elem);
+                            break;
+                    }
                 }
+                else if (CatalogoNexo.ParametrosDeFn.TryGetValue(Limpia(rec) + "." + t[metodo].Texto, out var cb) && cb.Argumento == posicion)
+                    tipos.AddRange(cb.Tipos);
             }
         }
         for (var n = 0; n < ps.Count; n++)
@@ -1728,6 +1760,29 @@ public sealed class AsistenteNexo : IAsistenteCodigo
             var (tok, tp, anotado) = ps[n];
             a.AgregarLocal(tok.Ini, fin, tok.Texto, anotado || n >= tipos.Count ? tp : tipos[n], tok.Ini, "parámetro");
         }
+    }
+
+    /// <summary>
+    /// Si el token <paramref name="k"/> empieza un argumento de una llamada f(a, b, …): índice de su «(» y posición del
+    /// argumento (0 = el primero). (-1, -1) si no está dentro de unos paréntesis de llamada.
+    /// </summary>
+    private static (int Abre, int Posicion) ArgumentoDeLlamada(List<T> t, int k)
+    {
+        int prof = 0, comas = 0;
+        for (var p = Previo(t, k); p >= 0; p = Previo(t, p))
+        {
+            if (t[p].Tipo != K.Sym) continue;
+            var tx = t[p].Texto;
+            if (tx is ")" or "]" or "}") prof++;
+            else if (tx is "(" or "[" or "{")
+            {
+                if (prof > 0) { prof--; continue; }
+                return tx == "(" ? (p, comas) : (-1, -1);
+            }
+            else if (prof == 0 && tx == ",") comas++;
+            else if (prof == 0 && tx == ";") break;
+        }
+        return (-1, -1);
     }
 
     /// <summary>Variables de un for o de una comprensión: valen dentro del bloque (o de los corchetes) y son elementos del iterable.</summary>
@@ -1985,6 +2040,7 @@ public sealed class AsistenteNexo : IAsistenteCodigo
         var t = Escanear(texto);
         var a = AnalizarTodo(t, texto);
         foreach (var (tok, msg) in a.ErroresImport) res.Add(new Diagnostico(tok.Ini, tok.Len, Gravedad.Error, msg));
+        AvisosVistas(t, res);
         var profundidad = 0;
 
         var globales = Globales();
@@ -2325,6 +2381,25 @@ public sealed class AsistenteNexo : IAsistenteCodigo
     }
 
     // =====================================================================
+
+    /// <summary>respuesta.vista("nombre", …): la plantilla tiene que existir dentro de vistas/ (igual que la busca Forja).</summary>
+    private void AvisosVistas(List<T> t, List<Diagnostico> res)
+    {
+        IReadOnlyDictionary<string, string>? p;
+        try { p = _proyecto(); } catch { p = null; }
+        for (var i = 0; i + 4 < t.Count; i++)
+        {
+            if (t[i].Texto != "respuesta" || t[i + 1].Texto != "." || t[i + 2].Texto != "vista" || t[i + 3].Texto != "(" || t[i + 4].Tipo != K.Str) continue;
+            var lit = t[i + 4].Texto;
+            if (lit.Length < 2 || lit[0] is not ('"' or '\'') || lit.StartsWith("\"\"\"", StringComparison.Ordinal)) continue;
+            var nombre = lit[1..^1];
+            var rel = Nexo.Plantillas.RutaVista(nombre, out var error);
+            if (rel is null) res.Add(new Diagnostico(t[i + 4].Ini, t[i + 4].Len, Gravedad.Error, error!));
+            else if (p is not null && !p.ContainsKey(rel))
+                res.Add(new Diagnostico(t[i + 4].Ini, t[i + 4].Len, Gravedad.Aviso,
+                    $"No existe la plantilla {rel}: créala (el nombre va sin «vistas/» y sin «.html») o corrige el nombre."));
+        }
+    }
 
     private static List<int> InicioLineas(string s)
     {

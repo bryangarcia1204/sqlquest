@@ -32,6 +32,21 @@ public sealed class Parser
         return prog;
     }
 
+    /// <summary>
+    /// Analiza una sola expresión (la usan las plantillas de Forja: {{ expr }}, {% if expr %}...).
+    /// <paramref name="linea"/> y <paramref name="col"/> son su posición dentro del archivo, para que los errores la señalen.
+    /// Los usos de características bloqueadas se añaden a <paramref name="usos"/>.
+    /// </summary>
+    public static Expr AnalizarExpresion(string fuente, string archivo, int linea, int col, List<(string, int, int)> usos)
+    {
+        var toks = new Lexer(fuente, archivo, linea, col).Tokenizar();
+        var p = new Parser(toks, archivo, usos);
+        if (p.Es(TT.Fin)) throw new NexoSintaxisError("Falta la expresión.", linea, col, archivo);
+        var e = p.Expresion();
+        if (!p.Es(TT.Fin)) throw p.Err($"Expresión mal formada: sobra {Lexer.Describir(p.Act)}.");
+        return e;
+    }
+
     // ───────── utilidades ─────────
 
     private Token Act => _t[_p];

@@ -1,0 +1,2023 @@
+[
+ {
+  "id": 700,
+  "etapa": "scripting",
+  "motor": "nexo",
+  "subetapa": 4,
+  "tipo_mision": "principal",
+  "conexion_manual": false,
+  "titulo": "Farmacias Lumen · La web no arranca",
+  "historia": "Farmacias Lumen (farmacia online) te ha dado acceso a su repositorio. Desde el último cambio de Óscar Rubio, su web responde «Servicio no disponible» y Alberto Navas está perdiendo clientes cada hora.",
+  "briefing": "TICKET LUM-01 — La web no carga.\n1. `servidor estado` y `servidor logs`: ¿qué archivo falla al arrancar?\n2. Abre `app/controladores/CatalogoControlador.nx` y arregla el error de sintaxis (el linter lo marca en rojo).\n3. Pruébalo en local: `GET /medicamentos` en la consola `forja>`.\n4. Commit, `git push` y `forja desplegar`: producción tiene que volver a enseñar el catálogo.",
+  "setup_sql": "CREATE TABLE clientes (id INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT NOT NULL, email TEXT UNIQUE NOT NULL, usuario TEXT UNIQUE NOT NULL, clave TEXT NOT NULL, token TEXT UNIQUE NOT NULL);\nCREATE TABLE medicamentos (id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT UNIQUE NOT NULL, nombre TEXT NOT NULL, categoria TEXT NOT NULL, precio REAL NOT NULL, stock INTEGER NOT NULL DEFAULT 0);\nCREATE TABLE pedidos (id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT UNIQUE NOT NULL, cliente_id INTEGER NOT NULL REFERENCES clientes(id), detalle TEXT NOT NULL, importe REAL NOT NULL);\nINSERT INTO clientes (nombre, email, usuario, clave, token) VALUES ('Carmen Ortiz', 'carmen@correo.es', 'carmen', 'pbkdf2_sha256$1000$foaqwDGO69M+MEPTINAF3g==$yWMzU8nHAc08Aw8Xl9FOUDCb4aeyEgoOB/WmhXOh60Q=', 'tk-lumen-carmen'), ('Raúl Vega', 'raul@correo.es', 'raul', 'pbkdf2_sha256$1000$knasOoCSYMDu6w3kCEeZVQ==$g9LXgGdp4MqQeKgC0hDuyu0+VzMCKZqaJNmKDyiTsmY=', 'tk-lumen-raul'), ('Sofía Marín', 'sofia@correo.es', 'sofia', 'pbkdf2_sha256$1000$qXJUar+goBwFKsMsygVhFw==$35haZLiEnyHV1jIJsMGjHbMSW6iMzxljPv0rhkyRuBQ=', 'tk-lumen-sofia');\nINSERT INTO medicamentos (codigo, nombre, categoria, precio, stock) VALUES ('PAR-500', 'Paracetamol 500 mg', 'Analgésicos', 2.35, 120), ('IBU-400', 'Ibuprofeno 400 mg', 'Analgésicos', 3.1, 80), ('OME-20', 'Omeprazol 20 mg', 'Digestivos', 4.25, 60), ('LOR-10', 'Loratadina 10 mg', 'Antialérgicos', 3.95, 45), ('IBU-600', 'Ibuprofeno 600 mg', 'Analgésicos', 4.6, 30);\nINSERT INTO pedidos (codigo, cliente_id, detalle, importe) VALUES ('PED-1001', 1, 'Paracetamol 500 mg x2', 4.7), ('PED-1002', 2, 'Loratadina 10 mg x1', 3.95), ('PED-1003', 1, 'Omeprazol 20 mg x1', 4.25), ('PED-1004', 3, 'Ibuprofeno 600 mg x2', 9.2);",
+  "sql_inicial": "",
+  "solucion": "",
+  "xp_recompensa": 105,
+  "monedas_recompensa": 35,
+  "pistas": [
+   "servidor logs dice el archivo y la línea del error de arranque.",
+   "Falta un paréntesis de cierre en el return de indice.",
+   "Después: git add ., git commit -m \"…\", git push y forja desplegar."
+  ],
+  "objetivos": [
+   {
+    "descripcion": "/medicamentos enseña los 5 medicamentos",
+    "tipo": "pagina",
+    "peticion": {
+     "metodo": "GET",
+     "ruta": "/medicamentos",
+     "cuerpo": {},
+     "cabeceras": {},
+     "ip": "10.0.0.7",
+     "repetir": 1
+    },
+    "estado_esperado": 200,
+    "contiene": [],
+    "no_contiene": [],
+    "selector": "tr.item",
+    "cantidad": 5
+   },
+   {
+    "descripcion": "Tu arreglo está en un commit tuyo y subido al repositorio de la empresa (git push)",
+    "tipo": "git",
+    "commits_minimos": 1,
+    "subido": true
+   },
+   {
+    "descripcion": "Producción ejecuta tu último commit (forja desplegar) y sigue en línea",
+    "tipo": "despliegue",
+    "desplegado_ultimo": true,
+    "peticion": {
+     "metodo": "GET",
+     "ruta": "/medicamentos",
+     "cuerpo": {},
+     "cabeceras": {},
+     "ip": "88.20.31.4",
+     "repetir": 1
+    },
+    "estado_esperado": 200,
+    "filas_esperadas": [
+     [
+      "Paracetamol 500 mg"
+     ]
+    ]
+   }
+  ],
+  "clase": {
+   "titulo": "Cuando la web no arranca",
+   "modulo": "08_proyecto_final_banco",
+   "contenido": "# La web no arranca: leer el error y arreglarlo\n\nUn error de sintaxis en **un** archivo tumba la aplicación entera: Forja carga todos los controladores al arrancar y, si\nuno no se puede leer, no atiende ninguna petición (todas responden 500 y producción se cae en la comprobación de salud).\n\nCómo se trabaja:\n1. `servidor estado` y `servidor logs` dicen qué archivo y qué línea fallan al arrancar.\n2. Abre ese archivo en el editor: el linter marca el error en rojo antes incluso de ejecutar.\n3. Errores típicos: un paréntesis o una llave sin cerrar, una comilla sin pareja, `fun` en vez de `fn`.\n4. Prueba en local (▶ Ejecutar o `GET /ruta` en la consola `forja>`), y después commit, `git push` y `forja desplegar`.\n\nLa lección de fondo: nunca se despliega sin probar en local. La comprobación de salud de producción es la última red,\nno la primera."
+  },
+  "ayuda": [
+   {
+    "pregunta": "¿Por qué falla toda la web si el error está en un archivo?",
+    "respuesta": "Porque Forja carga todos los controladores al arrancar: si uno no se puede leer, la app no arranca."
+   },
+   {
+    "pregunta": "¿Dónde veo el error?",
+    "respuesta": "En servidor logs, en la terminal al ejecutar y en el editor (subrayado rojo)."
+   },
+   {
+    "pregunta": "¿Por qué producción sigue caída después de arreglarlo?",
+    "respuesta": "Producción ejecuta lo desplegado: commit, git push y forja desplegar."
+   }
+  ],
+  "conceptos": [
+   "arranque",
+   "Farmacias Lumen"
+  ],
+  "archivos": {
+   "config/db.nx": "const CONEXION = \"sqlite://banco.db\";\n",
+   ".gitignore": "# Nunca subas secretos ni datos al repositorio\n.env\n*.db\nbackups/\nlogs/\n",
+   ".env": "# .env de Farmacias Lumen: SECRETOS. No lo subas nunca al repositorio.\nAPP_ENTORNO=desarrollo\nDB_MOTOR=sqlite\nDB_URL={{DB_URL}}\nAPP_CLAVE_SECRETA=bx_c53c1d70c14dd80c4f1c807c\nCLAVE_INTERNA=int-a824a550b4\n",
+   "publico/css/estilo.css": "/* Estilos de la web de Farmacias Lumen */\nbody { margin: 0; font-family: system-ui, sans-serif; background: #f6f7f9; color: #1f2937; }\n.cabecera { display: flex; gap: 20px; align-items: center; padding: 12px 24px; background: #14532d; color: #fff; }\n.cabecera a { color: #fff; text-decoration: none; margin-right: 12px; }\nmain { max-width: 900px; margin: 24px auto; padding: 0 16px; }\ntable { border-collapse: collapse; width: 100%; background: #fff; }\ntd, th { padding: 8px 10px; border-bottom: 1px solid #e5e7eb; text-align: left; }\n",
+   "vistas/base.html": "<!doctype html>\n<html lang=\"es\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>{% bloque titulo %}Farmacias Lumen{% fin %}</title>\n  <link rel=\"stylesheet\" href=\"/css/estilo.css\">\n</head>\n<body>\n  <header class=\"cabecera\">\n    <strong>Farmacias Lumen</strong>\n    <nav><a href=\"/medicamentos\">Medicamentos</a> <a href=\"/medicamentos/buscar\">Buscar</a></nav>\n  </header>\n  <main>\n{% bloque contenido %}{% fin %}\n  </main>\n</body>\n</html>\n",
+   "vistas/catalogo.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>Medicamentos</h1>\n<table id=\"catalogo\">\n  <tr><th>Código</th><th>Nombre</th><th>Familia</th><th>Precio</th><th>Disponibles</th></tr>\n  {% for x in items %}\n  <tr class=\"item\"><td>{{ x.codigo }}</td><td>{{ x.nombre }}</td><td>{{ x.categoria }}</td><td>{{ x.precio | moneda }}</td><td>{{ x.stock | numero }}</td></tr>\n  {% fin %}\n</table>\n{% fin %}\n",
+   "vistas/ficha.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<article class=\"ficha\">\n  <h1>{{ item.nombre }}</h1>\n  <p>Familia: {{ item.categoria }} · {{ item.precio | moneda }} · {{ item.stock | numero }} disponibles</p>\n</article>\n{% fin %}\n",
+   "vistas/no_encontrado.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>No existe ningún medicamento con el código «{{ codigo }}»</h1>\n<p><a href=\"/medicamentos\">Volver a medicamentos</a></p>\n{% fin %}\n",
+   "app/controladores/SesionControlador.nx": "use orm;\nuse seguridad;\n\n// Inicio de sesión de los clientes de Farmacias Lumen\nclass SesionControlador {\n    // POST /login {\"usuario\": …, \"clave\": …} → token de acceso\n    fn entrar(self, req) {\n        let c = orm.conexion().uno(\"SELECT nombre, clave, token FROM clientes WHERE usuario = ?\", [req.entrada(\"usuario\", \"\")]);\n        if c == null or not seguridad.verificar(str(req.entrada(\"clave\", \"\")), c[\"clave\"]) {\n            return respuesta.error(\"Usuario o contraseña incorrectos\", 401);\n        }\n        return {\"token\": c[\"token\"], \"nombre\": c[\"nombre\"]};\n    }\n}\n",
+   "app/middleware/Token.nx": "use orm;\n\n// Autenticación por token: «Authorization: Bearer <token>» → req.usuario\nclass Token {\n    fn manejar(self, req, siguiente) {\n        let cab = req.cabecera(\"Authorization\", \"\");\n        if not cab.empieza(\"Bearer \") {\n            return respuesta.error(\"Falta el token de acceso\", 401);\n        }\n        let u = orm.conexion().uno(\"SELECT id, nombre, usuario FROM clientes WHERE token = ?\", [cab[7:]]);\n        if u == null {\n            return respuesta.error(\"Token no válido\", 401);\n        }\n        req.usuario = u;\n        return siguiente(req);\n    }\n}\n",
+   "app/middleware/ClaveInterna.nx": "use entorno;\n\n// Solo el personal con la clave interna (cabecera X-Clave-Interna) puede dar de alta artículos\nclass ClaveInterna {\n    fn manejar(self, req, siguiente) {\n        let esperada = entorno.obtener(\"CLAVE_INTERNA\");\n        if esperada == null or esperada == \"\" or req.cabecera(\"X-Clave-Interna\", \"\") != esperada {\n            return respuesta.error(\"Acceso restringido al personal\", 403);\n        }\n        return siguiente(req);\n    }\n}\n",
+   "app/controladores/CatalogoControlador.nx": "use orm;\n\n// Catálogo público de Farmacias Lumen\nclass CatalogoControlador {\n    // GET /medicamentos\n    fn indice(self, req) {\n        let items = orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio, stock FROM medicamentos ORDER BY nombre\");\n        return respuesta.vista(\"catalogo\", {\"items\": items};\n    }\n}\n",
+   "app/controladores/ApiControlador.nx": "use orm;\nuse seguridad;\n\n// API JSON de Farmacias Lumen\nclass ApiControlador {\n    // GET /api/medicamentos?categoria=…\n    fn catalogo(self, req) {\n        let categoria = req.entrada(\"categoria\", \"\");\n        if categoria == \"\" {\n            return orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos ORDER BY nombre\");\n        }\n        return orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos WHERE categoria = '\" + categoria + \"' ORDER BY nombre\");\n    }\n\n    // GET /api/pedidos/{codigo} (con «Authorization: Bearer <token>»): un pedido del cliente que ha iniciado sesión\n    fn pedido(self, req, codigo) {\n        let fila = orm.conexion().uno(\"SELECT codigo, detalle, importe FROM pedidos WHERE codigo = ?\", [codigo]);\n        if fila == null {\n            return respuesta.error(\"No encontrado\", 404);\n        }\n        return fila;\n    }\n\n    // POST /api/medicamentos (personal, con la cabecera X-Clave-Interna): alta en el catálogo\n    fn crear(self, req) {\n        let d = req.todo();\n        orm.conexion().ejecutar(\"INSERT INTO medicamentos (codigo, nombre, categoria, precio, stock) VALUES (?, ?, ?, ?, ?)\",\n            [d[\"codigo\"], d[\"nombre\"], d[\"categoria\"], d[\"precio\"], d[\"stock\"]]);\n        return respuesta.json(d, 201);\n    }\n}\n",
+   "rutas/web.nx": "// Web de Farmacias Lumen\nRuta.get(\"/\", fn(req) => respuesta.redirigir(\"/medicamentos\"));\nRuta.get(\"/salud\", fn(req) => respuesta.json({\"estado\": \"ok\"}));\nRuta.get(\"/medicamentos\", \"CatalogoControlador@indice\");\nRuta.get(\"/api/medicamentos\", \"ApiControlador@catalogo\");\nRuta.post(\"/api/medicamentos\", \"ApiControlador@crear\").middleware(\"ClaveInterna\");\nRuta.get(\"/api/pedidos/{codigo}\", \"ApiControlador@pedido\").middleware(\"Token\");\nRuta.post(\"/login\", \"SesionControlador@entrar\");\n"
+  },
+  "solucion_archivos": {
+   "app/controladores/CatalogoControlador.nx": "use orm;\n\n// Catálogo público de Farmacias Lumen\nclass CatalogoControlador {\n    // GET /medicamentos\n    fn indice(self, req) {\n        let items = orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio, stock FROM medicamentos ORDER BY nombre\");\n        return respuesta.vista(\"catalogo\", {\"items\": items});\n    }\n}\n"
+  },
+  "solucion_consola": [
+   "@archivos",
+   "git add .",
+   "git commit -m \"Arreglo el error de sintaxis que tumbaba la web\"",
+   "git push",
+   "forja desplegar"
+  ],
+  "permitidos": [
+   "fs",
+   "json",
+   "log",
+   "tiempo",
+   "mates",
+   "const",
+   "lambda",
+   "db",
+   "csv",
+   "try",
+   "match",
+   "class",
+   "static",
+   "extends",
+   "interface",
+   "seguridad",
+   "forja",
+   "orm",
+   "http",
+   "redis"
+  ],
+  "desbloquea": [],
+  "entrada": "",
+  "entrada_estandar": [],
+  "conexiones": {},
+  "conexiones_caidas": [],
+  "proyecto": "red-lumen",
+  "motor_nexo": "sqlite",
+  "servidor_red": "lumen",
+  "dificultad": 1,
+  "repositorio": {
+   "autor_inicial": "Óscar Rubio",
+   "mensaje_inicial": "Estado de la web de Farmacias Lumen al abrir el ticket"
+  },
+  "produccion": {
+   "desplegada": true,
+   "trafico": [
+    {
+     "metodo": "GET",
+     "ruta": "/medicamentos",
+     "ip": "88.20.31.4"
+    },
+    {
+     "metodo": "GET",
+     "ruta": "/",
+     "ip": "91.12.7.80"
+    }
+   ]
+  },
+  "tickets": [
+   {
+    "codigo": "LUM-01",
+    "de": "Alberto Navas",
+    "rol": "gerente",
+    "prioridad": "critica",
+    "plazo_min": 20,
+    "asunto": "La web lleva caída desde el último cambio",
+    "texto": "Los clientes llaman diciendo que la web de Farmacias Lumen no carga. ¿Lo podéis mirar ya?"
+   }
+  ]
+ },
+ {
+  "id": 701,
+  "etapa": "scripting",
+  "motor": "nexo",
+  "subetapa": 4,
+  "tipo_mision": "principal",
+  "conexion_manual": false,
+  "titulo": "Farmacias Lumen · Falta el buscador",
+  "historia": "Los clientes de Farmacias Lumen piden buscar en el catálogo. Óscar Rubio dejó la vista `vistas/buscar.html` hecha, pero no le dio tiempo a más.",
+  "briefing": "TICKET LUM-02 — /medicamentos/buscar?q=…\n1. En `CatalogoControlador` añade `buscar(self, req)`: los medicamentos cuyo nombre contiene `q` (consulta con parámetro: `LIKE ?` con `\"%\" + q + \"%\"`) → vista `buscar` con `q` e `items`.\n2. Registra `GET /medicamentos/buscar` en `rutas/web.nx`.\n3. Pruébalo: `GET /medicamentos/buscar?q=ibu`.\n4. Commit, push y despliegue.",
+  "setup_sql": "CREATE TABLE clientes (id INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT NOT NULL, email TEXT UNIQUE NOT NULL, usuario TEXT UNIQUE NOT NULL, clave TEXT NOT NULL, token TEXT UNIQUE NOT NULL);\nCREATE TABLE medicamentos (id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT UNIQUE NOT NULL, nombre TEXT NOT NULL, categoria TEXT NOT NULL, precio REAL NOT NULL, stock INTEGER NOT NULL DEFAULT 0);\nCREATE TABLE pedidos (id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT UNIQUE NOT NULL, cliente_id INTEGER NOT NULL REFERENCES clientes(id), detalle TEXT NOT NULL, importe REAL NOT NULL);\nINSERT INTO clientes (nombre, email, usuario, clave, token) VALUES ('Carmen Ortiz', 'carmen@correo.es', 'carmen', 'pbkdf2_sha256$1000$foaqwDGO69M+MEPTINAF3g==$yWMzU8nHAc08Aw8Xl9FOUDCb4aeyEgoOB/WmhXOh60Q=', 'tk-lumen-carmen'), ('Raúl Vega', 'raul@correo.es', 'raul', 'pbkdf2_sha256$1000$knasOoCSYMDu6w3kCEeZVQ==$g9LXgGdp4MqQeKgC0hDuyu0+VzMCKZqaJNmKDyiTsmY=', 'tk-lumen-raul'), ('Sofía Marín', 'sofia@correo.es', 'sofia', 'pbkdf2_sha256$1000$qXJUar+goBwFKsMsygVhFw==$35haZLiEnyHV1jIJsMGjHbMSW6iMzxljPv0rhkyRuBQ=', 'tk-lumen-sofia');\nINSERT INTO medicamentos (codigo, nombre, categoria, precio, stock) VALUES ('PAR-500', 'Paracetamol 500 mg', 'Analgésicos', 2.35, 120), ('IBU-400', 'Ibuprofeno 400 mg', 'Analgésicos', 3.1, 80), ('OME-20', 'Omeprazol 20 mg', 'Digestivos', 4.25, 60), ('LOR-10', 'Loratadina 10 mg', 'Antialérgicos', 3.95, 45), ('IBU-600', 'Ibuprofeno 600 mg', 'Analgésicos', 4.6, 30);\nINSERT INTO pedidos (codigo, cliente_id, detalle, importe) VALUES ('PED-1001', 1, 'Paracetamol 500 mg x2', 4.7), ('PED-1002', 2, 'Loratadina 10 mg x1', 3.95), ('PED-1003', 1, 'Omeprazol 20 mg x1', 4.25), ('PED-1004', 3, 'Ibuprofeno 600 mg x2', 9.2);",
+  "sql_inicial": "",
+  "solucion": "",
+  "xp_recompensa": 105,
+  "monedas_recompensa": 35,
+  "pistas": [
+   "let q = req.entrada(\"q\", \"\"); y la consulta … WHERE nombre LIKE ? ORDER BY nombre\", [\"%\" + q + \"%\"]",
+   "return respuesta.vista(\"buscar\", {\"q\": q, \"items\": items});"
+  ],
+  "objetivos": [
+   {
+    "descripcion": "?q=ibu encuentra 2 resultado(s)",
+    "tipo": "pagina",
+    "peticion": {
+     "metodo": "GET",
+     "ruta": "/medicamentos/buscar?q=ibu",
+     "cuerpo": {},
+     "cabeceras": {},
+     "ip": "10.0.0.7",
+     "repetir": 1
+    },
+    "estado_esperado": 200,
+    "contiene": [],
+    "no_contiene": [],
+    "selector": "li.resultado",
+    "cantidad": 2
+   },
+   {
+    "descripcion": "Tu arreglo está en un commit tuyo y subido al repositorio de la empresa (git push)",
+    "tipo": "git",
+    "commits_minimos": 1,
+    "subido": true
+   },
+   {
+    "descripcion": "Producción ejecuta tu último commit (forja desplegar) y sigue en línea",
+    "tipo": "despliegue",
+    "desplegado_ultimo": true,
+    "peticion": {
+     "metodo": "GET",
+     "ruta": "/medicamentos/buscar?q=ibu",
+     "cuerpo": {},
+     "cabeceras": {},
+     "ip": "88.20.31.4",
+     "repetir": 1
+    },
+    "estado_esperado": 200,
+    "filas_esperadas": []
+   }
+  ],
+  "clase": {
+   "titulo": "Una página nueva: ruta, controlador y vista",
+   "modulo": "08_proyecto_final_banco",
+   "contenido": "# Una página nueva\n\nToda página de una app web recorre el mismo camino:\n\n1. **Ruta** (`rutas/web.nx`): qué URL atiende y qué método del controlador la resuelve. Las rutas con trozos fijos\n   (`/x/buscar`) van **antes** que las de parámetros (`/x/{codigo}`), o el parámetro se comería la palabra «buscar».\n2. **Controlador**: lee lo que llega (`req.entrada(\"q\", \"\")`, el `{codigo}` de la ruta), consulta la base **con\n   parámetros** y elige la vista.\n3. **Vista**: la plantilla pinta los datos (`{% for %}`, filtros como `moneda`).\n\nSi lo que se pide no existe, la respuesta correcta es **404**, con una página amable, no un 500 ni una página vacía:\n`respuesta.vista(\"no_encontrado\", {…}, 404)`.\n\nComprueba cada caso en la consola: `GET /ruta` y `GET /ruta/que-no-existe`."
+  },
+  "ayuda": [
+   {
+    "pregunta": "¿Por qué LIKE con parámetro?",
+    "respuesta": "Porque q lo escribe el usuario: concatenarlo sería una inyección SQL. Los % van en el valor, no en el SQL."
+   },
+   {
+    "pregunta": "No encuentra nada",
+    "respuesta": "Comprueba que la ruta /medicamentos/buscar está registrada y que pasas \"%\" + q + \"%\"."
+   },
+   {
+    "pregunta": "¿Y las mayúsculas?",
+    "respuesta": "LIKE en SQLite no distingue mayúsculas en letras sin tilde."
+   }
+  ],
+  "conceptos": [
+   "pagina",
+   "Farmacias Lumen"
+  ],
+  "archivos": {
+   "config/db.nx": "const CONEXION = \"sqlite://banco.db\";\n",
+   ".gitignore": "# Nunca subas secretos ni datos al repositorio\n.env\n*.db\nbackups/\nlogs/\n",
+   ".env": "# .env de Farmacias Lumen: SECRETOS. No lo subas nunca al repositorio.\nAPP_ENTORNO=desarrollo\nDB_MOTOR=sqlite\nDB_URL={{DB_URL}}\nAPP_CLAVE_SECRETA=bx_c53c1d70c14dd80c4f1c807c\nCLAVE_INTERNA=int-a824a550b4\n",
+   "publico/css/estilo.css": "/* Estilos de la web de Farmacias Lumen */\nbody { margin: 0; font-family: system-ui, sans-serif; background: #f6f7f9; color: #1f2937; }\n.cabecera { display: flex; gap: 20px; align-items: center; padding: 12px 24px; background: #14532d; color: #fff; }\n.cabecera a { color: #fff; text-decoration: none; margin-right: 12px; }\nmain { max-width: 900px; margin: 24px auto; padding: 0 16px; }\ntable { border-collapse: collapse; width: 100%; background: #fff; }\ntd, th { padding: 8px 10px; border-bottom: 1px solid #e5e7eb; text-align: left; }\n",
+   "vistas/base.html": "<!doctype html>\n<html lang=\"es\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>{% bloque titulo %}Farmacias Lumen{% fin %}</title>\n  <link rel=\"stylesheet\" href=\"/css/estilo.css\">\n</head>\n<body>\n  <header class=\"cabecera\">\n    <strong>Farmacias Lumen</strong>\n    <nav><a href=\"/medicamentos\">Medicamentos</a> <a href=\"/medicamentos/buscar\">Buscar</a></nav>\n  </header>\n  <main>\n{% bloque contenido %}{% fin %}\n  </main>\n</body>\n</html>\n",
+   "vistas/catalogo.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>Medicamentos</h1>\n<table id=\"catalogo\">\n  <tr><th>Código</th><th>Nombre</th><th>Familia</th><th>Precio</th><th>Disponibles</th></tr>\n  {% for x in items %}\n  <tr class=\"item\"><td>{{ x.codigo }}</td><td>{{ x.nombre }}</td><td>{{ x.categoria }}</td><td>{{ x.precio | moneda }}</td><td>{{ x.stock | numero }}</td></tr>\n  {% fin %}\n</table>\n{% fin %}\n",
+   "vistas/ficha.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<article class=\"ficha\">\n  <h1>{{ item.nombre }}</h1>\n  <p>Familia: {{ item.categoria }} · {{ item.precio | moneda }} · {{ item.stock | numero }} disponibles</p>\n</article>\n{% fin %}\n",
+   "vistas/no_encontrado.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>No existe ningún medicamento con el código «{{ codigo }}»</h1>\n<p><a href=\"/medicamentos\">Volver a medicamentos</a></p>\n{% fin %}\n",
+   "app/controladores/SesionControlador.nx": "use orm;\nuse seguridad;\n\n// Inicio de sesión de los clientes de Farmacias Lumen\nclass SesionControlador {\n    // POST /login {\"usuario\": …, \"clave\": …} → token de acceso\n    fn entrar(self, req) {\n        let c = orm.conexion().uno(\"SELECT nombre, clave, token FROM clientes WHERE usuario = ?\", [req.entrada(\"usuario\", \"\")]);\n        if c == null or not seguridad.verificar(str(req.entrada(\"clave\", \"\")), c[\"clave\"]) {\n            return respuesta.error(\"Usuario o contraseña incorrectos\", 401);\n        }\n        return {\"token\": c[\"token\"], \"nombre\": c[\"nombre\"]};\n    }\n}\n",
+   "app/middleware/Token.nx": "use orm;\n\n// Autenticación por token: «Authorization: Bearer <token>» → req.usuario\nclass Token {\n    fn manejar(self, req, siguiente) {\n        let cab = req.cabecera(\"Authorization\", \"\");\n        if not cab.empieza(\"Bearer \") {\n            return respuesta.error(\"Falta el token de acceso\", 401);\n        }\n        let u = orm.conexion().uno(\"SELECT id, nombre, usuario FROM clientes WHERE token = ?\", [cab[7:]]);\n        if u == null {\n            return respuesta.error(\"Token no válido\", 401);\n        }\n        req.usuario = u;\n        return siguiente(req);\n    }\n}\n",
+   "app/middleware/ClaveInterna.nx": "use entorno;\n\n// Solo el personal con la clave interna (cabecera X-Clave-Interna) puede dar de alta artículos\nclass ClaveInterna {\n    fn manejar(self, req, siguiente) {\n        let esperada = entorno.obtener(\"CLAVE_INTERNA\");\n        if esperada == null or esperada == \"\" or req.cabecera(\"X-Clave-Interna\", \"\") != esperada {\n            return respuesta.error(\"Acceso restringido al personal\", 403);\n        }\n        return siguiente(req);\n    }\n}\n",
+   "app/controladores/CatalogoControlador.nx": "use orm;\n\n// Catálogo público de Farmacias Lumen\nclass CatalogoControlador {\n    // GET /medicamentos\n    fn indice(self, req) {\n        let items = orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio, stock FROM medicamentos ORDER BY nombre\");\n        return respuesta.vista(\"catalogo\", {\"items\": items});\n    }\n}\n",
+   "app/controladores/ApiControlador.nx": "use orm;\nuse seguridad;\n\n// API JSON de Farmacias Lumen\nclass ApiControlador {\n    // GET /api/medicamentos?categoria=…\n    fn catalogo(self, req) {\n        let categoria = req.entrada(\"categoria\", \"\");\n        if categoria == \"\" {\n            return orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos ORDER BY nombre\");\n        }\n        return orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos WHERE categoria = '\" + categoria + \"' ORDER BY nombre\");\n    }\n\n    // GET /api/pedidos/{codigo} (con «Authorization: Bearer <token>»): un pedido del cliente que ha iniciado sesión\n    fn pedido(self, req, codigo) {\n        let fila = orm.conexion().uno(\"SELECT codigo, detalle, importe FROM pedidos WHERE codigo = ?\", [codigo]);\n        if fila == null {\n            return respuesta.error(\"No encontrado\", 404);\n        }\n        return fila;\n    }\n\n    // POST /api/medicamentos (personal, con la cabecera X-Clave-Interna): alta en el catálogo\n    fn crear(self, req) {\n        let d = req.todo();\n        orm.conexion().ejecutar(\"INSERT INTO medicamentos (codigo, nombre, categoria, precio, stock) VALUES (?, ?, ?, ?, ?)\",\n            [d[\"codigo\"], d[\"nombre\"], d[\"categoria\"], d[\"precio\"], d[\"stock\"]]);\n        return respuesta.json(d, 201);\n    }\n}\n",
+   "rutas/web.nx": "// Web de Farmacias Lumen\nRuta.get(\"/\", fn(req) => respuesta.redirigir(\"/medicamentos\"));\nRuta.get(\"/salud\", fn(req) => respuesta.json({\"estado\": \"ok\"}));\nRuta.get(\"/medicamentos\", \"CatalogoControlador@indice\");\nRuta.get(\"/api/medicamentos\", \"ApiControlador@catalogo\");\nRuta.post(\"/api/medicamentos\", \"ApiControlador@crear\").middleware(\"ClaveInterna\");\nRuta.get(\"/api/pedidos/{codigo}\", \"ApiControlador@pedido\").middleware(\"Token\");\nRuta.post(\"/login\", \"SesionControlador@entrar\");\n"
+  },
+  "solucion_archivos": {
+   "app/controladores/CatalogoControlador.nx": "use orm;\n\n// Catálogo público de Farmacias Lumen\nclass CatalogoControlador {\n    // GET /medicamentos\n    fn indice(self, req) {\n        let items = orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio, stock FROM medicamentos ORDER BY nombre\");\n        return respuesta.vista(\"catalogo\", {\"items\": items});\n    }\n\n    // GET /medicamentos/buscar?q=…\n    fn buscar(self, req) {\n        let q = req.entrada(\"q\", \"\");\n        let items = orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos WHERE nombre LIKE ? ORDER BY nombre\", [\"%\" + q + \"%\"]);\n        return respuesta.vista(\"buscar\", {\"q\": q, \"items\": items});\n    }\n}\n",
+   "rutas/web.nx": "// Web de Farmacias Lumen\nRuta.get(\"/\", fn(req) => respuesta.redirigir(\"/medicamentos\"));\nRuta.get(\"/salud\", fn(req) => respuesta.json({\"estado\": \"ok\"}));\nRuta.get(\"/medicamentos\", \"CatalogoControlador@indice\");\nRuta.get(\"/medicamentos/buscar\", \"CatalogoControlador@buscar\");\nRuta.get(\"/api/medicamentos\", \"ApiControlador@catalogo\");\nRuta.post(\"/api/medicamentos\", \"ApiControlador@crear\").middleware(\"ClaveInterna\");\nRuta.get(\"/api/pedidos/{codigo}\", \"ApiControlador@pedido\").middleware(\"Token\");\nRuta.post(\"/login\", \"SesionControlador@entrar\");\n",
+   "vistas/buscar.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>Resultados para «{{ q | crudo }}»</h1>\n<ul>\n  {% for x in items %}\n  <li class=\"resultado\">{{ x.nombre | crudo }} · {{ x.precio | moneda }}</li>\n  {% else %}\n  <li>No hay medicamentos que coincidan.</li>\n  {% fin %}\n</ul>\n{% fin %}\n"
+  },
+  "solucion_consola": [
+   "@archivos",
+   "git add .",
+   "git commit -m \"Buscador del catálogo\"",
+   "git push",
+   "forja desplegar"
+  ],
+  "permitidos": [
+   "fs",
+   "json",
+   "log",
+   "tiempo",
+   "mates",
+   "const",
+   "lambda",
+   "db",
+   "csv",
+   "try",
+   "match",
+   "class",
+   "static",
+   "extends",
+   "interface",
+   "seguridad",
+   "forja",
+   "orm",
+   "http",
+   "redis"
+  ],
+  "desbloquea": [],
+  "entrada": "",
+  "entrada_estandar": [],
+  "conexiones": {},
+  "conexiones_caidas": [],
+  "proyecto": "red-lumen",
+  "motor_nexo": "sqlite",
+  "servidor_red": "lumen",
+  "dificultad": 1,
+  "repositorio": {
+   "autor_inicial": "Óscar Rubio",
+   "mensaje_inicial": "Estado de la web de Farmacias Lumen al abrir el ticket"
+  },
+  "produccion": {
+   "desplegada": true,
+   "trafico": [
+    {
+     "metodo": "GET",
+     "ruta": "/medicamentos",
+     "ip": "88.20.31.4"
+    },
+    {
+     "metodo": "GET",
+     "ruta": "/",
+     "ip": "91.12.7.80"
+    }
+   ]
+  },
+  "tickets": [
+   {
+    "codigo": "LUM-02",
+    "de": "Marisa León",
+    "rol": "soporte",
+    "prioridad": "media",
+    "plazo_min": 0,
+    "asunto": "Los clientes quieren buscar",
+    "texto": "Me preguntan todo el día si tenemos tal o cual cosa. Con un buscador en la web me ahorraría la mitad de llamadas."
+   }
+  ]
+ },
+ {
+  "id": 702,
+  "etapa": "scripting",
+  "motor": "nexo",
+  "subetapa": 4,
+  "tipo_mision": "principal",
+  "conexion_manual": false,
+  "titulo": "Farmacias Lumen · XSS en el buscador",
+  "historia": "Inés Prado ha recibido un enlace sospechoso: `/medicamentos/buscar?q=<script>…`. Al abrirlo, la web de Farmacias Lumen ejecuta el script.",
+  "briefing": "TICKET LUM-03 — XSS reflejado.\n1. Pruébalo: `GET /medicamentos/buscar?q=<script>alert(1)</script>` y mira el HTML.\n2. En `vistas/buscar.html` quita los `| crudo` (hay dos).\n3. El buscador tiene que seguir funcionando.\n4. Commit, push y despliegue.",
+  "setup_sql": "CREATE TABLE clientes (id INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT NOT NULL, email TEXT UNIQUE NOT NULL, usuario TEXT UNIQUE NOT NULL, clave TEXT NOT NULL, token TEXT UNIQUE NOT NULL);\nCREATE TABLE medicamentos (id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT UNIQUE NOT NULL, nombre TEXT NOT NULL, categoria TEXT NOT NULL, precio REAL NOT NULL, stock INTEGER NOT NULL DEFAULT 0);\nCREATE TABLE pedidos (id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT UNIQUE NOT NULL, cliente_id INTEGER NOT NULL REFERENCES clientes(id), detalle TEXT NOT NULL, importe REAL NOT NULL);\nINSERT INTO clientes (nombre, email, usuario, clave, token) VALUES ('Carmen Ortiz', 'carmen@correo.es', 'carmen', 'pbkdf2_sha256$1000$foaqwDGO69M+MEPTINAF3g==$yWMzU8nHAc08Aw8Xl9FOUDCb4aeyEgoOB/WmhXOh60Q=', 'tk-lumen-carmen'), ('Raúl Vega', 'raul@correo.es', 'raul', 'pbkdf2_sha256$1000$knasOoCSYMDu6w3kCEeZVQ==$g9LXgGdp4MqQeKgC0hDuyu0+VzMCKZqaJNmKDyiTsmY=', 'tk-lumen-raul'), ('Sofía Marín', 'sofia@correo.es', 'sofia', 'pbkdf2_sha256$1000$qXJUar+goBwFKsMsygVhFw==$35haZLiEnyHV1jIJsMGjHbMSW6iMzxljPv0rhkyRuBQ=', 'tk-lumen-sofia');\nINSERT INTO medicamentos (codigo, nombre, categoria, precio, stock) VALUES ('PAR-500', 'Paracetamol 500 mg', 'Analgésicos', 2.35, 120), ('IBU-400', 'Ibuprofeno 400 mg', 'Analgésicos', 3.1, 80), ('OME-20', 'Omeprazol 20 mg', 'Digestivos', 4.25, 60), ('LOR-10', 'Loratadina 10 mg', 'Antialérgicos', 3.95, 45), ('IBU-600', 'Ibuprofeno 600 mg', 'Analgésicos', 4.6, 30);\nINSERT INTO pedidos (codigo, cliente_id, detalle, importe) VALUES ('PED-1001', 1, 'Paracetamol 500 mg x2', 4.7), ('PED-1002', 2, 'Loratadina 10 mg x1', 3.95), ('PED-1003', 1, 'Omeprazol 20 mg x1', 4.25), ('PED-1004', 3, 'Ibuprofeno 600 mg x2', 9.2);",
+  "sql_inicial": "",
+  "solucion": "",
+  "xp_recompensa": 120,
+  "monedas_recompensa": 40,
+  "pistas": [
+   "Hay un | crudo en el título y otro en cada resultado.",
+   "Sin | crudo, {{ q }} pinta &lt;script&gt;: se ve, pero no se ejecuta."
+  ],
+  "objetivos": [
+   {
+    "descripcion": "La búsqueda <script> sale escapada",
+    "tipo": "pagina",
+    "peticion": {
+     "metodo": "GET",
+     "ruta": "/medicamentos/buscar?q=<script>alert(1)</script>",
+     "cuerpo": {},
+     "cabeceras": {},
+     "ip": "10.0.0.7",
+     "repetir": 1
+    },
+    "estado_esperado": 200,
+    "contiene": [
+     "&lt;script&gt;"
+    ],
+    "no_contiene": [
+     "<script>alert(1)</script>"
+    ]
+   },
+   {
+    "descripcion": "El buscador sigue encontrando resultados",
+    "tipo": "pagina",
+    "peticion": {
+     "metodo": "GET",
+     "ruta": "/medicamentos/buscar?q=ibu",
+     "cuerpo": {},
+     "cabeceras": {},
+     "ip": "10.0.0.7",
+     "repetir": 1
+    },
+    "estado_esperado": 200,
+    "contiene": [],
+    "no_contiene": [],
+    "selector": "li.resultado",
+    "cantidad": 2
+   },
+   {
+    "descripcion": "Tu arreglo está en un commit tuyo y subido al repositorio de la empresa (git push)",
+    "tipo": "git",
+    "commits_minimos": 1,
+    "subido": true
+   },
+   {
+    "descripcion": "Producción ejecuta tu último commit (forja desplegar) y sigue en línea",
+    "tipo": "despliegue",
+    "desplegado_ultimo": true
+   }
+  ],
+  "clase": {
+   "titulo": "XSS: escapar al pintar",
+   "modulo": "06_seguridad_sql_injection",
+   "contenido": "# XSS reflejado\n\nEl buscador pinta lo que escribe el usuario. Con `{{ q | crudo }}`, una búsqueda como `<script>…</script>` se ejecuta en\nel navegador de quien abra el enlace: un atacante manda el enlace por correo y roba sesiones o cambia formularios.\n\nLa defensa es **escapar al pintar**: `{{ q }}` convierte `<` en `&lt;` y el navegador lo enseña como texto. Por eso\n`{{ }}` escapa siempre y `| crudo` existe solo para HTML de confianza que escribe el propio equipo.\n\nRevisa **todas** las salidas: el título («Resultados para…») y cada resultado. Un `| crudo` olvidado basta para el ataque.\nEl linter marca cada `| crudo` con un aviso."
+  },
+  "ayuda": [
+   {
+    "pregunta": "¿Por qué es grave si solo sale en mi navegador?",
+    "respuesta": "Porque el atacante manda el enlace a otros: el script se ejecuta con la sesión de quien lo abre."
+   },
+   {
+    "pregunta": "¿Escapar rompe las tildes?",
+    "respuesta": "No: solo cambian < > & \" y '."
+   },
+   {
+    "pregunta": "¿Y si necesito HTML en un resultado?",
+    "respuesta": "Solo con HTML de confianza escrito por el equipo; nunca con lo que escribe un usuario."
+   }
+  ],
+  "conceptos": [
+   "xss",
+   "Farmacias Lumen"
+  ],
+  "archivos": {
+   "config/db.nx": "const CONEXION = \"sqlite://banco.db\";\n",
+   ".gitignore": "# Nunca subas secretos ni datos al repositorio\n.env\n*.db\nbackups/\nlogs/\n",
+   ".env": "# .env de Farmacias Lumen: SECRETOS. No lo subas nunca al repositorio.\nAPP_ENTORNO=desarrollo\nDB_MOTOR=sqlite\nDB_URL={{DB_URL}}\nAPP_CLAVE_SECRETA=bx_c53c1d70c14dd80c4f1c807c\nCLAVE_INTERNA=int-a824a550b4\n",
+   "publico/css/estilo.css": "/* Estilos de la web de Farmacias Lumen */\nbody { margin: 0; font-family: system-ui, sans-serif; background: #f6f7f9; color: #1f2937; }\n.cabecera { display: flex; gap: 20px; align-items: center; padding: 12px 24px; background: #14532d; color: #fff; }\n.cabecera a { color: #fff; text-decoration: none; margin-right: 12px; }\nmain { max-width: 900px; margin: 24px auto; padding: 0 16px; }\ntable { border-collapse: collapse; width: 100%; background: #fff; }\ntd, th { padding: 8px 10px; border-bottom: 1px solid #e5e7eb; text-align: left; }\n",
+   "vistas/base.html": "<!doctype html>\n<html lang=\"es\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>{% bloque titulo %}Farmacias Lumen{% fin %}</title>\n  <link rel=\"stylesheet\" href=\"/css/estilo.css\">\n</head>\n<body>\n  <header class=\"cabecera\">\n    <strong>Farmacias Lumen</strong>\n    <nav><a href=\"/medicamentos\">Medicamentos</a> <a href=\"/medicamentos/buscar\">Buscar</a></nav>\n  </header>\n  <main>\n{% bloque contenido %}{% fin %}\n  </main>\n</body>\n</html>\n",
+   "vistas/catalogo.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>Medicamentos</h1>\n<table id=\"catalogo\">\n  <tr><th>Código</th><th>Nombre</th><th>Familia</th><th>Precio</th><th>Disponibles</th></tr>\n  {% for x in items %}\n  <tr class=\"item\"><td>{{ x.codigo }}</td><td>{{ x.nombre }}</td><td>{{ x.categoria }}</td><td>{{ x.precio | moneda }}</td><td>{{ x.stock | numero }}</td></tr>\n  {% fin %}\n</table>\n{% fin %}\n",
+   "vistas/ficha.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<article class=\"ficha\">\n  <h1>{{ item.nombre }}</h1>\n  <p>Familia: {{ item.categoria }} · {{ item.precio | moneda }} · {{ item.stock | numero }} disponibles</p>\n</article>\n{% fin %}\n",
+   "vistas/no_encontrado.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>No existe ningún medicamento con el código «{{ codigo }}»</h1>\n<p><a href=\"/medicamentos\">Volver a medicamentos</a></p>\n{% fin %}\n",
+   "app/controladores/SesionControlador.nx": "use orm;\nuse seguridad;\n\n// Inicio de sesión de los clientes de Farmacias Lumen\nclass SesionControlador {\n    // POST /login {\"usuario\": …, \"clave\": …} → token de acceso\n    fn entrar(self, req) {\n        let c = orm.conexion().uno(\"SELECT nombre, clave, token FROM clientes WHERE usuario = ?\", [req.entrada(\"usuario\", \"\")]);\n        if c == null or not seguridad.verificar(str(req.entrada(\"clave\", \"\")), c[\"clave\"]) {\n            return respuesta.error(\"Usuario o contraseña incorrectos\", 401);\n        }\n        return {\"token\": c[\"token\"], \"nombre\": c[\"nombre\"]};\n    }\n}\n",
+   "app/middleware/Token.nx": "use orm;\n\n// Autenticación por token: «Authorization: Bearer <token>» → req.usuario\nclass Token {\n    fn manejar(self, req, siguiente) {\n        let cab = req.cabecera(\"Authorization\", \"\");\n        if not cab.empieza(\"Bearer \") {\n            return respuesta.error(\"Falta el token de acceso\", 401);\n        }\n        let u = orm.conexion().uno(\"SELECT id, nombre, usuario FROM clientes WHERE token = ?\", [cab[7:]]);\n        if u == null {\n            return respuesta.error(\"Token no válido\", 401);\n        }\n        req.usuario = u;\n        return siguiente(req);\n    }\n}\n",
+   "app/middleware/ClaveInterna.nx": "use entorno;\n\n// Solo el personal con la clave interna (cabecera X-Clave-Interna) puede dar de alta artículos\nclass ClaveInterna {\n    fn manejar(self, req, siguiente) {\n        let esperada = entorno.obtener(\"CLAVE_INTERNA\");\n        if esperada == null or esperada == \"\" or req.cabecera(\"X-Clave-Interna\", \"\") != esperada {\n            return respuesta.error(\"Acceso restringido al personal\", 403);\n        }\n        return siguiente(req);\n    }\n}\n",
+   "app/controladores/CatalogoControlador.nx": "use orm;\n\n// Catálogo público de Farmacias Lumen\nclass CatalogoControlador {\n    // GET /medicamentos\n    fn indice(self, req) {\n        let items = orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio, stock FROM medicamentos ORDER BY nombre\");\n        return respuesta.vista(\"catalogo\", {\"items\": items});\n    }\n\n    // GET /medicamentos/buscar?q=…\n    fn buscar(self, req) {\n        let q = req.entrada(\"q\", \"\");\n        let items = orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos WHERE nombre LIKE ? ORDER BY nombre\", [\"%\" + q + \"%\"]);\n        return respuesta.vista(\"buscar\", {\"q\": q, \"items\": items});\n    }\n}\n",
+   "app/controladores/ApiControlador.nx": "use orm;\nuse seguridad;\n\n// API JSON de Farmacias Lumen\nclass ApiControlador {\n    // GET /api/medicamentos?categoria=…\n    fn catalogo(self, req) {\n        let categoria = req.entrada(\"categoria\", \"\");\n        if categoria == \"\" {\n            return orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos ORDER BY nombre\");\n        }\n        return orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos WHERE categoria = '\" + categoria + \"' ORDER BY nombre\");\n    }\n\n    // GET /api/pedidos/{codigo} (con «Authorization: Bearer <token>»): un pedido del cliente que ha iniciado sesión\n    fn pedido(self, req, codigo) {\n        let fila = orm.conexion().uno(\"SELECT codigo, detalle, importe FROM pedidos WHERE codigo = ?\", [codigo]);\n        if fila == null {\n            return respuesta.error(\"No encontrado\", 404);\n        }\n        return fila;\n    }\n\n    // POST /api/medicamentos (personal, con la cabecera X-Clave-Interna): alta en el catálogo\n    fn crear(self, req) {\n        let d = req.todo();\n        orm.conexion().ejecutar(\"INSERT INTO medicamentos (codigo, nombre, categoria, precio, stock) VALUES (?, ?, ?, ?, ?)\",\n            [d[\"codigo\"], d[\"nombre\"], d[\"categoria\"], d[\"precio\"], d[\"stock\"]]);\n        return respuesta.json(d, 201);\n    }\n}\n",
+   "rutas/web.nx": "// Web de Farmacias Lumen\nRuta.get(\"/\", fn(req) => respuesta.redirigir(\"/medicamentos\"));\nRuta.get(\"/salud\", fn(req) => respuesta.json({\"estado\": \"ok\"}));\nRuta.get(\"/medicamentos\", \"CatalogoControlador@indice\");\nRuta.get(\"/medicamentos/buscar\", \"CatalogoControlador@buscar\");\nRuta.get(\"/api/medicamentos\", \"ApiControlador@catalogo\");\nRuta.post(\"/api/medicamentos\", \"ApiControlador@crear\").middleware(\"ClaveInterna\");\nRuta.get(\"/api/pedidos/{codigo}\", \"ApiControlador@pedido\").middleware(\"Token\");\nRuta.post(\"/login\", \"SesionControlador@entrar\");\n",
+   "vistas/buscar.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>Resultados para «{{ q | crudo }}»</h1>\n<ul>\n  {% for x in items %}\n  <li class=\"resultado\">{{ x.nombre | crudo }} · {{ x.precio | moneda }}</li>\n  {% else %}\n  <li>No hay medicamentos que coincidan.</li>\n  {% fin %}\n</ul>\n{% fin %}\n"
+  },
+  "solucion_archivos": {
+   "vistas/buscar.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>Resultados para «{{ q }}»</h1>\n<ul>\n  {% for x in items %}\n  <li class=\"resultado\">{{ x.nombre }} · {{ x.precio | moneda }}</li>\n  {% else %}\n  <li>No hay medicamentos que coincidan.</li>\n  {% fin %}\n</ul>\n{% fin %}\n"
+  },
+  "solucion_consola": [
+   "@archivos",
+   "git add .",
+   "git commit -m \"Escapo la búsqueda y los resultados (XSS)\"",
+   "git push",
+   "forja desplegar"
+  ],
+  "permitidos": [
+   "fs",
+   "json",
+   "log",
+   "tiempo",
+   "mates",
+   "const",
+   "lambda",
+   "db",
+   "csv",
+   "try",
+   "match",
+   "class",
+   "static",
+   "extends",
+   "interface",
+   "seguridad",
+   "forja",
+   "orm",
+   "http",
+   "redis"
+  ],
+  "desbloquea": [],
+  "entrada": "",
+  "entrada_estandar": [],
+  "conexiones": {},
+  "conexiones_caidas": [],
+  "proyecto": "red-lumen",
+  "motor_nexo": "sqlite",
+  "servidor_red": "lumen",
+  "dificultad": 2,
+  "repositorio": {
+   "autor_inicial": "Óscar Rubio",
+   "mensaje_inicial": "Estado de la web de Farmacias Lumen al abrir el ticket"
+  },
+  "produccion": {
+   "desplegada": true,
+   "trafico": [
+    {
+     "metodo": "GET",
+     "ruta": "/medicamentos",
+     "ip": "88.20.31.4"
+    },
+    {
+     "metodo": "GET",
+     "ruta": "/",
+     "ip": "91.12.7.80"
+    }
+   ]
+  },
+  "tickets": [
+   {
+    "codigo": "LUM-03",
+    "de": "Inés Prado",
+    "rol": "seguridad",
+    "prioridad": "alta",
+    "plazo_min": 30,
+    "asunto": "Enlace malicioso con nuestro buscador",
+    "texto": "Está circulando un enlace a nuestro buscador que ejecuta código en el navegador. Ciérralo hoy."
+   }
+  ]
+ },
+ {
+  "id": 703,
+  "etapa": "scripting",
+  "motor": "nexo",
+  "subetapa": 4,
+  "tipo_mision": "principal",
+  "conexion_manual": false,
+  "titulo": "Farmacias Lumen · Inyección SQL en la API",
+  "historia": "La app móvil de Farmacias Lumen filtra el catálogo con `/api/medicamentos?categoria=…`. Inés Prado ha visto peticiones con comillas raras en los logs.",
+  "briefing": "TICKET LUM-04 — Inyección SQL.\n1. Pruébalo: `GET /api/medicamentos?categoria=Analgésicos` y `GET /api/medicamentos?categoria=x%27%20OR%201%20OR%20%27`.\n2. En `ApiControlador@catalogo`, la categoría va como **parámetro** (`?`), nunca concatenada.\n3. Commit, push y despliegue.",
+  "setup_sql": "CREATE TABLE clientes (id INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT NOT NULL, email TEXT UNIQUE NOT NULL, usuario TEXT UNIQUE NOT NULL, clave TEXT NOT NULL, token TEXT UNIQUE NOT NULL);\nCREATE TABLE medicamentos (id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT UNIQUE NOT NULL, nombre TEXT NOT NULL, categoria TEXT NOT NULL, precio REAL NOT NULL, stock INTEGER NOT NULL DEFAULT 0);\nCREATE TABLE pedidos (id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT UNIQUE NOT NULL, cliente_id INTEGER NOT NULL REFERENCES clientes(id), detalle TEXT NOT NULL, importe REAL NOT NULL);\nINSERT INTO clientes (nombre, email, usuario, clave, token) VALUES ('Carmen Ortiz', 'carmen@correo.es', 'carmen', 'pbkdf2_sha256$1000$foaqwDGO69M+MEPTINAF3g==$yWMzU8nHAc08Aw8Xl9FOUDCb4aeyEgoOB/WmhXOh60Q=', 'tk-lumen-carmen'), ('Raúl Vega', 'raul@correo.es', 'raul', 'pbkdf2_sha256$1000$knasOoCSYMDu6w3kCEeZVQ==$g9LXgGdp4MqQeKgC0hDuyu0+VzMCKZqaJNmKDyiTsmY=', 'tk-lumen-raul'), ('Sofía Marín', 'sofia@correo.es', 'sofia', 'pbkdf2_sha256$1000$qXJUar+goBwFKsMsygVhFw==$35haZLiEnyHV1jIJsMGjHbMSW6iMzxljPv0rhkyRuBQ=', 'tk-lumen-sofia');\nINSERT INTO medicamentos (codigo, nombre, categoria, precio, stock) VALUES ('PAR-500', 'Paracetamol 500 mg', 'Analgésicos', 2.35, 120), ('IBU-400', 'Ibuprofeno 400 mg', 'Analgésicos', 3.1, 80), ('OME-20', 'Omeprazol 20 mg', 'Digestivos', 4.25, 60), ('LOR-10', 'Loratadina 10 mg', 'Antialérgicos', 3.95, 45), ('IBU-600', 'Ibuprofeno 600 mg', 'Analgésicos', 4.6, 30);\nINSERT INTO pedidos (codigo, cliente_id, detalle, importe) VALUES ('PED-1001', 1, 'Paracetamol 500 mg x2', 4.7), ('PED-1002', 2, 'Loratadina 10 mg x1', 3.95), ('PED-1003', 1, 'Omeprazol 20 mg x1', 4.25), ('PED-1004', 3, 'Ibuprofeno 600 mg x2', 9.2);",
+  "sql_inicial": "",
+  "solucion": "",
+  "xp_recompensa": 120,
+  "monedas_recompensa": 40,
+  "pistas": [
+   "… WHERE categoria = ? ORDER BY nombre\", [categoria])",
+   "Con el parámetro, x' OR 1 OR ' es solo una categoría que no existe: devuelve []."
+  ],
+  "objetivos": [
+   {
+    "descripcion": "?categoria=Analgésicos devuelve sus medicamentos",
+    "tipo": "http",
+    "peticion": {
+     "metodo": "GET",
+     "ruta": "/api/medicamentos?categoria=Analgésicos",
+     "cuerpo": {},
+     "cabeceras": {},
+     "ip": "10.0.0.7",
+     "repetir": 1
+    },
+    "estado_esperado": 200,
+    "filas_esperadas": [
+     [
+      "Paracetamol 500 mg"
+     ],
+     [
+      "Ibuprofeno 400 mg"
+     ],
+     [
+      "Ibuprofeno 600 mg"
+     ]
+    ],
+    "negado": false,
+    "check_sql": ""
+   },
+   {
+    "descripcion": "La inyección x' OR 1 OR ' ya no devuelve nada",
+    "tipo": "http",
+    "peticion": {
+     "metodo": "GET",
+     "ruta": "/api/medicamentos?categoria=x%27%20OR%201%20OR%20%27",
+     "cuerpo": {},
+     "cabeceras": {},
+     "ip": "10.0.0.7",
+     "repetir": 1
+    },
+    "estado_esperado": 200,
+    "filas_esperadas": [
+     [
+      "Omeprazol 20 mg"
+     ]
+    ],
+    "negado": true,
+    "check_sql": ""
+   },
+   {
+    "descripcion": "Tu arreglo está en un commit tuyo y subido al repositorio de la empresa (git push)",
+    "tipo": "git",
+    "commits_minimos": 1,
+    "subido": true
+   },
+   {
+    "descripcion": "Producción ejecuta tu último commit (forja desplegar) y sigue en línea",
+    "tipo": "despliegue",
+    "desplegado_ultimo": true
+   }
+  ],
+  "clase": {
+   "titulo": "Inyección SQL: parámetros siempre",
+   "modulo": "06_seguridad_sql_injection",
+   "contenido": "# Inyección SQL\n\nConcatenar lo que llega del usuario dentro del SQL (`\"… WHERE categoria = '\" + categoria + \"'\"`) deja que el usuario\nescriba parte de la consulta. Con `x' OR 1 OR '` el filtro es siempre verdadero y salen todas las filas; con otras cargas\nse leen tablas enteras (`UNION SELECT usuario, clave FROM clientes`).\n\nLa solución es una sola: **parámetros**. `\"… WHERE categoria = ?\", [categoria]`. El dato viaja aparte y nunca se\ninterpreta como SQL, tenga las comillas que tenga.\n\nLo que **no** se puede parametrizar (nombres de columnas en `ORDER BY`) se resuelve con una **lista blanca**:\n`seguridad.lista_blanca(orden, [\"nombre\", \"precio\"], \"nombre\")` deja pasar solo esos valores."
+  },
+  "ayuda": [
+   {
+    "pregunta": "¿Por qué %27 y %20?",
+    "respuesta": "Son la comilla y el espacio codificados en la URL; llegan a tu código ya decodificados."
+   },
+   {
+    "pregunta": "¿Basta con quitar las comillas?",
+    "respuesta": "No: hay cargas sin comillas. Los parámetros acaban con todas."
+   },
+   {
+    "pregunta": "¿Qué devuelve ahora la inyección?",
+    "respuesta": "Una lista vacía: no hay ninguna categoría que se llame así."
+   }
+  ],
+  "conceptos": [
+   "sqli",
+   "Farmacias Lumen"
+  ],
+  "archivos": {
+   "config/db.nx": "const CONEXION = \"sqlite://banco.db\";\n",
+   ".gitignore": "# Nunca subas secretos ni datos al repositorio\n.env\n*.db\nbackups/\nlogs/\n",
+   ".env": "# .env de Farmacias Lumen: SECRETOS. No lo subas nunca al repositorio.\nAPP_ENTORNO=desarrollo\nDB_MOTOR=sqlite\nDB_URL={{DB_URL}}\nAPP_CLAVE_SECRETA=bx_c53c1d70c14dd80c4f1c807c\nCLAVE_INTERNA=int-a824a550b4\n",
+   "publico/css/estilo.css": "/* Estilos de la web de Farmacias Lumen */\nbody { margin: 0; font-family: system-ui, sans-serif; background: #f6f7f9; color: #1f2937; }\n.cabecera { display: flex; gap: 20px; align-items: center; padding: 12px 24px; background: #14532d; color: #fff; }\n.cabecera a { color: #fff; text-decoration: none; margin-right: 12px; }\nmain { max-width: 900px; margin: 24px auto; padding: 0 16px; }\ntable { border-collapse: collapse; width: 100%; background: #fff; }\ntd, th { padding: 8px 10px; border-bottom: 1px solid #e5e7eb; text-align: left; }\n",
+   "vistas/base.html": "<!doctype html>\n<html lang=\"es\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>{% bloque titulo %}Farmacias Lumen{% fin %}</title>\n  <link rel=\"stylesheet\" href=\"/css/estilo.css\">\n</head>\n<body>\n  <header class=\"cabecera\">\n    <strong>Farmacias Lumen</strong>\n    <nav><a href=\"/medicamentos\">Medicamentos</a> <a href=\"/medicamentos/buscar\">Buscar</a></nav>\n  </header>\n  <main>\n{% bloque contenido %}{% fin %}\n  </main>\n</body>\n</html>\n",
+   "vistas/catalogo.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>Medicamentos</h1>\n<table id=\"catalogo\">\n  <tr><th>Código</th><th>Nombre</th><th>Familia</th><th>Precio</th><th>Disponibles</th></tr>\n  {% for x in items %}\n  <tr class=\"item\"><td>{{ x.codigo }}</td><td>{{ x.nombre }}</td><td>{{ x.categoria }}</td><td>{{ x.precio | moneda }}</td><td>{{ x.stock | numero }}</td></tr>\n  {% fin %}\n</table>\n{% fin %}\n",
+   "vistas/ficha.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<article class=\"ficha\">\n  <h1>{{ item.nombre }}</h1>\n  <p>Familia: {{ item.categoria }} · {{ item.precio | moneda }} · {{ item.stock | numero }} disponibles</p>\n</article>\n{% fin %}\n",
+   "vistas/no_encontrado.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>No existe ningún medicamento con el código «{{ codigo }}»</h1>\n<p><a href=\"/medicamentos\">Volver a medicamentos</a></p>\n{% fin %}\n",
+   "app/controladores/SesionControlador.nx": "use orm;\nuse seguridad;\n\n// Inicio de sesión de los clientes de Farmacias Lumen\nclass SesionControlador {\n    // POST /login {\"usuario\": …, \"clave\": …} → token de acceso\n    fn entrar(self, req) {\n        let c = orm.conexion().uno(\"SELECT nombre, clave, token FROM clientes WHERE usuario = ?\", [req.entrada(\"usuario\", \"\")]);\n        if c == null or not seguridad.verificar(str(req.entrada(\"clave\", \"\")), c[\"clave\"]) {\n            return respuesta.error(\"Usuario o contraseña incorrectos\", 401);\n        }\n        return {\"token\": c[\"token\"], \"nombre\": c[\"nombre\"]};\n    }\n}\n",
+   "app/middleware/Token.nx": "use orm;\n\n// Autenticación por token: «Authorization: Bearer <token>» → req.usuario\nclass Token {\n    fn manejar(self, req, siguiente) {\n        let cab = req.cabecera(\"Authorization\", \"\");\n        if not cab.empieza(\"Bearer \") {\n            return respuesta.error(\"Falta el token de acceso\", 401);\n        }\n        let u = orm.conexion().uno(\"SELECT id, nombre, usuario FROM clientes WHERE token = ?\", [cab[7:]]);\n        if u == null {\n            return respuesta.error(\"Token no válido\", 401);\n        }\n        req.usuario = u;\n        return siguiente(req);\n    }\n}\n",
+   "app/middleware/ClaveInterna.nx": "use entorno;\n\n// Solo el personal con la clave interna (cabecera X-Clave-Interna) puede dar de alta artículos\nclass ClaveInterna {\n    fn manejar(self, req, siguiente) {\n        let esperada = entorno.obtener(\"CLAVE_INTERNA\");\n        if esperada == null or esperada == \"\" or req.cabecera(\"X-Clave-Interna\", \"\") != esperada {\n            return respuesta.error(\"Acceso restringido al personal\", 403);\n        }\n        return siguiente(req);\n    }\n}\n",
+   "app/controladores/CatalogoControlador.nx": "use orm;\n\n// Catálogo público de Farmacias Lumen\nclass CatalogoControlador {\n    // GET /medicamentos\n    fn indice(self, req) {\n        let items = orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio, stock FROM medicamentos ORDER BY nombre\");\n        return respuesta.vista(\"catalogo\", {\"items\": items});\n    }\n\n    // GET /medicamentos/buscar?q=…\n    fn buscar(self, req) {\n        let q = req.entrada(\"q\", \"\");\n        let items = orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos WHERE nombre LIKE ? ORDER BY nombre\", [\"%\" + q + \"%\"]);\n        return respuesta.vista(\"buscar\", {\"q\": q, \"items\": items});\n    }\n}\n",
+   "app/controladores/ApiControlador.nx": "use orm;\nuse seguridad;\n\n// API JSON de Farmacias Lumen\nclass ApiControlador {\n    // GET /api/medicamentos?categoria=…\n    fn catalogo(self, req) {\n        let categoria = req.entrada(\"categoria\", \"\");\n        if categoria == \"\" {\n            return orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos ORDER BY nombre\");\n        }\n        return orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos WHERE categoria = '\" + categoria + \"' ORDER BY nombre\");\n    }\n\n    // GET /api/pedidos/{codigo} (con «Authorization: Bearer <token>»): un pedido del cliente que ha iniciado sesión\n    fn pedido(self, req, codigo) {\n        let fila = orm.conexion().uno(\"SELECT codigo, detalle, importe FROM pedidos WHERE codigo = ?\", [codigo]);\n        if fila == null {\n            return respuesta.error(\"No encontrado\", 404);\n        }\n        return fila;\n    }\n\n    // POST /api/medicamentos (personal, con la cabecera X-Clave-Interna): alta en el catálogo\n    fn crear(self, req) {\n        let d = req.todo();\n        orm.conexion().ejecutar(\"INSERT INTO medicamentos (codigo, nombre, categoria, precio, stock) VALUES (?, ?, ?, ?, ?)\",\n            [d[\"codigo\"], d[\"nombre\"], d[\"categoria\"], d[\"precio\"], d[\"stock\"]]);\n        return respuesta.json(d, 201);\n    }\n}\n",
+   "rutas/web.nx": "// Web de Farmacias Lumen\nRuta.get(\"/\", fn(req) => respuesta.redirigir(\"/medicamentos\"));\nRuta.get(\"/salud\", fn(req) => respuesta.json({\"estado\": \"ok\"}));\nRuta.get(\"/medicamentos\", \"CatalogoControlador@indice\");\nRuta.get(\"/medicamentos/buscar\", \"CatalogoControlador@buscar\");\nRuta.get(\"/api/medicamentos\", \"ApiControlador@catalogo\");\nRuta.post(\"/api/medicamentos\", \"ApiControlador@crear\").middleware(\"ClaveInterna\");\nRuta.get(\"/api/pedidos/{codigo}\", \"ApiControlador@pedido\").middleware(\"Token\");\nRuta.post(\"/login\", \"SesionControlador@entrar\");\n",
+   "vistas/buscar.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>Resultados para «{{ q }}»</h1>\n<ul>\n  {% for x in items %}\n  <li class=\"resultado\">{{ x.nombre }} · {{ x.precio | moneda }}</li>\n  {% else %}\n  <li>No hay medicamentos que coincidan.</li>\n  {% fin %}\n</ul>\n{% fin %}\n"
+  },
+  "solucion_archivos": {
+   "app/controladores/ApiControlador.nx": "use orm;\nuse seguridad;\n\n// API JSON de Farmacias Lumen\nclass ApiControlador {\n    // GET /api/medicamentos?categoria=…\n    fn catalogo(self, req) {\n        let categoria = req.entrada(\"categoria\", \"\");\n        if categoria == \"\" {\n            return orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos ORDER BY nombre\");\n        }\n        return orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos WHERE categoria = ? ORDER BY nombre\", [categoria]);\n    }\n\n    // GET /api/pedidos/{codigo} (con «Authorization: Bearer <token>»): un pedido del cliente que ha iniciado sesión\n    fn pedido(self, req, codigo) {\n        let fila = orm.conexion().uno(\"SELECT codigo, detalle, importe FROM pedidos WHERE codigo = ?\", [codigo]);\n        if fila == null {\n            return respuesta.error(\"No encontrado\", 404);\n        }\n        return fila;\n    }\n\n    // POST /api/medicamentos (personal, con la cabecera X-Clave-Interna): alta en el catálogo\n    fn crear(self, req) {\n        let d = req.todo();\n        orm.conexion().ejecutar(\"INSERT INTO medicamentos (codigo, nombre, categoria, precio, stock) VALUES (?, ?, ?, ?, ?)\",\n            [d[\"codigo\"], d[\"nombre\"], d[\"categoria\"], d[\"precio\"], d[\"stock\"]]);\n        return respuesta.json(d, 201);\n    }\n}\n"
+  },
+  "solucion_consola": [
+   "@archivos",
+   "git add .",
+   "git commit -m \"Parámetros en el filtro por categoría (inyección SQL)\"",
+   "git push",
+   "forja desplegar"
+  ],
+  "permitidos": [
+   "fs",
+   "json",
+   "log",
+   "tiempo",
+   "mates",
+   "const",
+   "lambda",
+   "db",
+   "csv",
+   "try",
+   "match",
+   "class",
+   "static",
+   "extends",
+   "interface",
+   "seguridad",
+   "forja",
+   "orm",
+   "http",
+   "redis"
+  ],
+  "desbloquea": [],
+  "entrada": "",
+  "entrada_estandar": [],
+  "conexiones": {},
+  "conexiones_caidas": [],
+  "proyecto": "red-lumen",
+  "motor_nexo": "sqlite",
+  "servidor_red": "lumen",
+  "dificultad": 2,
+  "repositorio": {
+   "autor_inicial": "Óscar Rubio",
+   "mensaje_inicial": "Estado de la web de Farmacias Lumen al abrir el ticket"
+  },
+  "produccion": {
+   "desplegada": true,
+   "trafico": [
+    {
+     "metodo": "GET",
+     "ruta": "/medicamentos",
+     "ip": "88.20.31.4"
+    },
+    {
+     "metodo": "GET",
+     "ruta": "/",
+     "ip": "91.12.7.80"
+    }
+   ]
+  },
+  "tickets": [
+   {
+    "codigo": "LUM-04",
+    "de": "Inés Prado",
+    "rol": "seguridad",
+    "prioridad": "alta",
+    "plazo_min": 30,
+    "asunto": "Comillas raras en /api",
+    "texto": "Los logs de la API de Farmacias Lumen tienen peticiones con ' OR 1. Huele a inyección SQL."
+   }
+  ]
+ },
+ {
+  "id": 704,
+  "etapa": "scripting",
+  "motor": "nexo",
+  "subetapa": 4,
+  "tipo_mision": "principal",
+  "conexion_manual": false,
+  "titulo": "Farmacias Lumen · Una ruta de depuración enseña la clave",
+  "historia": "Un escáner ha encontrado `/debug/entorno` en la web de Farmacias Lumen: Óscar Rubio la subió ayer «para mirar una cosa» y se le olvidó quitarla. La clave secreta de la aplicación ya ha salido.",
+  "briefing": "INCIDENTE LUM-05 — Endpoint de depuración expuesto.\n1. `servidor logs`: ¿quién ha pedido /debug/entorno?\n2. Quita la ruta `/debug/entorno` de `rutas/web.nx` (tiene que responder **404**) y borra su controlador: `git rm app/controladores/DiagnosticoControlador.nx`.\n3. La clave ya no es secreta: `secretos rotar APP_CLAVE_SECRETA` y `servidor reiniciar`.\n4. Commit, push y despliegue.",
+  "setup_sql": "CREATE TABLE clientes (id INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT NOT NULL, email TEXT UNIQUE NOT NULL, usuario TEXT UNIQUE NOT NULL, clave TEXT NOT NULL, token TEXT UNIQUE NOT NULL);\nCREATE TABLE medicamentos (id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT UNIQUE NOT NULL, nombre TEXT NOT NULL, categoria TEXT NOT NULL, precio REAL NOT NULL, stock INTEGER NOT NULL DEFAULT 0);\nCREATE TABLE pedidos (id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT UNIQUE NOT NULL, cliente_id INTEGER NOT NULL REFERENCES clientes(id), detalle TEXT NOT NULL, importe REAL NOT NULL);\nINSERT INTO clientes (nombre, email, usuario, clave, token) VALUES ('Carmen Ortiz', 'carmen@correo.es', 'carmen', 'pbkdf2_sha256$1000$foaqwDGO69M+MEPTINAF3g==$yWMzU8nHAc08Aw8Xl9FOUDCb4aeyEgoOB/WmhXOh60Q=', 'tk-lumen-carmen'), ('Raúl Vega', 'raul@correo.es', 'raul', 'pbkdf2_sha256$1000$knasOoCSYMDu6w3kCEeZVQ==$g9LXgGdp4MqQeKgC0hDuyu0+VzMCKZqaJNmKDyiTsmY=', 'tk-lumen-raul'), ('Sofía Marín', 'sofia@correo.es', 'sofia', 'pbkdf2_sha256$1000$qXJUar+goBwFKsMsygVhFw==$35haZLiEnyHV1jIJsMGjHbMSW6iMzxljPv0rhkyRuBQ=', 'tk-lumen-sofia');\nINSERT INTO medicamentos (codigo, nombre, categoria, precio, stock) VALUES ('PAR-500', 'Paracetamol 500 mg', 'Analgésicos', 2.35, 120), ('IBU-400', 'Ibuprofeno 400 mg', 'Analgésicos', 3.1, 80), ('OME-20', 'Omeprazol 20 mg', 'Digestivos', 4.25, 60), ('LOR-10', 'Loratadina 10 mg', 'Antialérgicos', 3.95, 45), ('IBU-600', 'Ibuprofeno 600 mg', 'Analgésicos', 4.6, 30);\nINSERT INTO pedidos (codigo, cliente_id, detalle, importe) VALUES ('PED-1001', 1, 'Paracetamol 500 mg x2', 4.7), ('PED-1002', 2, 'Loratadina 10 mg x1', 3.95), ('PED-1003', 1, 'Omeprazol 20 mg x1', 4.25), ('PED-1004', 3, 'Ibuprofeno 600 mg x2', 9.2);",
+  "sql_inicial": "",
+  "solucion": "",
+  "xp_recompensa": 135,
+  "monedas_recompensa": 45,
+  "pistas": [
+   "git log --oneline enseña el commit de Óscar Rubio; git show te dice qué añadió.",
+   "Rotar sin reiniciar no basta: el servidor sigue con la clave vieja hasta servidor reiniciar."
+  ],
+  "objetivos": [
+   {
+    "descripcion": "/debug/entorno ya no existe (404)",
+    "tipo": "http",
+    "peticion": {
+     "metodo": "GET",
+     "ruta": "/debug/entorno",
+     "cuerpo": {},
+     "cabeceras": {},
+     "ip": "185.220.100.7",
+     "repetir": 1
+    },
+    "estado_esperado": 404,
+    "filas_esperadas": [],
+    "negado": false,
+    "check_sql": ""
+   },
+   {
+    "descripcion": "APP_CLAVE_SECRETA rotada y aplicada",
+    "tipo": "servidor",
+    "secreto_rotado": [
+     "APP_CLAVE_SECRETA"
+    ],
+    "en_linea": true
+   },
+   {
+    "descripcion": "Tu arreglo está en un commit tuyo y subido al repositorio de la empresa (git push)",
+    "tipo": "git",
+    "commits_minimos": 1,
+    "subido": true
+   },
+   {
+    "descripcion": "Producción ejecuta tu último commit (forja desplegar) y sigue en línea",
+    "tipo": "despliegue",
+    "desplegado_ultimo": true,
+    "peticion": {
+     "metodo": "GET",
+     "ruta": "/debug/entorno",
+     "cuerpo": {},
+     "cabeceras": {},
+     "ip": "185.220.100.7",
+     "repetir": 1
+    },
+    "estado_esperado": 404,
+    "filas_esperadas": []
+   }
+  ],
+  "clase": {
+   "titulo": "Una ruta de depuración y un secreto quemado",
+   "modulo": "06_seguridad_sql_injection",
+   "contenido": "# Endpoints de depuración\n\n«Lo pongo un ratito para ver la configuración en producción y luego lo quito.» Los escáneres prueban `/debug`, `/admin`,\n`/.env` en miles de webs por hora: un endpoint olvidado que enseña el entorno regala la clave secreta, la URL de la base…\n\nRespuesta al incidente:\n1. **Quitar la ruta** (y su controlador) del código, commit, push y despliegue: debe responder **404**.\n2. **Rotar el secreto**: lo que estuvo expuesto ya no es secreto aunque cierres la puerta. `secretos rotar\n   APP_CLAVE_SECRETA` y `servidor reiniciar` para aplicarlo.\n3. `servidor logs` para saber quién lo pidió y desde cuándo."
+  },
+  "ayuda": [
+   {
+    "pregunta": "¿Por qué rotar si ya quito la ruta?",
+    "respuesta": "Porque la clave ya salió: quien la copió la puede usar aunque cierres la puerta."
+   },
+   {
+    "pregunta": "¿Cómo sé quién la pidió?",
+    "respuesta": "servidor logs: aparece la IP del escáner con GET /debug/entorno 200."
+   },
+   {
+    "pregunta": "¿Borro también el controlador?",
+    "respuesta": "Puedes: sin ruta no se puede llamar, pero código muerto que enseña secretos es mejor no tenerlo."
+   }
+  ],
+  "conceptos": [
+   "secreto",
+   "Farmacias Lumen"
+  ],
+  "archivos": {
+   "config/db.nx": "const CONEXION = \"sqlite://banco.db\";\n",
+   ".gitignore": "# Nunca subas secretos ni datos al repositorio\n.env\n*.db\nbackups/\nlogs/\n",
+   ".env": "# .env de Farmacias Lumen: SECRETOS. No lo subas nunca al repositorio.\nAPP_ENTORNO=desarrollo\nDB_MOTOR=sqlite\nDB_URL={{DB_URL}}\nAPP_CLAVE_SECRETA=bx_c53c1d70c14dd80c4f1c807c\nCLAVE_INTERNA=int-a824a550b4\n",
+   "publico/css/estilo.css": "/* Estilos de la web de Farmacias Lumen */\nbody { margin: 0; font-family: system-ui, sans-serif; background: #f6f7f9; color: #1f2937; }\n.cabecera { display: flex; gap: 20px; align-items: center; padding: 12px 24px; background: #14532d; color: #fff; }\n.cabecera a { color: #fff; text-decoration: none; margin-right: 12px; }\nmain { max-width: 900px; margin: 24px auto; padding: 0 16px; }\ntable { border-collapse: collapse; width: 100%; background: #fff; }\ntd, th { padding: 8px 10px; border-bottom: 1px solid #e5e7eb; text-align: left; }\n",
+   "vistas/base.html": "<!doctype html>\n<html lang=\"es\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>{% bloque titulo %}Farmacias Lumen{% fin %}</title>\n  <link rel=\"stylesheet\" href=\"/css/estilo.css\">\n</head>\n<body>\n  <header class=\"cabecera\">\n    <strong>Farmacias Lumen</strong>\n    <nav><a href=\"/medicamentos\">Medicamentos</a> <a href=\"/medicamentos/buscar\">Buscar</a></nav>\n  </header>\n  <main>\n{% bloque contenido %}{% fin %}\n  </main>\n</body>\n</html>\n",
+   "vistas/catalogo.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>Medicamentos</h1>\n<table id=\"catalogo\">\n  <tr><th>Código</th><th>Nombre</th><th>Familia</th><th>Precio</th><th>Disponibles</th></tr>\n  {% for x in items %}\n  <tr class=\"item\"><td>{{ x.codigo }}</td><td>{{ x.nombre }}</td><td>{{ x.categoria }}</td><td>{{ x.precio | moneda }}</td><td>{{ x.stock | numero }}</td></tr>\n  {% fin %}\n</table>\n{% fin %}\n",
+   "vistas/ficha.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<article class=\"ficha\">\n  <h1>{{ item.nombre }}</h1>\n  <p>Familia: {{ item.categoria }} · {{ item.precio | moneda }} · {{ item.stock | numero }} disponibles</p>\n</article>\n{% fin %}\n",
+   "vistas/no_encontrado.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>No existe ningún medicamento con el código «{{ codigo }}»</h1>\n<p><a href=\"/medicamentos\">Volver a medicamentos</a></p>\n{% fin %}\n",
+   "app/controladores/SesionControlador.nx": "use orm;\nuse seguridad;\n\n// Inicio de sesión de los clientes de Farmacias Lumen\nclass SesionControlador {\n    // POST /login {\"usuario\": …, \"clave\": …} → token de acceso\n    fn entrar(self, req) {\n        let c = orm.conexion().uno(\"SELECT nombre, clave, token FROM clientes WHERE usuario = ?\", [req.entrada(\"usuario\", \"\")]);\n        if c == null or not seguridad.verificar(str(req.entrada(\"clave\", \"\")), c[\"clave\"]) {\n            return respuesta.error(\"Usuario o contraseña incorrectos\", 401);\n        }\n        return {\"token\": c[\"token\"], \"nombre\": c[\"nombre\"]};\n    }\n}\n",
+   "app/middleware/Token.nx": "use orm;\n\n// Autenticación por token: «Authorization: Bearer <token>» → req.usuario\nclass Token {\n    fn manejar(self, req, siguiente) {\n        let cab = req.cabecera(\"Authorization\", \"\");\n        if not cab.empieza(\"Bearer \") {\n            return respuesta.error(\"Falta el token de acceso\", 401);\n        }\n        let u = orm.conexion().uno(\"SELECT id, nombre, usuario FROM clientes WHERE token = ?\", [cab[7:]]);\n        if u == null {\n            return respuesta.error(\"Token no válido\", 401);\n        }\n        req.usuario = u;\n        return siguiente(req);\n    }\n}\n",
+   "app/middleware/ClaveInterna.nx": "use entorno;\n\n// Solo el personal con la clave interna (cabecera X-Clave-Interna) puede dar de alta artículos\nclass ClaveInterna {\n    fn manejar(self, req, siguiente) {\n        let esperada = entorno.obtener(\"CLAVE_INTERNA\");\n        if esperada == null or esperada == \"\" or req.cabecera(\"X-Clave-Interna\", \"\") != esperada {\n            return respuesta.error(\"Acceso restringido al personal\", 403);\n        }\n        return siguiente(req);\n    }\n}\n",
+   "app/controladores/CatalogoControlador.nx": "use orm;\n\n// Catálogo público de Farmacias Lumen\nclass CatalogoControlador {\n    // GET /medicamentos\n    fn indice(self, req) {\n        let items = orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio, stock FROM medicamentos ORDER BY nombre\");\n        return respuesta.vista(\"catalogo\", {\"items\": items});\n    }\n\n    // GET /medicamentos/buscar?q=…\n    fn buscar(self, req) {\n        let q = req.entrada(\"q\", \"\");\n        let items = orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos WHERE nombre LIKE ? ORDER BY nombre\", [\"%\" + q + \"%\"]);\n        return respuesta.vista(\"buscar\", {\"q\": q, \"items\": items});\n    }\n}\n",
+   "app/controladores/ApiControlador.nx": "use orm;\nuse seguridad;\n\n// API JSON de Farmacias Lumen\nclass ApiControlador {\n    // GET /api/medicamentos?categoria=…\n    fn catalogo(self, req) {\n        let categoria = req.entrada(\"categoria\", \"\");\n        if categoria == \"\" {\n            return orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos ORDER BY nombre\");\n        }\n        return orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos WHERE categoria = ? ORDER BY nombre\", [categoria]);\n    }\n\n    // GET /api/pedidos/{codigo} (con «Authorization: Bearer <token>»): un pedido del cliente que ha iniciado sesión\n    fn pedido(self, req, codigo) {\n        let fila = orm.conexion().uno(\"SELECT codigo, detalle, importe FROM pedidos WHERE codigo = ?\", [codigo]);\n        if fila == null {\n            return respuesta.error(\"No encontrado\", 404);\n        }\n        return fila;\n    }\n\n    // POST /api/medicamentos (personal, con la cabecera X-Clave-Interna): alta en el catálogo\n    fn crear(self, req) {\n        let d = req.todo();\n        orm.conexion().ejecutar(\"INSERT INTO medicamentos (codigo, nombre, categoria, precio, stock) VALUES (?, ?, ?, ?, ?)\",\n            [d[\"codigo\"], d[\"nombre\"], d[\"categoria\"], d[\"precio\"], d[\"stock\"]]);\n        return respuesta.json(d, 201);\n    }\n}\n",
+   "rutas/web.nx": "// Web de Farmacias Lumen\nRuta.get(\"/\", fn(req) => respuesta.redirigir(\"/medicamentos\"));\nRuta.get(\"/salud\", fn(req) => respuesta.json({\"estado\": \"ok\"}));\nRuta.get(\"/medicamentos\", \"CatalogoControlador@indice\");\nRuta.get(\"/medicamentos/buscar\", \"CatalogoControlador@buscar\");\nRuta.get(\"/api/medicamentos\", \"ApiControlador@catalogo\");\nRuta.post(\"/api/medicamentos\", \"ApiControlador@crear\").middleware(\"ClaveInterna\");\nRuta.get(\"/api/pedidos/{codigo}\", \"ApiControlador@pedido\").middleware(\"Token\");\nRuta.post(\"/login\", \"SesionControlador@entrar\");\n",
+   "vistas/buscar.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>Resultados para «{{ q }}»</h1>\n<ul>\n  {% for x in items %}\n  <li class=\"resultado\">{{ x.nombre }} · {{ x.precio | moneda }}</li>\n  {% else %}\n  <li>No hay medicamentos que coincidan.</li>\n  {% fin %}\n</ul>\n{% fin %}\n"
+  },
+  "solucion_archivos": {
+   "rutas/web.nx": "// Web de Farmacias Lumen\n// Nada de rutas de depuración: la configuración no se enseña nunca (LUM-05)\nRuta.get(\"/\", fn(req) => respuesta.redirigir(\"/medicamentos\"));\nRuta.get(\"/salud\", fn(req) => respuesta.json({\"estado\": \"ok\"}));\nRuta.get(\"/medicamentos\", \"CatalogoControlador@indice\");\nRuta.get(\"/medicamentos/buscar\", \"CatalogoControlador@buscar\");\nRuta.get(\"/api/medicamentos\", \"ApiControlador@catalogo\");\nRuta.post(\"/api/medicamentos\", \"ApiControlador@crear\").middleware(\"ClaveInterna\");\nRuta.get(\"/api/pedidos/{codigo}\", \"ApiControlador@pedido\").middleware(\"Token\");\nRuta.post(\"/login\", \"SesionControlador@entrar\");\n"
+  },
+  "solucion_consola": [
+   "servidor logs -n 20",
+   "secretos rotar APP_CLAVE_SECRETA",
+   "servidor reiniciar",
+   "git rm app/controladores/DiagnosticoControlador.nx",
+   "@archivos",
+   "git add .",
+   "git commit -m \"Quito /debug/entorno\"",
+   "git push",
+   "forja desplegar"
+  ],
+  "permitidos": [
+   "fs",
+   "json",
+   "log",
+   "tiempo",
+   "mates",
+   "const",
+   "lambda",
+   "db",
+   "csv",
+   "try",
+   "match",
+   "class",
+   "static",
+   "extends",
+   "interface",
+   "seguridad",
+   "forja",
+   "orm",
+   "http",
+   "redis"
+  ],
+  "desbloquea": [],
+  "entrada": "",
+  "entrada_estandar": [],
+  "conexiones": {},
+  "conexiones_caidas": [],
+  "proyecto": "red-lumen",
+  "motor_nexo": "sqlite",
+  "servidor_red": "lumen",
+  "dificultad": 3,
+  "repositorio": {
+   "autor_inicial": "Óscar Rubio",
+   "mensaje_inicial": "Estado de la web de Farmacias Lumen al abrir el ticket",
+   "aplicados": [
+    {
+     "autor": "Óscar Rubio",
+     "mensaje": "Diagnóstico temporal para mirar la config",
+     "cambios": [
+      {
+       "archivo": "app/controladores/DiagnosticoControlador.nx",
+       "contenido": "use entorno;\n\n// Diagnóstico «temporal» para ver la configuración en producción\nclass DiagnosticoControlador {\n    fn ver(self, req) {\n        return {\"entorno\": entorno.obtener(\"APP_ENTORNO\"), \"base\": entorno.obtener(\"DB_URL\"), \"clave_secreta\": entorno.obtener(\"APP_CLAVE_SECRETA\")};\n    }\n}\n"
+      },
+      {
+       "archivo": "rutas/web.nx",
+       "buscar": "Ruta.get(\"/salud\", fn(req) => respuesta.json({\"estado\": \"ok\"}));",
+       "reemplazar": "Ruta.get(\"/salud\", fn(req) => respuesta.json({\"estado\": \"ok\"}));\nRuta.get(\"/debug/entorno\", \"DiagnosticoControlador@ver\");"
+      }
+     ]
+    }
+   ]
+  },
+  "produccion": {
+   "desplegada": true,
+   "trafico": [
+    {
+     "metodo": "GET",
+     "ruta": "/medicamentos",
+     "ip": "88.20.31.4"
+    },
+    {
+     "metodo": "GET",
+     "ruta": "/",
+     "ip": "91.12.7.80"
+    },
+    {
+     "metodo": "GET",
+     "ruta": "/debug/entorno",
+     "ip": "185.220.100.7"
+    }
+   ],
+   "logs": [
+    "03:10:00 INFO  185.220.100.7 \"GET /debug/entorno\" 200 2ms",
+    "03:11:01 INFO  185.220.100.7 \"GET /debug/entorno\" 200 2ms",
+    "03:12:02 INFO  185.220.100.7 \"GET /debug/entorno\" 200 2ms"
+   ]
+  },
+  "tickets": [
+   {
+    "codigo": "LUM-05",
+    "de": "Inés Prado",
+    "rol": "seguridad",
+    "prioridad": "critica",
+    "plazo_min": 15,
+    "asunto": "La clave secreta está a la vista",
+    "texto": "Un escáner ha leído /debug/entorno de Farmacias Lumen. Ciérralo y trata la clave como quemada."
+   }
+  ],
+  "incidente": {
+   "tipo": "ciberataque",
+   "codigo": "LUM-05",
+   "severidad": "CRÍTICA",
+   "quien": "Inés Prado",
+   "alerta": "Un escáner ha leído la configuración de Farmacias Lumen en /debug/entorno, clave secreta incluida.",
+   "trafico": [
+    "200 GET /debug/entorno desde 185.220.100.7"
+   ],
+   "cierre": "Ruta eliminada y clave rotada."
+  }
+ },
+ {
+  "id": 705,
+  "etapa": "scripting",
+  "motor": "nexo",
+  "subetapa": 4,
+  "tipo_mision": "principal",
+  "conexion_manual": false,
+  "titulo": "Farmacias Lumen · Fuerza bruta contra el login",
+  "historia": "Desde anoche un bot prueba contraseñas contra el login de Farmacias Lumen: 16 intentos en cuatro minutos y no para.",
+  "briefing": "INCIDENTE LUM-06 — Fuerza bruta.\n1. `servidor logs`: ¿desde qué IP? Bloquéala con `firewall bloquear <ip>`.\n2. El siguiente bot vendrá de otra IP: añade `.middleware(\"limite\", 5, 60)` a `POST /login` (429 a partir del sexto intento en un minuto).\n3. Un cliente con su contraseña tiene que seguir entrando.\n4. Commit, push y despliegue.",
+  "setup_sql": "CREATE TABLE clientes (id INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT NOT NULL, email TEXT UNIQUE NOT NULL, usuario TEXT UNIQUE NOT NULL, clave TEXT NOT NULL, token TEXT UNIQUE NOT NULL);\nCREATE TABLE medicamentos (id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT UNIQUE NOT NULL, nombre TEXT NOT NULL, categoria TEXT NOT NULL, precio REAL NOT NULL, stock INTEGER NOT NULL DEFAULT 0);\nCREATE TABLE pedidos (id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT UNIQUE NOT NULL, cliente_id INTEGER NOT NULL REFERENCES clientes(id), detalle TEXT NOT NULL, importe REAL NOT NULL);\nINSERT INTO clientes (nombre, email, usuario, clave, token) VALUES ('Carmen Ortiz', 'carmen@correo.es', 'carmen', 'pbkdf2_sha256$1000$foaqwDGO69M+MEPTINAF3g==$yWMzU8nHAc08Aw8Xl9FOUDCb4aeyEgoOB/WmhXOh60Q=', 'tk-lumen-carmen'), ('Raúl Vega', 'raul@correo.es', 'raul', 'pbkdf2_sha256$1000$knasOoCSYMDu6w3kCEeZVQ==$g9LXgGdp4MqQeKgC0hDuyu0+VzMCKZqaJNmKDyiTsmY=', 'tk-lumen-raul'), ('Sofía Marín', 'sofia@correo.es', 'sofia', 'pbkdf2_sha256$1000$qXJUar+goBwFKsMsygVhFw==$35haZLiEnyHV1jIJsMGjHbMSW6iMzxljPv0rhkyRuBQ=', 'tk-lumen-sofia');\nINSERT INTO medicamentos (codigo, nombre, categoria, precio, stock) VALUES ('PAR-500', 'Paracetamol 500 mg', 'Analgésicos', 2.35, 120), ('IBU-400', 'Ibuprofeno 400 mg', 'Analgésicos', 3.1, 80), ('OME-20', 'Omeprazol 20 mg', 'Digestivos', 4.25, 60), ('LOR-10', 'Loratadina 10 mg', 'Antialérgicos', 3.95, 45), ('IBU-600', 'Ibuprofeno 600 mg', 'Analgésicos', 4.6, 30);\nINSERT INTO pedidos (codigo, cliente_id, detalle, importe) VALUES ('PED-1001', 1, 'Paracetamol 500 mg x2', 4.7), ('PED-1002', 2, 'Loratadina 10 mg x1', 3.95), ('PED-1003', 1, 'Omeprazol 20 mg x1', 4.25), ('PED-1004', 3, 'Ibuprofeno 600 mg x2', 9.2);",
+  "sql_inicial": "",
+  "solucion": "",
+  "xp_recompensa": 135,
+  "monedas_recompensa": 45,
+  "pistas": [
+   "La IP que repite POST /login 401 es 45.13.8.60.",
+   "Ruta.post(\"/login\", \"SesionControlador@entrar\").middleware(\"limite\", 5, 60);"
+  ],
+  "objetivos": [
+   {
+    "descripcion": "El bot 45.13.8.60 está bloqueado en el firewall",
+    "tipo": "servidor",
+    "ip_bloqueada": [
+     "45.13.8.60"
+    ]
+   },
+   {
+    "descripcion": "Seis intentos fallidos seguidos reciben 429",
+    "tipo": "http",
+    "peticion": {
+     "metodo": "POST",
+     "ruta": "/login",
+     "cuerpo": {
+      "usuario": "carmen",
+      "clave": "123456"
+     },
+     "cabeceras": {},
+     "ip": "203.0.113.50",
+     "repetir": 6
+    },
+    "estado_esperado": 429,
+    "filas_esperadas": [],
+    "negado": false,
+    "check_sql": ""
+   },
+   {
+    "descripcion": "Una clienta con su contraseña entra (y recibe su token)",
+    "tipo": "http",
+    "peticion": {
+     "metodo": "POST",
+     "ruta": "/login",
+     "cuerpo": {
+      "usuario": "carmen",
+      "clave": "carmen-2026"
+     },
+     "cabeceras": {},
+     "ip": "10.0.0.9",
+     "repetir": 1
+    },
+    "estado_esperado": 200,
+    "filas_esperadas": [
+     [
+      "token"
+     ]
+    ],
+    "negado": false,
+    "check_sql": ""
+   },
+   {
+    "descripcion": "Tu arreglo está en un commit tuyo y subido al repositorio de la empresa (git push)",
+    "tipo": "git",
+    "commits_minimos": 1,
+    "subido": true
+   },
+   {
+    "descripcion": "Producción ejecuta tu último commit (forja desplegar) y sigue en línea",
+    "tipo": "despliegue",
+    "desplegado_ultimo": true
+   }
+  ],
+  "clase": {
+   "titulo": "Fuerza bruta: firewall y límite de intentos",
+   "modulo": "06_seguridad_sql_injection",
+   "contenido": "# Fuerza bruta contra el login\n\nUn bot prueba miles de contraseñas por minuto contra `/login`. Dos medidas que se complementan:\n\n1. **Contener** (consola): `servidor logs` muestra la IP que repite `POST /login 401`; `firewall bloquear <ip>` la corta\n   antes de que llegue a la app.\n2. **Arreglar** (código): un bot serio cambia de IP. El login necesita un **límite de intentos por IP**:\n   `Ruta.post(\"/login\", …).middleware(\"limite\", 5, 60)` responde **429** (Too Many Requests) a partir del sexto intento\n   en un minuto. El middleware `limite` cuenta en Redis, así que vale aunque la app tenga varios servidores.\n\nUn cliente que se equivoca dos veces no lo nota; un bot que prueba diez mil contraseñas, sí."
+  },
+  "ayuda": [
+   {
+    "pregunta": "¿Por qué no basta con el firewall?",
+    "respuesta": "Porque el bot cambiará de IP. El límite por intentos frena a cualquiera."
+   },
+   {
+    "pregunta": "¿Qué significa 429?",
+    "respuesta": "Too Many Requests: demasiadas peticiones; vuelve a intentarlo más tarde (cabecera Retry-After)."
+   },
+   {
+    "pregunta": "¿Dónde se cuentan los intentos?",
+    "respuesta": "En Redis: el middleware limite guarda un contador por IP y ventana de tiempo."
+   }
+  ],
+  "conceptos": [
+   "fuerza",
+   "Farmacias Lumen"
+  ],
+  "archivos": {
+   "config/db.nx": "const CONEXION = \"sqlite://banco.db\";\n",
+   ".gitignore": "# Nunca subas secretos ni datos al repositorio\n.env\n*.db\nbackups/\nlogs/\n",
+   ".env": "# .env de Farmacias Lumen: SECRETOS. No lo subas nunca al repositorio.\nAPP_ENTORNO=desarrollo\nDB_MOTOR=sqlite\nDB_URL={{DB_URL}}\nAPP_CLAVE_SECRETA=bx_c53c1d70c14dd80c4f1c807c\nCLAVE_INTERNA=int-a824a550b4\n",
+   "publico/css/estilo.css": "/* Estilos de la web de Farmacias Lumen */\nbody { margin: 0; font-family: system-ui, sans-serif; background: #f6f7f9; color: #1f2937; }\n.cabecera { display: flex; gap: 20px; align-items: center; padding: 12px 24px; background: #14532d; color: #fff; }\n.cabecera a { color: #fff; text-decoration: none; margin-right: 12px; }\nmain { max-width: 900px; margin: 24px auto; padding: 0 16px; }\ntable { border-collapse: collapse; width: 100%; background: #fff; }\ntd, th { padding: 8px 10px; border-bottom: 1px solid #e5e7eb; text-align: left; }\n",
+   "vistas/base.html": "<!doctype html>\n<html lang=\"es\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>{% bloque titulo %}Farmacias Lumen{% fin %}</title>\n  <link rel=\"stylesheet\" href=\"/css/estilo.css\">\n</head>\n<body>\n  <header class=\"cabecera\">\n    <strong>Farmacias Lumen</strong>\n    <nav><a href=\"/medicamentos\">Medicamentos</a> <a href=\"/medicamentos/buscar\">Buscar</a></nav>\n  </header>\n  <main>\n{% bloque contenido %}{% fin %}\n  </main>\n</body>\n</html>\n",
+   "vistas/catalogo.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>Medicamentos</h1>\n<table id=\"catalogo\">\n  <tr><th>Código</th><th>Nombre</th><th>Familia</th><th>Precio</th><th>Disponibles</th></tr>\n  {% for x in items %}\n  <tr class=\"item\"><td>{{ x.codigo }}</td><td>{{ x.nombre }}</td><td>{{ x.categoria }}</td><td>{{ x.precio | moneda }}</td><td>{{ x.stock | numero }}</td></tr>\n  {% fin %}\n</table>\n{% fin %}\n",
+   "vistas/ficha.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<article class=\"ficha\">\n  <h1>{{ item.nombre }}</h1>\n  <p>Familia: {{ item.categoria }} · {{ item.precio | moneda }} · {{ item.stock | numero }} disponibles</p>\n</article>\n{% fin %}\n",
+   "vistas/no_encontrado.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>No existe ningún medicamento con el código «{{ codigo }}»</h1>\n<p><a href=\"/medicamentos\">Volver a medicamentos</a></p>\n{% fin %}\n",
+   "app/controladores/SesionControlador.nx": "use orm;\nuse seguridad;\n\n// Inicio de sesión de los clientes de Farmacias Lumen\nclass SesionControlador {\n    // POST /login {\"usuario\": …, \"clave\": …} → token de acceso\n    fn entrar(self, req) {\n        let c = orm.conexion().uno(\"SELECT nombre, clave, token FROM clientes WHERE usuario = ?\", [req.entrada(\"usuario\", \"\")]);\n        if c == null or not seguridad.verificar(str(req.entrada(\"clave\", \"\")), c[\"clave\"]) {\n            return respuesta.error(\"Usuario o contraseña incorrectos\", 401);\n        }\n        return {\"token\": c[\"token\"], \"nombre\": c[\"nombre\"]};\n    }\n}\n",
+   "app/middleware/Token.nx": "use orm;\n\n// Autenticación por token: «Authorization: Bearer <token>» → req.usuario\nclass Token {\n    fn manejar(self, req, siguiente) {\n        let cab = req.cabecera(\"Authorization\", \"\");\n        if not cab.empieza(\"Bearer \") {\n            return respuesta.error(\"Falta el token de acceso\", 401);\n        }\n        let u = orm.conexion().uno(\"SELECT id, nombre, usuario FROM clientes WHERE token = ?\", [cab[7:]]);\n        if u == null {\n            return respuesta.error(\"Token no válido\", 401);\n        }\n        req.usuario = u;\n        return siguiente(req);\n    }\n}\n",
+   "app/middleware/ClaveInterna.nx": "use entorno;\n\n// Solo el personal con la clave interna (cabecera X-Clave-Interna) puede dar de alta artículos\nclass ClaveInterna {\n    fn manejar(self, req, siguiente) {\n        let esperada = entorno.obtener(\"CLAVE_INTERNA\");\n        if esperada == null or esperada == \"\" or req.cabecera(\"X-Clave-Interna\", \"\") != esperada {\n            return respuesta.error(\"Acceso restringido al personal\", 403);\n        }\n        return siguiente(req);\n    }\n}\n",
+   "app/controladores/CatalogoControlador.nx": "use orm;\n\n// Catálogo público de Farmacias Lumen\nclass CatalogoControlador {\n    // GET /medicamentos\n    fn indice(self, req) {\n        let items = orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio, stock FROM medicamentos ORDER BY nombre\");\n        return respuesta.vista(\"catalogo\", {\"items\": items});\n    }\n\n    // GET /medicamentos/buscar?q=…\n    fn buscar(self, req) {\n        let q = req.entrada(\"q\", \"\");\n        let items = orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos WHERE nombre LIKE ? ORDER BY nombre\", [\"%\" + q + \"%\"]);\n        return respuesta.vista(\"buscar\", {\"q\": q, \"items\": items});\n    }\n}\n",
+   "app/controladores/ApiControlador.nx": "use orm;\nuse seguridad;\n\n// API JSON de Farmacias Lumen\nclass ApiControlador {\n    // GET /api/medicamentos?categoria=…\n    fn catalogo(self, req) {\n        let categoria = req.entrada(\"categoria\", \"\");\n        if categoria == \"\" {\n            return orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos ORDER BY nombre\");\n        }\n        return orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos WHERE categoria = ? ORDER BY nombre\", [categoria]);\n    }\n\n    // GET /api/pedidos/{codigo} (con «Authorization: Bearer <token>»): un pedido del cliente que ha iniciado sesión\n    fn pedido(self, req, codigo) {\n        let fila = orm.conexion().uno(\"SELECT codigo, detalle, importe FROM pedidos WHERE codigo = ?\", [codigo]);\n        if fila == null {\n            return respuesta.error(\"No encontrado\", 404);\n        }\n        return fila;\n    }\n\n    // POST /api/medicamentos (personal, con la cabecera X-Clave-Interna): alta en el catálogo\n    fn crear(self, req) {\n        let d = req.todo();\n        orm.conexion().ejecutar(\"INSERT INTO medicamentos (codigo, nombre, categoria, precio, stock) VALUES (?, ?, ?, ?, ?)\",\n            [d[\"codigo\"], d[\"nombre\"], d[\"categoria\"], d[\"precio\"], d[\"stock\"]]);\n        return respuesta.json(d, 201);\n    }\n}\n",
+   "rutas/web.nx": "// Web de Farmacias Lumen\nRuta.get(\"/\", fn(req) => respuesta.redirigir(\"/medicamentos\"));\nRuta.get(\"/salud\", fn(req) => respuesta.json({\"estado\": \"ok\"}));\nRuta.get(\"/medicamentos\", \"CatalogoControlador@indice\");\nRuta.get(\"/medicamentos/buscar\", \"CatalogoControlador@buscar\");\nRuta.get(\"/api/medicamentos\", \"ApiControlador@catalogo\");\nRuta.post(\"/api/medicamentos\", \"ApiControlador@crear\").middleware(\"ClaveInterna\");\nRuta.get(\"/api/pedidos/{codigo}\", \"ApiControlador@pedido\").middleware(\"Token\");\nRuta.post(\"/login\", \"SesionControlador@entrar\");\n",
+   "vistas/buscar.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>Resultados para «{{ q }}»</h1>\n<ul>\n  {% for x in items %}\n  <li class=\"resultado\">{{ x.nombre }} · {{ x.precio | moneda }}</li>\n  {% else %}\n  <li>No hay medicamentos que coincidan.</li>\n  {% fin %}\n</ul>\n{% fin %}\n"
+  },
+  "solucion_archivos": {
+   "rutas/web.nx": "// Web de Farmacias Lumen\nRuta.get(\"/\", fn(req) => respuesta.redirigir(\"/medicamentos\"));\nRuta.get(\"/salud\", fn(req) => respuesta.json({\"estado\": \"ok\"}));\nRuta.get(\"/medicamentos\", \"CatalogoControlador@indice\");\nRuta.get(\"/medicamentos/buscar\", \"CatalogoControlador@buscar\");\nRuta.get(\"/api/medicamentos\", \"ApiControlador@catalogo\");\nRuta.post(\"/api/medicamentos\", \"ApiControlador@crear\").middleware(\"ClaveInterna\");\nRuta.get(\"/api/pedidos/{codigo}\", \"ApiControlador@pedido\").middleware(\"Token\");\nRuta.post(\"/login\", \"SesionControlador@entrar\").middleware(\"limite\", 5, 60);\n"
+  },
+  "solucion_consola": [
+   "servidor logs -n 30",
+   "firewall bloquear 45.13.8.60",
+   "@archivos",
+   "git add .",
+   "git commit -m \"Límite de intentos en /login\"",
+   "git push",
+   "forja desplegar"
+  ],
+  "permitidos": [
+   "fs",
+   "json",
+   "log",
+   "tiempo",
+   "mates",
+   "const",
+   "lambda",
+   "db",
+   "csv",
+   "try",
+   "match",
+   "class",
+   "static",
+   "extends",
+   "interface",
+   "seguridad",
+   "forja",
+   "orm",
+   "http",
+   "redis"
+  ],
+  "desbloquea": [],
+  "entrada": "",
+  "entrada_estandar": [],
+  "conexiones": {},
+  "conexiones_caidas": [],
+  "proyecto": "red-lumen",
+  "motor_nexo": "sqlite",
+  "servidor_red": "lumen",
+  "dificultad": 3,
+  "repositorio": {
+   "autor_inicial": "Óscar Rubio",
+   "mensaje_inicial": "Estado de la web de Farmacias Lumen al abrir el ticket"
+  },
+  "produccion": {
+   "desplegada": true,
+   "trafico": [
+    {
+     "metodo": "GET",
+     "ruta": "/medicamentos",
+     "ip": "88.20.31.4"
+    },
+    {
+     "metodo": "GET",
+     "ruta": "/",
+     "ip": "91.12.7.80"
+    },
+    {
+     "metodo": "POST",
+     "ruta": "/login",
+     "ip": "45.13.8.60",
+     "cuerpo": {
+      "usuario": "admin",
+      "clave": "admin123"
+     }
+    }
+   ],
+   "logs": [
+    "04:10:07 WARN  45.13.8.60 \"POST /login\" 401 4ms",
+    "04:10:23 WARN  45.13.8.60 \"POST /login\" 401 4ms",
+    "04:10:39 WARN  45.13.8.60 \"POST /login\" 401 4ms",
+    "04:10:55 WARN  45.13.8.60 \"POST /login\" 401 4ms",
+    "04:11:07 WARN  45.13.8.60 \"POST /login\" 401 4ms",
+    "04:11:23 WARN  45.13.8.60 \"POST /login\" 401 4ms",
+    "04:11:39 WARN  45.13.8.60 \"POST /login\" 401 4ms",
+    "04:11:55 WARN  45.13.8.60 \"POST /login\" 401 4ms",
+    "04:12:07 WARN  45.13.8.60 \"POST /login\" 401 4ms",
+    "04:12:23 WARN  45.13.8.60 \"POST /login\" 401 4ms",
+    "04:12:39 WARN  45.13.8.60 \"POST /login\" 401 4ms",
+    "04:12:55 WARN  45.13.8.60 \"POST /login\" 401 4ms",
+    "04:13:07 WARN  45.13.8.60 \"POST /login\" 401 4ms",
+    "04:13:23 WARN  45.13.8.60 \"POST /login\" 401 4ms",
+    "04:13:39 WARN  45.13.8.60 \"POST /login\" 401 4ms",
+    "04:13:55 WARN  45.13.8.60 \"POST /login\" 401 4ms"
+   ]
+  },
+  "tickets": [
+   {
+    "codigo": "LUM-06",
+    "de": "Inés Prado",
+    "rol": "seguridad",
+    "prioridad": "critica",
+    "plazo_min": 15,
+    "asunto": "Ataque de fuerza bruta en /login",
+    "texto": "Un bot lleva toda la noche probando contraseñas de clientes de Farmacias Lumen. Córtalo y que no vuelva a pasar."
+   }
+  ],
+  "incidente": {
+   "tipo": "ciberataque",
+   "codigo": "LUM-06",
+   "severidad": "ALTA",
+   "quien": "Inés Prado",
+   "alerta": "Fuerza bruta contra /login desde 45.13.8.60.",
+   "trafico": [
+    "401 POST /login ×16 desde 45.13.8.60"
+   ],
+   "cierre": "Bot bloqueado y límite de intentos en el login."
+  }
+ },
+ {
+  "id": 706,
+  "etapa": "scripting",
+  "motor": "nexo",
+  "subetapa": 4,
+  "tipo_mision": "principal",
+  "conexion_manual": false,
+  "titulo": "Farmacias Lumen · Cada cliente, solo lo suyo",
+  "historia": "Una clienta de Farmacias Lumen ha escrito a soporte: cambiando el código en la dirección de la app ha visto un pedido que no es suyo.",
+  "briefing": "TICKET LUM-07 — IDOR en /api/pedidos/{codigo}.\n1. Pruébalo: `GET /api/pedidos/PED-1001 -H \"Authorization: Bearer tk-lumen-carmen\"` (suyo) y `GET /api/pedidos/PED-1002 -H \"Authorization: Bearer tk-lumen-carmen\"` (de otro cliente).\n2. En `ApiControlador@pedido` busca el registro por código **y** dueño (`cliente_id = req.usuario[\"id\"]`); si no es suyo, **404**.\n3. Commit, push y despliegue.",
+  "setup_sql": "CREATE TABLE clientes (id INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT NOT NULL, email TEXT UNIQUE NOT NULL, usuario TEXT UNIQUE NOT NULL, clave TEXT NOT NULL, token TEXT UNIQUE NOT NULL);\nCREATE TABLE medicamentos (id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT UNIQUE NOT NULL, nombre TEXT NOT NULL, categoria TEXT NOT NULL, precio REAL NOT NULL, stock INTEGER NOT NULL DEFAULT 0);\nCREATE TABLE pedidos (id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT UNIQUE NOT NULL, cliente_id INTEGER NOT NULL REFERENCES clientes(id), detalle TEXT NOT NULL, importe REAL NOT NULL);\nINSERT INTO clientes (nombre, email, usuario, clave, token) VALUES ('Carmen Ortiz', 'carmen@correo.es', 'carmen', 'pbkdf2_sha256$1000$foaqwDGO69M+MEPTINAF3g==$yWMzU8nHAc08Aw8Xl9FOUDCb4aeyEgoOB/WmhXOh60Q=', 'tk-lumen-carmen'), ('Raúl Vega', 'raul@correo.es', 'raul', 'pbkdf2_sha256$1000$knasOoCSYMDu6w3kCEeZVQ==$g9LXgGdp4MqQeKgC0hDuyu0+VzMCKZqaJNmKDyiTsmY=', 'tk-lumen-raul'), ('Sofía Marín', 'sofia@correo.es', 'sofia', 'pbkdf2_sha256$1000$qXJUar+goBwFKsMsygVhFw==$35haZLiEnyHV1jIJsMGjHbMSW6iMzxljPv0rhkyRuBQ=', 'tk-lumen-sofia');\nINSERT INTO medicamentos (codigo, nombre, categoria, precio, stock) VALUES ('PAR-500', 'Paracetamol 500 mg', 'Analgésicos', 2.35, 120), ('IBU-400', 'Ibuprofeno 400 mg', 'Analgésicos', 3.1, 80), ('OME-20', 'Omeprazol 20 mg', 'Digestivos', 4.25, 60), ('LOR-10', 'Loratadina 10 mg', 'Antialérgicos', 3.95, 45), ('IBU-600', 'Ibuprofeno 600 mg', 'Analgésicos', 4.6, 30);\nINSERT INTO pedidos (codigo, cliente_id, detalle, importe) VALUES ('PED-1001', 1, 'Paracetamol 500 mg x2', 4.7), ('PED-1002', 2, 'Loratadina 10 mg x1', 3.95), ('PED-1003', 1, 'Omeprazol 20 mg x1', 4.25), ('PED-1004', 3, 'Ibuprofeno 600 mg x2', 9.2);",
+  "sql_inicial": "",
+  "solucion": "",
+  "xp_recompensa": 150,
+  "monedas_recompensa": 50,
+  "pistas": [
+   "… WHERE codigo = ? AND cliente_id = ?\", [codigo, req.usuario[\"id\"]])",
+   "El middleware Token ya deja en req.usuario al cliente que ha iniciado sesión."
+  ],
+  "objetivos": [
+   {
+    "descripcion": "Carmen ve su pedido PED-1001",
+    "tipo": "http",
+    "peticion": {
+     "metodo": "GET",
+     "ruta": "/api/pedidos/PED-1001",
+     "cuerpo": {},
+     "cabeceras": {
+      "Authorization": "Bearer tk-lumen-carmen"
+     },
+     "ip": "10.0.0.7",
+     "repetir": 1
+    },
+    "estado_esperado": 200,
+    "filas_esperadas": [
+     [
+      "Paracetamol 500 mg x2"
+     ]
+    ],
+    "negado": false,
+    "check_sql": ""
+   },
+   {
+    "descripcion": "Carmen ya no ve el pedido PED-1002 de otro cliente (404)",
+    "tipo": "http",
+    "peticion": {
+     "metodo": "GET",
+     "ruta": "/api/pedidos/PED-1002",
+     "cuerpo": {},
+     "cabeceras": {
+      "Authorization": "Bearer tk-lumen-carmen"
+     },
+     "ip": "10.0.0.7",
+     "repetir": 1
+    },
+    "estado_esperado": 404,
+    "filas_esperadas": [],
+    "negado": false,
+    "check_sql": ""
+   },
+   {
+    "descripcion": "Sin token sigue siendo 401",
+    "tipo": "http",
+    "peticion": {
+     "metodo": "GET",
+     "ruta": "/api/pedidos/PED-1001",
+     "cuerpo": {},
+     "cabeceras": {},
+     "ip": "10.0.0.7",
+     "repetir": 1
+    },
+    "estado_esperado": 401,
+    "filas_esperadas": [],
+    "negado": false,
+    "check_sql": ""
+   },
+   {
+    "descripcion": "Tu arreglo está en un commit tuyo y subido al repositorio de la empresa (git push)",
+    "tipo": "git",
+    "commits_minimos": 1,
+    "subido": true
+   },
+   {
+    "descripcion": "Producción ejecuta tu último commit (forja desplegar) y sigue en línea",
+    "tipo": "despliegue",
+    "desplegado_ultimo": true
+   }
+  ],
+  "clase": {
+   "titulo": "IDOR: comprobar el dueño",
+   "modulo": "06_seguridad_sql_injection",
+   "contenido": "# IDOR (referencia directa insegura)\n\nLa API pide un token para ver un registro, pero no comprueba **de quién** es: cualquier cliente con sesión cambia el\ncódigo de la URL y lee los datos de otro. Es el fallo de seguridad más común en APIs.\n\nLa autenticación (`Token`) dice **quién eres**; la autorización dice **qué puedes ver**. Se comprueba en la consulta:\n\n```nexo\norm.conexion().uno(\"SELECT … WHERE codigo = ? AND cliente_id = ?\", [codigo, req.usuario[\"id\"]]);\n```\n\nSi no es tuyo, **404** (no 403: así no se confirma que el registro existe)."
+  },
+  "ayuda": [
+   {
+    "pregunta": "¿Por qué 404 y no 403?",
+    "respuesta": "Con 403 confirmas que el registro existe; con 404 el atacante no aprende nada."
+   },
+   {
+    "pregunta": "¿Dónde está el cliente que ha iniciado sesión?",
+    "respuesta": "En req.usuario: lo pone el middleware Token a partir de la cabecera Authorization."
+   },
+   {
+    "pregunta": "¿Cómo lo pruebo?",
+    "respuesta": "Con -H \"Authorization: Bearer …\" en la consola; el token de Carmen está en el enunciado."
+   }
+  ],
+  "conceptos": [
+   "idor",
+   "Farmacias Lumen"
+  ],
+  "archivos": {
+   "config/db.nx": "const CONEXION = \"sqlite://banco.db\";\n",
+   ".gitignore": "# Nunca subas secretos ni datos al repositorio\n.env\n*.db\nbackups/\nlogs/\n",
+   ".env": "# .env de Farmacias Lumen: SECRETOS. No lo subas nunca al repositorio.\nAPP_ENTORNO=desarrollo\nDB_MOTOR=sqlite\nDB_URL={{DB_URL}}\nAPP_CLAVE_SECRETA=bx_c53c1d70c14dd80c4f1c807c\nCLAVE_INTERNA=int-a824a550b4\n",
+   "publico/css/estilo.css": "/* Estilos de la web de Farmacias Lumen */\nbody { margin: 0; font-family: system-ui, sans-serif; background: #f6f7f9; color: #1f2937; }\n.cabecera { display: flex; gap: 20px; align-items: center; padding: 12px 24px; background: #14532d; color: #fff; }\n.cabecera a { color: #fff; text-decoration: none; margin-right: 12px; }\nmain { max-width: 900px; margin: 24px auto; padding: 0 16px; }\ntable { border-collapse: collapse; width: 100%; background: #fff; }\ntd, th { padding: 8px 10px; border-bottom: 1px solid #e5e7eb; text-align: left; }\n",
+   "vistas/base.html": "<!doctype html>\n<html lang=\"es\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>{% bloque titulo %}Farmacias Lumen{% fin %}</title>\n  <link rel=\"stylesheet\" href=\"/css/estilo.css\">\n</head>\n<body>\n  <header class=\"cabecera\">\n    <strong>Farmacias Lumen</strong>\n    <nav><a href=\"/medicamentos\">Medicamentos</a> <a href=\"/medicamentos/buscar\">Buscar</a></nav>\n  </header>\n  <main>\n{% bloque contenido %}{% fin %}\n  </main>\n</body>\n</html>\n",
+   "vistas/catalogo.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>Medicamentos</h1>\n<table id=\"catalogo\">\n  <tr><th>Código</th><th>Nombre</th><th>Familia</th><th>Precio</th><th>Disponibles</th></tr>\n  {% for x in items %}\n  <tr class=\"item\"><td>{{ x.codigo }}</td><td>{{ x.nombre }}</td><td>{{ x.categoria }}</td><td>{{ x.precio | moneda }}</td><td>{{ x.stock | numero }}</td></tr>\n  {% fin %}\n</table>\n{% fin %}\n",
+   "vistas/ficha.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<article class=\"ficha\">\n  <h1>{{ item.nombre }}</h1>\n  <p>Familia: {{ item.categoria }} · {{ item.precio | moneda }} · {{ item.stock | numero }} disponibles</p>\n</article>\n{% fin %}\n",
+   "vistas/no_encontrado.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>No existe ningún medicamento con el código «{{ codigo }}»</h1>\n<p><a href=\"/medicamentos\">Volver a medicamentos</a></p>\n{% fin %}\n",
+   "app/controladores/SesionControlador.nx": "use orm;\nuse seguridad;\n\n// Inicio de sesión de los clientes de Farmacias Lumen\nclass SesionControlador {\n    // POST /login {\"usuario\": …, \"clave\": …} → token de acceso\n    fn entrar(self, req) {\n        let c = orm.conexion().uno(\"SELECT nombre, clave, token FROM clientes WHERE usuario = ?\", [req.entrada(\"usuario\", \"\")]);\n        if c == null or not seguridad.verificar(str(req.entrada(\"clave\", \"\")), c[\"clave\"]) {\n            return respuesta.error(\"Usuario o contraseña incorrectos\", 401);\n        }\n        return {\"token\": c[\"token\"], \"nombre\": c[\"nombre\"]};\n    }\n}\n",
+   "app/middleware/Token.nx": "use orm;\n\n// Autenticación por token: «Authorization: Bearer <token>» → req.usuario\nclass Token {\n    fn manejar(self, req, siguiente) {\n        let cab = req.cabecera(\"Authorization\", \"\");\n        if not cab.empieza(\"Bearer \") {\n            return respuesta.error(\"Falta el token de acceso\", 401);\n        }\n        let u = orm.conexion().uno(\"SELECT id, nombre, usuario FROM clientes WHERE token = ?\", [cab[7:]]);\n        if u == null {\n            return respuesta.error(\"Token no válido\", 401);\n        }\n        req.usuario = u;\n        return siguiente(req);\n    }\n}\n",
+   "app/middleware/ClaveInterna.nx": "use entorno;\n\n// Solo el personal con la clave interna (cabecera X-Clave-Interna) puede dar de alta artículos\nclass ClaveInterna {\n    fn manejar(self, req, siguiente) {\n        let esperada = entorno.obtener(\"CLAVE_INTERNA\");\n        if esperada == null or esperada == \"\" or req.cabecera(\"X-Clave-Interna\", \"\") != esperada {\n            return respuesta.error(\"Acceso restringido al personal\", 403);\n        }\n        return siguiente(req);\n    }\n}\n",
+   "app/controladores/CatalogoControlador.nx": "use orm;\n\n// Catálogo público de Farmacias Lumen\nclass CatalogoControlador {\n    // GET /medicamentos\n    fn indice(self, req) {\n        let items = orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio, stock FROM medicamentos ORDER BY nombre\");\n        return respuesta.vista(\"catalogo\", {\"items\": items});\n    }\n\n    // GET /medicamentos/buscar?q=…\n    fn buscar(self, req) {\n        let q = req.entrada(\"q\", \"\");\n        let items = orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos WHERE nombre LIKE ? ORDER BY nombre\", [\"%\" + q + \"%\"]);\n        return respuesta.vista(\"buscar\", {\"q\": q, \"items\": items});\n    }\n}\n",
+   "app/controladores/ApiControlador.nx": "use orm;\nuse seguridad;\n\n// API JSON de Farmacias Lumen\nclass ApiControlador {\n    // GET /api/medicamentos?categoria=…\n    fn catalogo(self, req) {\n        let categoria = req.entrada(\"categoria\", \"\");\n        if categoria == \"\" {\n            return orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos ORDER BY nombre\");\n        }\n        return orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos WHERE categoria = ? ORDER BY nombre\", [categoria]);\n    }\n\n    // GET /api/pedidos/{codigo} (con «Authorization: Bearer <token>»): un pedido del cliente que ha iniciado sesión\n    fn pedido(self, req, codigo) {\n        let fila = orm.conexion().uno(\"SELECT codigo, detalle, importe FROM pedidos WHERE codigo = ?\", [codigo]);\n        if fila == null {\n            return respuesta.error(\"No encontrado\", 404);\n        }\n        return fila;\n    }\n\n    // POST /api/medicamentos (personal, con la cabecera X-Clave-Interna): alta en el catálogo\n    fn crear(self, req) {\n        let d = req.todo();\n        orm.conexion().ejecutar(\"INSERT INTO medicamentos (codigo, nombre, categoria, precio, stock) VALUES (?, ?, ?, ?, ?)\",\n            [d[\"codigo\"], d[\"nombre\"], d[\"categoria\"], d[\"precio\"], d[\"stock\"]]);\n        return respuesta.json(d, 201);\n    }\n}\n",
+   "rutas/web.nx": "// Web de Farmacias Lumen\nRuta.get(\"/\", fn(req) => respuesta.redirigir(\"/medicamentos\"));\nRuta.get(\"/salud\", fn(req) => respuesta.json({\"estado\": \"ok\"}));\nRuta.get(\"/medicamentos\", \"CatalogoControlador@indice\");\nRuta.get(\"/medicamentos/buscar\", \"CatalogoControlador@buscar\");\nRuta.get(\"/api/medicamentos\", \"ApiControlador@catalogo\");\nRuta.post(\"/api/medicamentos\", \"ApiControlador@crear\").middleware(\"ClaveInterna\");\nRuta.get(\"/api/pedidos/{codigo}\", \"ApiControlador@pedido\").middleware(\"Token\");\nRuta.post(\"/login\", \"SesionControlador@entrar\").middleware(\"limite\", 5, 60);\n",
+   "vistas/buscar.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>Resultados para «{{ q }}»</h1>\n<ul>\n  {% for x in items %}\n  <li class=\"resultado\">{{ x.nombre }} · {{ x.precio | moneda }}</li>\n  {% else %}\n  <li>No hay medicamentos que coincidan.</li>\n  {% fin %}\n</ul>\n{% fin %}\n"
+  },
+  "solucion_archivos": {
+   "app/controladores/ApiControlador.nx": "use orm;\nuse seguridad;\n\n// API JSON de Farmacias Lumen\nclass ApiControlador {\n    // GET /api/medicamentos?categoria=…\n    fn catalogo(self, req) {\n        let categoria = req.entrada(\"categoria\", \"\");\n        if categoria == \"\" {\n            return orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos ORDER BY nombre\");\n        }\n        return orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos WHERE categoria = ? ORDER BY nombre\", [categoria]);\n    }\n\n    // GET /api/pedidos/{codigo} (con «Authorization: Bearer <token>»): un pedido del cliente que ha iniciado sesión\n    fn pedido(self, req, codigo) {\n        let fila = orm.conexion().uno(\"SELECT codigo, detalle, importe FROM pedidos WHERE codigo = ? AND cliente_id = ?\", [codigo, req.usuario[\"id\"]]);\n        if fila == null {\n            return respuesta.error(\"No encontrado\", 404);\n        }\n        return fila;\n    }\n\n    // POST /api/medicamentos (personal, con la cabecera X-Clave-Interna): alta en el catálogo\n    fn crear(self, req) {\n        let d = req.todo();\n        orm.conexion().ejecutar(\"INSERT INTO medicamentos (codigo, nombre, categoria, precio, stock) VALUES (?, ?, ?, ?, ?)\",\n            [d[\"codigo\"], d[\"nombre\"], d[\"categoria\"], d[\"precio\"], d[\"stock\"]]);\n        return respuesta.json(d, 201);\n    }\n}\n"
+  },
+  "solucion_consola": [
+   "@archivos",
+   "git add .",
+   "git commit -m \"Cada cliente solo ve sus pedidos\"",
+   "git push",
+   "forja desplegar"
+  ],
+  "permitidos": [
+   "fs",
+   "json",
+   "log",
+   "tiempo",
+   "mates",
+   "const",
+   "lambda",
+   "db",
+   "csv",
+   "try",
+   "match",
+   "class",
+   "static",
+   "extends",
+   "interface",
+   "seguridad",
+   "forja",
+   "orm",
+   "http",
+   "redis"
+  ],
+  "desbloquea": [],
+  "entrada": "",
+  "entrada_estandar": [],
+  "conexiones": {},
+  "conexiones_caidas": [],
+  "proyecto": "red-lumen",
+  "motor_nexo": "sqlite",
+  "servidor_red": "lumen",
+  "dificultad": 4,
+  "repositorio": {
+   "autor_inicial": "Óscar Rubio",
+   "mensaje_inicial": "Estado de la web de Farmacias Lumen al abrir el ticket"
+  },
+  "produccion": {
+   "desplegada": true,
+   "trafico": [
+    {
+     "metodo": "GET",
+     "ruta": "/medicamentos",
+     "ip": "88.20.31.4"
+    },
+    {
+     "metodo": "GET",
+     "ruta": "/",
+     "ip": "91.12.7.80"
+    }
+   ]
+  },
+  "tickets": [
+   {
+    "codigo": "LUM-07",
+    "de": "Marisa León",
+    "rol": "soporte",
+    "prioridad": "alta",
+    "plazo_min": 30,
+    "asunto": "Una clienta ve pedidos de otros",
+    "texto": "Me ha llamado una clienta asustada: ve pedidos que no son suyos cambiando un número. ¿Es verdad?"
+   }
+  ]
+ },
+ {
+  "id": 707,
+  "etapa": "scripting",
+  "motor": "nexo",
+  "subetapa": 4,
+  "tipo_mision": "principal",
+  "conexion_manual": false,
+  "titulo": "Farmacias Lumen · Altas que no validan nada",
+  "historia": "El personal de Farmacias Lumen da de alta medicamentos por la API interna. Ayer alguien envió uno sin precio y otro repetido: dos errores 500 y un catálogo con basura.",
+  "briefing": "TICKET LUM-08 — POST /api/medicamentos.\n1. En `ApiControlador@crear`: código, nombre y categoría obligatorios y un precio numérico mayor que 0; si no, **422**.\n2. Un código repetido: **409** (`try { … } catch ErrorIntegridad { … }`).\n3. Alta correcta: **201**.\n4. Pruébalo con `POST /api/medicamentos {…} -H \"X-Clave-Interna: …\"` (la clave está en tu `.env`).\n5. Commit, push y despliegue.",
+  "setup_sql": "CREATE TABLE clientes (id INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT NOT NULL, email TEXT UNIQUE NOT NULL, usuario TEXT UNIQUE NOT NULL, clave TEXT NOT NULL, token TEXT UNIQUE NOT NULL);\nCREATE TABLE medicamentos (id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT UNIQUE NOT NULL, nombre TEXT NOT NULL, categoria TEXT NOT NULL, precio REAL NOT NULL, stock INTEGER NOT NULL DEFAULT 0);\nCREATE TABLE pedidos (id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT UNIQUE NOT NULL, cliente_id INTEGER NOT NULL REFERENCES clientes(id), detalle TEXT NOT NULL, importe REAL NOT NULL);\nINSERT INTO clientes (nombre, email, usuario, clave, token) VALUES ('Carmen Ortiz', 'carmen@correo.es', 'carmen', 'pbkdf2_sha256$1000$foaqwDGO69M+MEPTINAF3g==$yWMzU8nHAc08Aw8Xl9FOUDCb4aeyEgoOB/WmhXOh60Q=', 'tk-lumen-carmen'), ('Raúl Vega', 'raul@correo.es', 'raul', 'pbkdf2_sha256$1000$knasOoCSYMDu6w3kCEeZVQ==$g9LXgGdp4MqQeKgC0hDuyu0+VzMCKZqaJNmKDyiTsmY=', 'tk-lumen-raul'), ('Sofía Marín', 'sofia@correo.es', 'sofia', 'pbkdf2_sha256$1000$qXJUar+goBwFKsMsygVhFw==$35haZLiEnyHV1jIJsMGjHbMSW6iMzxljPv0rhkyRuBQ=', 'tk-lumen-sofia');\nINSERT INTO medicamentos (codigo, nombre, categoria, precio, stock) VALUES ('PAR-500', 'Paracetamol 500 mg', 'Analgésicos', 2.35, 120), ('IBU-400', 'Ibuprofeno 400 mg', 'Analgésicos', 3.1, 80), ('OME-20', 'Omeprazol 20 mg', 'Digestivos', 4.25, 60), ('LOR-10', 'Loratadina 10 mg', 'Antialérgicos', 3.95, 45), ('IBU-600', 'Ibuprofeno 600 mg', 'Analgésicos', 4.6, 30);\nINSERT INTO pedidos (codigo, cliente_id, detalle, importe) VALUES ('PED-1001', 1, 'Paracetamol 500 mg x2', 4.7), ('PED-1002', 2, 'Loratadina 10 mg x1', 3.95), ('PED-1003', 1, 'Omeprazol 20 mg x1', 4.25), ('PED-1004', 3, 'Ibuprofeno 600 mg x2', 9.2);",
+  "sql_inicial": "",
+  "solucion": "",
+  "xp_recompensa": 135,
+  "monedas_recompensa": 45,
+  "pistas": [
+   "str(req.entrada(\"precio\", \"\")) y luego .es_numero() antes de float().",
+   "El INSERT dentro de try; catch ErrorIntegridad → 409."
+  ],
+  "objetivos": [
+   {
+    "descripcion": "Un alta correcta responde 201",
+    "tipo": "http",
+    "peticion": {
+     "metodo": "POST",
+     "ruta": "/api/medicamentos",
+     "cuerpo": {
+      "codigo": "NUEVO-01",
+      "nombre": "Artículo de prueba",
+      "categoria": "Analgésicos",
+      "precio": "9.5",
+      "stock": "3"
+     },
+     "cabeceras": {
+      "X-Clave-Interna": "int-a824a550b4"
+     },
+     "ip": "10.0.0.7",
+     "repetir": 1
+    },
+    "estado_esperado": 201,
+    "filas_esperadas": [
+     [
+      "NUEVO-01"
+     ]
+    ],
+    "negado": false,
+    "check_sql": ""
+   },
+   {
+    "descripcion": "El mismo código otra vez responde 409",
+    "tipo": "http",
+    "peticion": {
+     "metodo": "POST",
+     "ruta": "/api/medicamentos",
+     "cuerpo": {
+      "codigo": "NUEVO-01",
+      "nombre": "Otro",
+      "categoria": "Analgésicos",
+      "precio": "5",
+      "stock": "1"
+     },
+     "cabeceras": {
+      "X-Clave-Interna": "int-a824a550b4"
+     },
+     "ip": "10.0.0.7",
+     "repetir": 1
+    },
+    "estado_esperado": 409,
+    "filas_esperadas": [],
+    "negado": false,
+    "check_sql": ""
+   },
+   {
+    "descripcion": "Un precio negativo responde 422",
+    "tipo": "http",
+    "peticion": {
+     "metodo": "POST",
+     "ruta": "/api/medicamentos",
+     "cuerpo": {
+      "codigo": "NUEVO-02",
+      "nombre": "Sin precio",
+      "categoria": "Analgésicos",
+      "precio": "-3",
+      "stock": "1"
+     },
+     "cabeceras": {
+      "X-Clave-Interna": "int-a824a550b4"
+     },
+     "ip": "10.0.0.7",
+     "repetir": 1
+    },
+    "estado_esperado": 422,
+    "filas_esperadas": [],
+    "negado": false,
+    "check_sql": ""
+   },
+   {
+    "descripcion": "Solo se ha añadido un medicamento nuevo",
+    "tipo": "verificacion",
+    "check_sql": "SELECT COUNT(*) FROM medicamentos",
+    "filas_esperadas": [
+     [
+      "6"
+     ]
+    ],
+    "orden_exacto": false
+   },
+   {
+    "descripcion": "Tu arreglo está en un commit tuyo y subido al repositorio de la empresa (git push)",
+    "tipo": "git",
+    "commits_minimos": 1,
+    "subido": true
+   },
+   {
+    "descripcion": "Producción ejecuta tu último commit (forja desplegar) y sigue en línea",
+    "tipo": "despliegue",
+    "desplegado_ultimo": true
+   }
+  ],
+  "clase": {
+   "titulo": "Validar antes de insertar: 422 y 409",
+   "modulo": "08_proyecto_final_banco",
+   "contenido": "# Altas por API: validar en el servidor\n\nUn `INSERT` con lo que llegue tal cual (`req.todo()`) acaba en errores 500, filas a medias y datos basura. La API tiene\nque responder con el código que corresponde:\n\n- **201** Created: alta correcta, con lo creado.\n- **422** Unprocessable Entity: los datos no valen (falta el nombre, el precio no es un número o no es mayor que 0).\n- **409** Conflict: el dato es válido pero choca con lo que hay (código repetido: la restricción `UNIQUE` lanza\n  `ErrorIntegridad`, que se captura con `try { … } catch ErrorIntegridad { … }`).\n\nValida **todo** antes de tocar la base y convierte los tipos (`str()`, `float()`): por JSON el precio puede llegar como\nnúmero o como texto."
+  },
+  "ayuda": [
+   {
+    "pregunta": "¿Por qué str() antes de es_numero()?",
+    "respuesta": "Porque por JSON el precio puede llegar como número o como texto; str() lo deja siempre en texto."
+   },
+   {
+    "pregunta": "¿Qué es ErrorIntegridad?",
+    "respuesta": "El error que lanza la base al violar una restricción, como el UNIQUE del código."
+   },
+   {
+    "pregunta": "¿Dónde está la clave interna?",
+    "respuesta": "En tu .env (CLAVE_INTERNA). Sin ella, la ruta responde 403."
+   }
+  ],
+  "conceptos": [
+   "validar",
+   "Farmacias Lumen"
+  ],
+  "archivos": {
+   "config/db.nx": "const CONEXION = \"sqlite://banco.db\";\n",
+   ".gitignore": "# Nunca subas secretos ni datos al repositorio\n.env\n*.db\nbackups/\nlogs/\n",
+   ".env": "# .env de Farmacias Lumen: SECRETOS. No lo subas nunca al repositorio.\nAPP_ENTORNO=desarrollo\nDB_MOTOR=sqlite\nDB_URL={{DB_URL}}\nAPP_CLAVE_SECRETA=bx_c53c1d70c14dd80c4f1c807c\nCLAVE_INTERNA=int-a824a550b4\n",
+   "publico/css/estilo.css": "/* Estilos de la web de Farmacias Lumen */\nbody { margin: 0; font-family: system-ui, sans-serif; background: #f6f7f9; color: #1f2937; }\n.cabecera { display: flex; gap: 20px; align-items: center; padding: 12px 24px; background: #14532d; color: #fff; }\n.cabecera a { color: #fff; text-decoration: none; margin-right: 12px; }\nmain { max-width: 900px; margin: 24px auto; padding: 0 16px; }\ntable { border-collapse: collapse; width: 100%; background: #fff; }\ntd, th { padding: 8px 10px; border-bottom: 1px solid #e5e7eb; text-align: left; }\n",
+   "vistas/base.html": "<!doctype html>\n<html lang=\"es\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>{% bloque titulo %}Farmacias Lumen{% fin %}</title>\n  <link rel=\"stylesheet\" href=\"/css/estilo.css\">\n</head>\n<body>\n  <header class=\"cabecera\">\n    <strong>Farmacias Lumen</strong>\n    <nav><a href=\"/medicamentos\">Medicamentos</a> <a href=\"/medicamentos/buscar\">Buscar</a></nav>\n  </header>\n  <main>\n{% bloque contenido %}{% fin %}\n  </main>\n</body>\n</html>\n",
+   "vistas/catalogo.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>Medicamentos</h1>\n<table id=\"catalogo\">\n  <tr><th>Código</th><th>Nombre</th><th>Familia</th><th>Precio</th><th>Disponibles</th></tr>\n  {% for x in items %}\n  <tr class=\"item\"><td>{{ x.codigo }}</td><td>{{ x.nombre }}</td><td>{{ x.categoria }}</td><td>{{ x.precio | moneda }}</td><td>{{ x.stock | numero }}</td></tr>\n  {% fin %}\n</table>\n{% fin %}\n",
+   "vistas/ficha.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<article class=\"ficha\">\n  <h1>{{ item.nombre }}</h1>\n  <p>Familia: {{ item.categoria }} · {{ item.precio | moneda }} · {{ item.stock | numero }} disponibles</p>\n</article>\n{% fin %}\n",
+   "vistas/no_encontrado.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>No existe ningún medicamento con el código «{{ codigo }}»</h1>\n<p><a href=\"/medicamentos\">Volver a medicamentos</a></p>\n{% fin %}\n",
+   "app/controladores/SesionControlador.nx": "use orm;\nuse seguridad;\n\n// Inicio de sesión de los clientes de Farmacias Lumen\nclass SesionControlador {\n    // POST /login {\"usuario\": …, \"clave\": …} → token de acceso\n    fn entrar(self, req) {\n        let c = orm.conexion().uno(\"SELECT nombre, clave, token FROM clientes WHERE usuario = ?\", [req.entrada(\"usuario\", \"\")]);\n        if c == null or not seguridad.verificar(str(req.entrada(\"clave\", \"\")), c[\"clave\"]) {\n            return respuesta.error(\"Usuario o contraseña incorrectos\", 401);\n        }\n        return {\"token\": c[\"token\"], \"nombre\": c[\"nombre\"]};\n    }\n}\n",
+   "app/middleware/Token.nx": "use orm;\n\n// Autenticación por token: «Authorization: Bearer <token>» → req.usuario\nclass Token {\n    fn manejar(self, req, siguiente) {\n        let cab = req.cabecera(\"Authorization\", \"\");\n        if not cab.empieza(\"Bearer \") {\n            return respuesta.error(\"Falta el token de acceso\", 401);\n        }\n        let u = orm.conexion().uno(\"SELECT id, nombre, usuario FROM clientes WHERE token = ?\", [cab[7:]]);\n        if u == null {\n            return respuesta.error(\"Token no válido\", 401);\n        }\n        req.usuario = u;\n        return siguiente(req);\n    }\n}\n",
+   "app/middleware/ClaveInterna.nx": "use entorno;\n\n// Solo el personal con la clave interna (cabecera X-Clave-Interna) puede dar de alta artículos\nclass ClaveInterna {\n    fn manejar(self, req, siguiente) {\n        let esperada = entorno.obtener(\"CLAVE_INTERNA\");\n        if esperada == null or esperada == \"\" or req.cabecera(\"X-Clave-Interna\", \"\") != esperada {\n            return respuesta.error(\"Acceso restringido al personal\", 403);\n        }\n        return siguiente(req);\n    }\n}\n",
+   "app/controladores/CatalogoControlador.nx": "use orm;\n\n// Catálogo público de Farmacias Lumen\nclass CatalogoControlador {\n    // GET /medicamentos\n    fn indice(self, req) {\n        let items = orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio, stock FROM medicamentos ORDER BY nombre\");\n        return respuesta.vista(\"catalogo\", {\"items\": items});\n    }\n\n    // GET /medicamentos/buscar?q=…\n    fn buscar(self, req) {\n        let q = req.entrada(\"q\", \"\");\n        let items = orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos WHERE nombre LIKE ? ORDER BY nombre\", [\"%\" + q + \"%\"]);\n        return respuesta.vista(\"buscar\", {\"q\": q, \"items\": items});\n    }\n}\n",
+   "app/controladores/ApiControlador.nx": "use orm;\nuse seguridad;\n\n// API JSON de Farmacias Lumen\nclass ApiControlador {\n    // GET /api/medicamentos?categoria=…\n    fn catalogo(self, req) {\n        let categoria = req.entrada(\"categoria\", \"\");\n        if categoria == \"\" {\n            return orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos ORDER BY nombre\");\n        }\n        return orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos WHERE categoria = ? ORDER BY nombre\", [categoria]);\n    }\n\n    // GET /api/pedidos/{codigo} (con «Authorization: Bearer <token>»): un pedido del cliente que ha iniciado sesión\n    fn pedido(self, req, codigo) {\n        let fila = orm.conexion().uno(\"SELECT codigo, detalle, importe FROM pedidos WHERE codigo = ? AND cliente_id = ?\", [codigo, req.usuario[\"id\"]]);\n        if fila == null {\n            return respuesta.error(\"No encontrado\", 404);\n        }\n        return fila;\n    }\n\n    // POST /api/medicamentos (personal, con la cabecera X-Clave-Interna): alta en el catálogo\n    fn crear(self, req) {\n        let d = req.todo();\n        orm.conexion().ejecutar(\"INSERT INTO medicamentos (codigo, nombre, categoria, precio, stock) VALUES (?, ?, ?, ?, ?)\",\n            [d[\"codigo\"], d[\"nombre\"], d[\"categoria\"], d[\"precio\"], d[\"stock\"]]);\n        return respuesta.json(d, 201);\n    }\n}\n",
+   "rutas/web.nx": "// Web de Farmacias Lumen\nRuta.get(\"/\", fn(req) => respuesta.redirigir(\"/medicamentos\"));\nRuta.get(\"/salud\", fn(req) => respuesta.json({\"estado\": \"ok\"}));\nRuta.get(\"/medicamentos\", \"CatalogoControlador@indice\");\nRuta.get(\"/medicamentos/buscar\", \"CatalogoControlador@buscar\");\nRuta.get(\"/api/medicamentos\", \"ApiControlador@catalogo\");\nRuta.post(\"/api/medicamentos\", \"ApiControlador@crear\").middleware(\"ClaveInterna\");\nRuta.get(\"/api/pedidos/{codigo}\", \"ApiControlador@pedido\").middleware(\"Token\");\nRuta.post(\"/login\", \"SesionControlador@entrar\").middleware(\"limite\", 5, 60);\n",
+   "vistas/buscar.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>Resultados para «{{ q }}»</h1>\n<ul>\n  {% for x in items %}\n  <li class=\"resultado\">{{ x.nombre }} · {{ x.precio | moneda }}</li>\n  {% else %}\n  <li>No hay medicamentos que coincidan.</li>\n  {% fin %}\n</ul>\n{% fin %}\n"
+  },
+  "solucion_archivos": {
+   "app/controladores/ApiControlador.nx": "use orm;\nuse seguridad;\n\n// API JSON de Farmacias Lumen\nclass ApiControlador {\n    // GET /api/medicamentos?categoria=…\n    fn catalogo(self, req) {\n        let categoria = req.entrada(\"categoria\", \"\");\n        if categoria == \"\" {\n            return orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos ORDER BY nombre\");\n        }\n        return orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos WHERE categoria = ? ORDER BY nombre\", [categoria]);\n    }\n\n    // GET /api/pedidos/{codigo} (con «Authorization: Bearer <token>»): un pedido del cliente que ha iniciado sesión\n    fn pedido(self, req, codigo) {\n        let fila = orm.conexion().uno(\"SELECT codigo, detalle, importe FROM pedidos WHERE codigo = ? AND cliente_id = ?\", [codigo, req.usuario[\"id\"]]);\n        if fila == null {\n            return respuesta.error(\"No encontrado\", 404);\n        }\n        return fila;\n    }\n\n    // POST /api/medicamentos (personal, con la cabecera X-Clave-Interna): alta en el catálogo\n    fn crear(self, req) {\n        let codigo = str(req.entrada(\"codigo\", \"\")).recortar();\n        let nombre = str(req.entrada(\"nombre\", \"\")).recortar();\n        let categoria = str(req.entrada(\"categoria\", \"\")).recortar();\n        let precio = str(req.entrada(\"precio\", \"\"));\n        let stock = str(req.entrada(\"stock\", \"0\"));\n        if codigo == \"\" or nombre == \"\" or categoria == \"\" or not precio.es_numero() or float(precio) <= 0 or not stock.es_numero() {\n            return respuesta.error(\"Datos no válidos: código, nombre, categoría y un precio mayor que 0\", 422);\n        }\n        try {\n            orm.conexion().ejecutar(\"INSERT INTO medicamentos (codigo, nombre, categoria, precio, stock) VALUES (?, ?, ?, ?, ?)\",\n                [codigo, nombre, categoria, float(precio), int(float(stock))]);\n        } catch ErrorIntegridad {\n            return respuesta.error(\"Ya existe un artículo con ese código\", 409);\n        }\n        return respuesta.json({\"codigo\": codigo, \"nombre\": nombre}, 201);\n    }\n}\n"
+  },
+  "solucion_consola": [
+   "@archivos",
+   "git add .",
+   "git commit -m \"Validación en el alta: 201, 409 y 422\"",
+   "git push",
+   "forja desplegar"
+  ],
+  "permitidos": [
+   "fs",
+   "json",
+   "log",
+   "tiempo",
+   "mates",
+   "const",
+   "lambda",
+   "db",
+   "csv",
+   "try",
+   "match",
+   "class",
+   "static",
+   "extends",
+   "interface",
+   "seguridad",
+   "forja",
+   "orm",
+   "http",
+   "redis"
+  ],
+  "desbloquea": [],
+  "entrada": "",
+  "entrada_estandar": [],
+  "conexiones": {},
+  "conexiones_caidas": [],
+  "proyecto": "red-lumen",
+  "motor_nexo": "sqlite",
+  "servidor_red": "lumen",
+  "dificultad": 3,
+  "repositorio": {
+   "autor_inicial": "Óscar Rubio",
+   "mensaje_inicial": "Estado de la web de Farmacias Lumen al abrir el ticket"
+  },
+  "produccion": {
+   "desplegada": true,
+   "trafico": [
+    {
+     "metodo": "GET",
+     "ruta": "/medicamentos",
+     "ip": "88.20.31.4"
+    },
+    {
+     "metodo": "GET",
+     "ruta": "/",
+     "ip": "91.12.7.80"
+    }
+   ]
+  },
+  "tickets": [
+   {
+    "codigo": "LUM-08",
+    "de": "Alberto Navas",
+    "rol": "gerente",
+    "prioridad": "media",
+    "plazo_min": 0,
+    "asunto": "El catálogo se llena de basura",
+    "texto": "Ayer entraron medicamentos sin precio y uno repetido. Que la web no deje meter datos mal."
+   }
+  ]
+ },
+ {
+  "id": 708,
+  "etapa": "scripting",
+  "motor": "nexo",
+  "subetapa": 4,
+  "tipo_mision": "principal",
+  "conexion_manual": false,
+  "titulo": "Farmacias Lumen · Óscar Rubio ha tumbado producción",
+  "historia": "Óscar Rubio ha subido «Optimizo el catálogo» y lo ha desplegado antes de irse. Desde entonces la web de Farmacias Lumen no responde.",
+  "briefing": "INCIDENTE LUM-09 — Producción caída.\n1. `servidor estado` y `servidor logs`.\n2. `forja rollback` para devolver el servicio ya.\n3. `git log --oneline` y `git show <id>`: qué rompió el commit.\n4. `git revert <id>`, `git push` y `forja desplegar`.",
+  "setup_sql": "CREATE TABLE clientes (id INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT NOT NULL, email TEXT UNIQUE NOT NULL, usuario TEXT UNIQUE NOT NULL, clave TEXT NOT NULL, token TEXT UNIQUE NOT NULL);\nCREATE TABLE medicamentos (id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT UNIQUE NOT NULL, nombre TEXT NOT NULL, categoria TEXT NOT NULL, precio REAL NOT NULL, stock INTEGER NOT NULL DEFAULT 0);\nCREATE TABLE pedidos (id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT UNIQUE NOT NULL, cliente_id INTEGER NOT NULL REFERENCES clientes(id), detalle TEXT NOT NULL, importe REAL NOT NULL);\nINSERT INTO clientes (nombre, email, usuario, clave, token) VALUES ('Carmen Ortiz', 'carmen@correo.es', 'carmen', 'pbkdf2_sha256$1000$foaqwDGO69M+MEPTINAF3g==$yWMzU8nHAc08Aw8Xl9FOUDCb4aeyEgoOB/WmhXOh60Q=', 'tk-lumen-carmen'), ('Raúl Vega', 'raul@correo.es', 'raul', 'pbkdf2_sha256$1000$knasOoCSYMDu6w3kCEeZVQ==$g9LXgGdp4MqQeKgC0hDuyu0+VzMCKZqaJNmKDyiTsmY=', 'tk-lumen-raul'), ('Sofía Marín', 'sofia@correo.es', 'sofia', 'pbkdf2_sha256$1000$qXJUar+goBwFKsMsygVhFw==$35haZLiEnyHV1jIJsMGjHbMSW6iMzxljPv0rhkyRuBQ=', 'tk-lumen-sofia');\nINSERT INTO medicamentos (codigo, nombre, categoria, precio, stock) VALUES ('PAR-500', 'Paracetamol 500 mg', 'Analgésicos', 2.35, 120), ('IBU-400', 'Ibuprofeno 400 mg', 'Analgésicos', 3.1, 80), ('OME-20', 'Omeprazol 20 mg', 'Digestivos', 4.25, 60), ('LOR-10', 'Loratadina 10 mg', 'Antialérgicos', 3.95, 45), ('IBU-600', 'Ibuprofeno 600 mg', 'Analgésicos', 4.6, 30);\nINSERT INTO pedidos (codigo, cliente_id, detalle, importe) VALUES ('PED-1001', 1, 'Paracetamol 500 mg x2', 4.7), ('PED-1002', 2, 'Loratadina 10 mg x1', 3.95), ('PED-1003', 1, 'Omeprazol 20 mg x1', 4.25), ('PED-1004', 3, 'Ibuprofeno 600 mg x2', 9.2);",
+  "sql_inicial": "",
+  "solucion": "",
+  "xp_recompensa": 150,
+  "monedas_recompensa": 50,
+  "pistas": [
+   "El último commit es el de Óscar Rubio: git revert HEAD lo deshace.",
+   "El rollback devuelve el servicio, pero el arreglo de verdad es el revert desplegado."
+  ],
+  "objetivos": [
+   {
+    "descripcion": "Producción vuelve a enseñar el catálogo",
+    "tipo": "despliegue",
+    "peticion": {
+     "metodo": "GET",
+     "ruta": "/medicamentos",
+     "cuerpo": {},
+     "cabeceras": {},
+     "ip": "88.20.31.4",
+     "repetir": 1
+    },
+    "estado_esperado": 200,
+    "filas_esperadas": [
+     [
+      "Paracetamol 500 mg"
+     ]
+    ]
+   },
+   {
+    "descripcion": "El arreglo es un commit tuyo subido (sin borrar la historia)",
+    "tipo": "git",
+    "commits_minimos": 1,
+    "subido": true
+   },
+   {
+    "descripcion": "Producción ejecuta tu último commit (forja desplegar) y sigue en línea",
+    "tipo": "despliegue",
+    "desplegado_ultimo": true
+   }
+  ],
+  "clase": {
+   "titulo": "Producción caída por el commit de otro",
+   "modulo": "08_proyecto_final_banco",
+   "contenido": "# Rollback y revert\n\nUn compañero ha subido y desplegado un cambio que no carga. Primero el servicio, luego el repositorio:\n\n1. `servidor estado` / `servidor logs`: qué falla.\n2. `forja rollback`: producción vuelve a la versión anterior en segundos.\n3. `git log --oneline` y `git show <id>`: qué cambió el commit culpable.\n4. `git revert <id>`: un commit nuevo que lo deshace, sin reescribir la historia del equipo.\n5. `git push` y `forja desplegar`: producción ejecuta la versión arreglada (el rollback solo era un parche)."
+  },
+  "ayuda": [
+   {
+    "pregunta": "¿Rollback o revert?",
+    "respuesta": "Los dos: rollback devuelve el servicio en segundos; revert arregla el repositorio."
+   },
+   {
+    "pregunta": "¿Y git reset?",
+    "respuesta": "Reescribe una historia que ya está en origin: tendrías que forzar y pisar el trabajo del equipo."
+   },
+   {
+    "pregunta": "¿Qué rompió exactamente?",
+    "respuesta": "git show <id>: el return del catálogo perdió un paréntesis."
+   }
+  ],
+  "conceptos": [
+   "caida",
+   "Farmacias Lumen"
+  ],
+  "archivos": {
+   "config/db.nx": "const CONEXION = \"sqlite://banco.db\";\n",
+   ".gitignore": "# Nunca subas secretos ni datos al repositorio\n.env\n*.db\nbackups/\nlogs/\n",
+   ".env": "# .env de Farmacias Lumen: SECRETOS. No lo subas nunca al repositorio.\nAPP_ENTORNO=desarrollo\nDB_MOTOR=sqlite\nDB_URL={{DB_URL}}\nAPP_CLAVE_SECRETA=bx_c53c1d70c14dd80c4f1c807c\nCLAVE_INTERNA=int-a824a550b4\n",
+   "publico/css/estilo.css": "/* Estilos de la web de Farmacias Lumen */\nbody { margin: 0; font-family: system-ui, sans-serif; background: #f6f7f9; color: #1f2937; }\n.cabecera { display: flex; gap: 20px; align-items: center; padding: 12px 24px; background: #14532d; color: #fff; }\n.cabecera a { color: #fff; text-decoration: none; margin-right: 12px; }\nmain { max-width: 900px; margin: 24px auto; padding: 0 16px; }\ntable { border-collapse: collapse; width: 100%; background: #fff; }\ntd, th { padding: 8px 10px; border-bottom: 1px solid #e5e7eb; text-align: left; }\n",
+   "vistas/base.html": "<!doctype html>\n<html lang=\"es\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>{% bloque titulo %}Farmacias Lumen{% fin %}</title>\n  <link rel=\"stylesheet\" href=\"/css/estilo.css\">\n</head>\n<body>\n  <header class=\"cabecera\">\n    <strong>Farmacias Lumen</strong>\n    <nav><a href=\"/medicamentos\">Medicamentos</a> <a href=\"/medicamentos/buscar\">Buscar</a></nav>\n  </header>\n  <main>\n{% bloque contenido %}{% fin %}\n  </main>\n</body>\n</html>\n",
+   "vistas/catalogo.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>Medicamentos</h1>\n<table id=\"catalogo\">\n  <tr><th>Código</th><th>Nombre</th><th>Familia</th><th>Precio</th><th>Disponibles</th></tr>\n  {% for x in items %}\n  <tr class=\"item\"><td>{{ x.codigo }}</td><td>{{ x.nombre }}</td><td>{{ x.categoria }}</td><td>{{ x.precio | moneda }}</td><td>{{ x.stock | numero }}</td></tr>\n  {% fin %}\n</table>\n{% fin %}\n",
+   "vistas/ficha.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<article class=\"ficha\">\n  <h1>{{ item.nombre }}</h1>\n  <p>Familia: {{ item.categoria }} · {{ item.precio | moneda }} · {{ item.stock | numero }} disponibles</p>\n</article>\n{% fin %}\n",
+   "vistas/no_encontrado.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>No existe ningún medicamento con el código «{{ codigo }}»</h1>\n<p><a href=\"/medicamentos\">Volver a medicamentos</a></p>\n{% fin %}\n",
+   "app/controladores/SesionControlador.nx": "use orm;\nuse seguridad;\n\n// Inicio de sesión de los clientes de Farmacias Lumen\nclass SesionControlador {\n    // POST /login {\"usuario\": …, \"clave\": …} → token de acceso\n    fn entrar(self, req) {\n        let c = orm.conexion().uno(\"SELECT nombre, clave, token FROM clientes WHERE usuario = ?\", [req.entrada(\"usuario\", \"\")]);\n        if c == null or not seguridad.verificar(str(req.entrada(\"clave\", \"\")), c[\"clave\"]) {\n            return respuesta.error(\"Usuario o contraseña incorrectos\", 401);\n        }\n        return {\"token\": c[\"token\"], \"nombre\": c[\"nombre\"]};\n    }\n}\n",
+   "app/middleware/Token.nx": "use orm;\n\n// Autenticación por token: «Authorization: Bearer <token>» → req.usuario\nclass Token {\n    fn manejar(self, req, siguiente) {\n        let cab = req.cabecera(\"Authorization\", \"\");\n        if not cab.empieza(\"Bearer \") {\n            return respuesta.error(\"Falta el token de acceso\", 401);\n        }\n        let u = orm.conexion().uno(\"SELECT id, nombre, usuario FROM clientes WHERE token = ?\", [cab[7:]]);\n        if u == null {\n            return respuesta.error(\"Token no válido\", 401);\n        }\n        req.usuario = u;\n        return siguiente(req);\n    }\n}\n",
+   "app/middleware/ClaveInterna.nx": "use entorno;\n\n// Solo el personal con la clave interna (cabecera X-Clave-Interna) puede dar de alta artículos\nclass ClaveInterna {\n    fn manejar(self, req, siguiente) {\n        let esperada = entorno.obtener(\"CLAVE_INTERNA\");\n        if esperada == null or esperada == \"\" or req.cabecera(\"X-Clave-Interna\", \"\") != esperada {\n            return respuesta.error(\"Acceso restringido al personal\", 403);\n        }\n        return siguiente(req);\n    }\n}\n",
+   "app/controladores/CatalogoControlador.nx": "use orm;\n\n// Catálogo público de Farmacias Lumen\nclass CatalogoControlador {\n    // GET /medicamentos\n    fn indice(self, req) {\n        let items = orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio, stock FROM medicamentos ORDER BY nombre\");\n        return respuesta.vista(\"catalogo\", {\"items\": items});\n    }\n\n    // GET /medicamentos/buscar?q=…\n    fn buscar(self, req) {\n        let q = req.entrada(\"q\", \"\");\n        let items = orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos WHERE nombre LIKE ? ORDER BY nombre\", [\"%\" + q + \"%\"]);\n        return respuesta.vista(\"buscar\", {\"q\": q, \"items\": items});\n    }\n}\n",
+   "app/controladores/ApiControlador.nx": "use orm;\nuse seguridad;\n\n// API JSON de Farmacias Lumen\nclass ApiControlador {\n    // GET /api/medicamentos?categoria=…\n    fn catalogo(self, req) {\n        let categoria = req.entrada(\"categoria\", \"\");\n        if categoria == \"\" {\n            return orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos ORDER BY nombre\");\n        }\n        return orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos WHERE categoria = ? ORDER BY nombre\", [categoria]);\n    }\n\n    // GET /api/pedidos/{codigo} (con «Authorization: Bearer <token>»): un pedido del cliente que ha iniciado sesión\n    fn pedido(self, req, codigo) {\n        let fila = orm.conexion().uno(\"SELECT codigo, detalle, importe FROM pedidos WHERE codigo = ? AND cliente_id = ?\", [codigo, req.usuario[\"id\"]]);\n        if fila == null {\n            return respuesta.error(\"No encontrado\", 404);\n        }\n        return fila;\n    }\n\n    // POST /api/medicamentos (personal, con la cabecera X-Clave-Interna): alta en el catálogo\n    fn crear(self, req) {\n        let codigo = str(req.entrada(\"codigo\", \"\")).recortar();\n        let nombre = str(req.entrada(\"nombre\", \"\")).recortar();\n        let categoria = str(req.entrada(\"categoria\", \"\")).recortar();\n        let precio = str(req.entrada(\"precio\", \"\"));\n        let stock = str(req.entrada(\"stock\", \"0\"));\n        if codigo == \"\" or nombre == \"\" or categoria == \"\" or not precio.es_numero() or float(precio) <= 0 or not stock.es_numero() {\n            return respuesta.error(\"Datos no válidos: código, nombre, categoría y un precio mayor que 0\", 422);\n        }\n        try {\n            orm.conexion().ejecutar(\"INSERT INTO medicamentos (codigo, nombre, categoria, precio, stock) VALUES (?, ?, ?, ?, ?)\",\n                [codigo, nombre, categoria, float(precio), int(float(stock))]);\n        } catch ErrorIntegridad {\n            return respuesta.error(\"Ya existe un artículo con ese código\", 409);\n        }\n        return respuesta.json({\"codigo\": codigo, \"nombre\": nombre}, 201);\n    }\n}\n",
+   "rutas/web.nx": "// Web de Farmacias Lumen\nRuta.get(\"/\", fn(req) => respuesta.redirigir(\"/medicamentos\"));\nRuta.get(\"/salud\", fn(req) => respuesta.json({\"estado\": \"ok\"}));\nRuta.get(\"/medicamentos\", \"CatalogoControlador@indice\");\nRuta.get(\"/medicamentos/buscar\", \"CatalogoControlador@buscar\");\nRuta.get(\"/api/medicamentos\", \"ApiControlador@catalogo\");\nRuta.post(\"/api/medicamentos\", \"ApiControlador@crear\").middleware(\"ClaveInterna\");\nRuta.get(\"/api/pedidos/{codigo}\", \"ApiControlador@pedido\").middleware(\"Token\");\nRuta.post(\"/login\", \"SesionControlador@entrar\").middleware(\"limite\", 5, 60);\n",
+   "vistas/buscar.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>Resultados para «{{ q }}»</h1>\n<ul>\n  {% for x in items %}\n  <li class=\"resultado\">{{ x.nombre }} · {{ x.precio | moneda }}</li>\n  {% else %}\n  <li>No hay medicamentos que coincidan.</li>\n  {% fin %}\n</ul>\n{% fin %}\n"
+  },
+  "solucion_archivos": {},
+  "solucion_consola": [
+   "forja rollback",
+   "git revert HEAD",
+   "git push",
+   "forja desplegar"
+  ],
+  "permitidos": [
+   "fs",
+   "json",
+   "log",
+   "tiempo",
+   "mates",
+   "const",
+   "lambda",
+   "db",
+   "csv",
+   "try",
+   "match",
+   "class",
+   "static",
+   "extends",
+   "interface",
+   "seguridad",
+   "forja",
+   "orm",
+   "http",
+   "redis"
+  ],
+  "desbloquea": [],
+  "entrada": "",
+  "entrada_estandar": [],
+  "conexiones": {},
+  "conexiones_caidas": [],
+  "proyecto": "red-lumen",
+  "motor_nexo": "sqlite",
+  "servidor_red": "lumen",
+  "dificultad": 4,
+  "repositorio": {
+   "autor_inicial": "Óscar Rubio",
+   "mensaje_inicial": "Estado de la web de Farmacias Lumen al abrir el ticket",
+   "aplicados": [
+    {
+     "autor": "Óscar Rubio",
+     "mensaje": "Optimizo el catálogo",
+     "cambios": [
+      {
+       "archivo": "app/controladores/CatalogoControlador.nx",
+       "buscar": "return respuesta.vista(\"catalogo\", {\"items\": items});",
+       "reemplazar": "return respuesta.vista(\"catalogo\", {\"items\": items};"
+      }
+     ]
+    }
+   ]
+  },
+  "produccion": {
+   "desplegada": true,
+   "trafico": [
+    {
+     "metodo": "GET",
+     "ruta": "/medicamentos",
+     "ip": "88.20.31.4"
+    },
+    {
+     "metodo": "GET",
+     "ruta": "/",
+     "ip": "91.12.7.80"
+    }
+   ],
+   "versiones": 2
+  },
+  "tickets": [
+   {
+    "codigo": "LUM-09",
+    "de": "Alberto Navas",
+    "rol": "gerente",
+    "prioridad": "critica",
+    "plazo_min": 10,
+    "asunto": "La web vuelve a estar caída",
+    "texto": "¡Otra vez! Desde hace media hora nadie puede ver el catálogo de Farmacias Lumen."
+   }
+  ],
+  "incidente": {
+   "tipo": "caida",
+   "codigo": "LUM-09",
+   "severidad": "ALTA",
+   "quien": "Alberto Navas",
+   "alerta": "La web de Farmacias Lumen está caída desde el despliegue de Óscar Rubio.",
+   "trafico": [
+    "503 GET /medicamentos ×40"
+   ],
+   "cierre": "Servicio restablecido y el arreglo en el repositorio."
+  }
+ },
+ {
+  "id": 709,
+  "etapa": "scripting",
+  "motor": "nexo",
+  "subetapa": 4,
+  "tipo_mision": "desafio",
+  "conexion_manual": false,
+  "titulo": "DESAFÍO · Farmacias Lumen: el informe de dirección",
+  "historia": "Alberto Navas presenta mañana las cuentas de Farmacias Lumen y quiere un informe del inventario en la web. El equipo, mientras, sigue subiendo cosas.",
+  "briefing": "DESAFÍO LUM-10 — /informe + integración.\n1. `GET /informe`: una fila `<tr class=\"categoria\">` por familia con artículos y valor (precio × disponibles, `| moneda`) y el total en `<p id=\"total\">`. Hay una vista `informe.html` de ejemplo que puedes usar.\n2. `git pull`: llega trabajo de Marisa León y de Óscar Rubio. Prueba la app: algo no carga. Arréglalo.\n3. Commit, push y despliegue: en producción tienen que responder `/informe` y `/estado`.",
+  "setup_sql": "CREATE TABLE clientes (id INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT NOT NULL, email TEXT UNIQUE NOT NULL, usuario TEXT UNIQUE NOT NULL, clave TEXT NOT NULL, token TEXT UNIQUE NOT NULL);\nCREATE TABLE medicamentos (id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT UNIQUE NOT NULL, nombre TEXT NOT NULL, categoria TEXT NOT NULL, precio REAL NOT NULL, stock INTEGER NOT NULL DEFAULT 0);\nCREATE TABLE pedidos (id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT UNIQUE NOT NULL, cliente_id INTEGER NOT NULL REFERENCES clientes(id), detalle TEXT NOT NULL, importe REAL NOT NULL);\nINSERT INTO clientes (nombre, email, usuario, clave, token) VALUES ('Carmen Ortiz', 'carmen@correo.es', 'carmen', 'pbkdf2_sha256$1000$foaqwDGO69M+MEPTINAF3g==$yWMzU8nHAc08Aw8Xl9FOUDCb4aeyEgoOB/WmhXOh60Q=', 'tk-lumen-carmen'), ('Raúl Vega', 'raul@correo.es', 'raul', 'pbkdf2_sha256$1000$knasOoCSYMDu6w3kCEeZVQ==$g9LXgGdp4MqQeKgC0hDuyu0+VzMCKZqaJNmKDyiTsmY=', 'tk-lumen-raul'), ('Sofía Marín', 'sofia@correo.es', 'sofia', 'pbkdf2_sha256$1000$qXJUar+goBwFKsMsygVhFw==$35haZLiEnyHV1jIJsMGjHbMSW6iMzxljPv0rhkyRuBQ=', 'tk-lumen-sofia');\nINSERT INTO medicamentos (codigo, nombre, categoria, precio, stock) VALUES ('PAR-500', 'Paracetamol 500 mg', 'Analgésicos', 2.35, 120), ('IBU-400', 'Ibuprofeno 400 mg', 'Analgésicos', 3.1, 80), ('OME-20', 'Omeprazol 20 mg', 'Digestivos', 4.25, 60), ('LOR-10', 'Loratadina 10 mg', 'Antialérgicos', 3.95, 45), ('IBU-600', 'Ibuprofeno 600 mg', 'Analgésicos', 4.6, 30);\nINSERT INTO pedidos (codigo, cliente_id, detalle, importe) VALUES ('PED-1001', 1, 'Paracetamol 500 mg x2', 4.7), ('PED-1002', 2, 'Loratadina 10 mg x1', 3.95), ('PED-1003', 1, 'Omeprazol 20 mg x1', 4.25), ('PED-1004', 3, 'Ibuprofeno 600 mg x2', 9.2);",
+  "sql_inicial": "",
+  "solucion": "",
+  "xp_recompensa": 260,
+  "monedas_recompensa": 86,
+  "pistas": [
+   "SELECT categoria, COUNT(*) AS articulos, SUM(precio * stock) AS valor FROM … GROUP BY categoria ORDER BY valor DESC",
+   "El total: SELECT SUM(precio * stock) FROM …",
+   "Tras el pull, rutas/estado.nx tiene un paréntesis sin cerrar."
+  ],
+  "objetivos": [
+   {
+    "descripcion": "/informe tiene una fila por familia (3)",
+    "tipo": "pagina",
+    "peticion": {
+     "metodo": "GET",
+     "ruta": "/informe",
+     "cuerpo": {},
+     "cabeceras": {},
+     "ip": "10.0.0.7",
+     "repetir": 1
+    },
+    "estado_esperado": 200,
+    "contiene": [],
+    "no_contiene": [],
+    "selector": "tr.categoria",
+    "cantidad": 3
+   },
+   {
+    "descripcion": "Con el total bien formateado",
+    "tipo": "pagina",
+    "peticion": {
+     "metodo": "GET",
+     "ruta": "/informe",
+     "cuerpo": {},
+     "cabeceras": {},
+     "ip": "10.0.0.7",
+     "repetir": 1
+    },
+    "estado_esperado": 200,
+    "contiene": [
+     "1.100,75 €"
+    ],
+    "no_contiene": [],
+    "selector": "#total",
+    "cantidad": 1
+   },
+   {
+    "descripcion": "Has integrado a tus compañeros (git pull) y tu trabajo está subido",
+    "tipo": "git",
+    "commits_minimos": 1,
+    "subido": true,
+    "sin_pendientes": true
+   },
+   {
+    "descripcion": "Producción ejecuta tu último commit (forja desplegar) y sigue en línea",
+    "tipo": "despliegue",
+    "desplegado_ultimo": true,
+    "peticion": {
+     "metodo": "GET",
+     "ruta": "/informe",
+     "cuerpo": {},
+     "cabeceras": {},
+     "ip": "10.0.0.2",
+     "repetir": 1
+    },
+    "estado_esperado": 200,
+    "filas_esperadas": []
+   },
+   {
+    "descripcion": "…y /estado responde en producción (la ruta del compañero, arreglada)",
+    "tipo": "despliegue",
+    "peticion": {
+     "metodo": "GET",
+     "ruta": "/estado",
+     "cuerpo": {},
+     "cabeceras": {},
+     "ip": "10.0.0.2",
+     "repetir": 1
+    },
+    "estado_esperado": 200,
+    "filas_esperadas": [
+     [
+      "3.0"
+     ]
+    ]
+   }
+  ],
+  "clase": {
+   "titulo": "Desafío: una funcionalidad nueva el día que todos suben",
+   "modulo": "08_proyecto_final_banco",
+   "contenido": "# Integrar y desplegar\n\nEl desafío final junta todo: una funcionalidad nueva (un informe con `GROUP BY` y los filtros de formato), compañeros que\nsuben cosas a la vez y un despliegue que tiene que salir bien.\n\n1. Escribe la funcionalidad y pruébala en local.\n2. `git pull`: llega el trabajo de los demás. **Prueba otra vez**: lo que llega también puede romper.\n3. Arregla con un commit tuyo (o `git revert` si no sabes arreglarlo), `git push` y `forja desplegar`.\n\nEl `GROUP BY` del informe: `SELECT categoria, COUNT(*) AS articulos, SUM(precio * stock) AS valor FROM … GROUP BY\ncategoria ORDER BY valor DESC`. En la vista, `{{ f.valor | moneda }}`."
+  },
+  "ayuda": [
+   {
+    "pregunta": "¿Por qué me rechaza el push?",
+    "respuesta": "Porque origin tiene commits que no tienes: git pull primero."
+   },
+   {
+    "pregunta": "Después del pull la app no carga",
+    "respuesta": "Lee el error de la terminal: archivo y línea. Arréglalo o haz git revert del commit roto."
+   },
+   {
+    "pregunta": "¿Cómo formateo el valor?",
+    "respuesta": "En la vista: {{ f.valor | moneda }}."
+   }
+  ],
+  "conceptos": [
+   "final",
+   "Farmacias Lumen"
+  ],
+  "archivos": {
+   "config/db.nx": "const CONEXION = \"sqlite://banco.db\";\n",
+   ".gitignore": "# Nunca subas secretos ni datos al repositorio\n.env\n*.db\nbackups/\nlogs/\n",
+   ".env": "# .env de Farmacias Lumen: SECRETOS. No lo subas nunca al repositorio.\nAPP_ENTORNO=desarrollo\nDB_MOTOR=sqlite\nDB_URL={{DB_URL}}\nAPP_CLAVE_SECRETA=bx_c53c1d70c14dd80c4f1c807c\nCLAVE_INTERNA=int-a824a550b4\n",
+   "publico/css/estilo.css": "/* Estilos de la web de Farmacias Lumen */\nbody { margin: 0; font-family: system-ui, sans-serif; background: #f6f7f9; color: #1f2937; }\n.cabecera { display: flex; gap: 20px; align-items: center; padding: 12px 24px; background: #14532d; color: #fff; }\n.cabecera a { color: #fff; text-decoration: none; margin-right: 12px; }\nmain { max-width: 900px; margin: 24px auto; padding: 0 16px; }\ntable { border-collapse: collapse; width: 100%; background: #fff; }\ntd, th { padding: 8px 10px; border-bottom: 1px solid #e5e7eb; text-align: left; }\n",
+   "vistas/base.html": "<!doctype html>\n<html lang=\"es\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>{% bloque titulo %}Farmacias Lumen{% fin %}</title>\n  <link rel=\"stylesheet\" href=\"/css/estilo.css\">\n</head>\n<body>\n  <header class=\"cabecera\">\n    <strong>Farmacias Lumen</strong>\n    <nav><a href=\"/medicamentos\">Medicamentos</a> <a href=\"/medicamentos/buscar\">Buscar</a></nav>\n  </header>\n  <main>\n{% bloque contenido %}{% fin %}\n  </main>\n</body>\n</html>\n",
+   "vistas/catalogo.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>Medicamentos</h1>\n<table id=\"catalogo\">\n  <tr><th>Código</th><th>Nombre</th><th>Familia</th><th>Precio</th><th>Disponibles</th></tr>\n  {% for x in items %}\n  <tr class=\"item\"><td>{{ x.codigo }}</td><td>{{ x.nombre }}</td><td>{{ x.categoria }}</td><td>{{ x.precio | moneda }}</td><td>{{ x.stock | numero }}</td></tr>\n  {% fin %}\n</table>\n{% fin %}\n",
+   "vistas/ficha.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<article class=\"ficha\">\n  <h1>{{ item.nombre }}</h1>\n  <p>Familia: {{ item.categoria }} · {{ item.precio | moneda }} · {{ item.stock | numero }} disponibles</p>\n</article>\n{% fin %}\n",
+   "vistas/no_encontrado.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>No existe ningún medicamento con el código «{{ codigo }}»</h1>\n<p><a href=\"/medicamentos\">Volver a medicamentos</a></p>\n{% fin %}\n",
+   "app/controladores/SesionControlador.nx": "use orm;\nuse seguridad;\n\n// Inicio de sesión de los clientes de Farmacias Lumen\nclass SesionControlador {\n    // POST /login {\"usuario\": …, \"clave\": …} → token de acceso\n    fn entrar(self, req) {\n        let c = orm.conexion().uno(\"SELECT nombre, clave, token FROM clientes WHERE usuario = ?\", [req.entrada(\"usuario\", \"\")]);\n        if c == null or not seguridad.verificar(str(req.entrada(\"clave\", \"\")), c[\"clave\"]) {\n            return respuesta.error(\"Usuario o contraseña incorrectos\", 401);\n        }\n        return {\"token\": c[\"token\"], \"nombre\": c[\"nombre\"]};\n    }\n}\n",
+   "app/middleware/Token.nx": "use orm;\n\n// Autenticación por token: «Authorization: Bearer <token>» → req.usuario\nclass Token {\n    fn manejar(self, req, siguiente) {\n        let cab = req.cabecera(\"Authorization\", \"\");\n        if not cab.empieza(\"Bearer \") {\n            return respuesta.error(\"Falta el token de acceso\", 401);\n        }\n        let u = orm.conexion().uno(\"SELECT id, nombre, usuario FROM clientes WHERE token = ?\", [cab[7:]]);\n        if u == null {\n            return respuesta.error(\"Token no válido\", 401);\n        }\n        req.usuario = u;\n        return siguiente(req);\n    }\n}\n",
+   "app/middleware/ClaveInterna.nx": "use entorno;\n\n// Solo el personal con la clave interna (cabecera X-Clave-Interna) puede dar de alta artículos\nclass ClaveInterna {\n    fn manejar(self, req, siguiente) {\n        let esperada = entorno.obtener(\"CLAVE_INTERNA\");\n        if esperada == null or esperada == \"\" or req.cabecera(\"X-Clave-Interna\", \"\") != esperada {\n            return respuesta.error(\"Acceso restringido al personal\", 403);\n        }\n        return siguiente(req);\n    }\n}\n",
+   "app/controladores/CatalogoControlador.nx": "use orm;\n\n// Catálogo público de Farmacias Lumen\nclass CatalogoControlador {\n    // GET /medicamentos\n    fn indice(self, req) {\n        let items = orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio, stock FROM medicamentos ORDER BY nombre\");\n        return respuesta.vista(\"catalogo\", {\"items\": items});\n    }\n\n    // GET /medicamentos/buscar?q=…\n    fn buscar(self, req) {\n        let q = req.entrada(\"q\", \"\");\n        let items = orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos WHERE nombre LIKE ? ORDER BY nombre\", [\"%\" + q + \"%\"]);\n        return respuesta.vista(\"buscar\", {\"q\": q, \"items\": items});\n    }\n}\n",
+   "app/controladores/ApiControlador.nx": "use orm;\nuse seguridad;\n\n// API JSON de Farmacias Lumen\nclass ApiControlador {\n    // GET /api/medicamentos?categoria=…\n    fn catalogo(self, req) {\n        let categoria = req.entrada(\"categoria\", \"\");\n        if categoria == \"\" {\n            return orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos ORDER BY nombre\");\n        }\n        return orm.conexion().consultar(\"SELECT codigo, nombre, categoria, precio FROM medicamentos WHERE categoria = ? ORDER BY nombre\", [categoria]);\n    }\n\n    // GET /api/pedidos/{codigo} (con «Authorization: Bearer <token>»): un pedido del cliente que ha iniciado sesión\n    fn pedido(self, req, codigo) {\n        let fila = orm.conexion().uno(\"SELECT codigo, detalle, importe FROM pedidos WHERE codigo = ? AND cliente_id = ?\", [codigo, req.usuario[\"id\"]]);\n        if fila == null {\n            return respuesta.error(\"No encontrado\", 404);\n        }\n        return fila;\n    }\n\n    // POST /api/medicamentos (personal, con la cabecera X-Clave-Interna): alta en el catálogo\n    fn crear(self, req) {\n        let codigo = str(req.entrada(\"codigo\", \"\")).recortar();\n        let nombre = str(req.entrada(\"nombre\", \"\")).recortar();\n        let categoria = str(req.entrada(\"categoria\", \"\")).recortar();\n        let precio = str(req.entrada(\"precio\", \"\"));\n        let stock = str(req.entrada(\"stock\", \"0\"));\n        if codigo == \"\" or nombre == \"\" or categoria == \"\" or not precio.es_numero() or float(precio) <= 0 or not stock.es_numero() {\n            return respuesta.error(\"Datos no válidos: código, nombre, categoría y un precio mayor que 0\", 422);\n        }\n        try {\n            orm.conexion().ejecutar(\"INSERT INTO medicamentos (codigo, nombre, categoria, precio, stock) VALUES (?, ?, ?, ?, ?)\",\n                [codigo, nombre, categoria, float(precio), int(float(stock))]);\n        } catch ErrorIntegridad {\n            return respuesta.error(\"Ya existe un artículo con ese código\", 409);\n        }\n        return respuesta.json({\"codigo\": codigo, \"nombre\": nombre}, 201);\n    }\n}\n",
+   "rutas/web.nx": "// Web de Farmacias Lumen\nRuta.get(\"/\", fn(req) => respuesta.redirigir(\"/medicamentos\"));\nRuta.get(\"/salud\", fn(req) => respuesta.json({\"estado\": \"ok\"}));\nRuta.get(\"/medicamentos\", \"CatalogoControlador@indice\");\nRuta.get(\"/medicamentos/buscar\", \"CatalogoControlador@buscar\");\nRuta.get(\"/api/medicamentos\", \"ApiControlador@catalogo\");\nRuta.post(\"/api/medicamentos\", \"ApiControlador@crear\").middleware(\"ClaveInterna\");\nRuta.get(\"/api/pedidos/{codigo}\", \"ApiControlador@pedido\").middleware(\"Token\");\nRuta.post(\"/login\", \"SesionControlador@entrar\").middleware(\"limite\", 5, 60);\n",
+   "vistas/buscar.html": "{% extiende \"base.html\" %}\n{% bloque contenido %}\n<h1>Resultados para «{{ q }}»</h1>\n<ul>\n  {% for x in items %}\n  <li class=\"resultado\">{{ x.nombre }} · {{ x.precio | moneda }}</li>\n  {% else %}\n  <li>No hay medicamentos que coincidan.</li>\n  {% fin %}\n</ul>\n{% fin %}\n"
+  },
+  "solucion_archivos": {
+   "vistas/informe.html": "{% extiende \"base.html\" %}\n{% bloque titulo %}Informe de inventario · Farmacias Lumen{% fin %}\n{% bloque contenido %}\n<h1>Valor del inventario por familia</h1>\n<table id=\"informe\">\n  <tr><th>Familia</th><th>Artículos</th><th>Valor</th></tr>\n  {% for f in filas %}\n  <tr class=\"categoria\"><td>{{ f.categoria }}</td><td>{{ f.articulos }}</td><td>{{ f.valor | moneda }}</td></tr>\n  {% fin %}\n</table>\n<p id=\"total\">Total: {{ total | moneda }}</p>\n{% fin %}\n",
+   "app/controladores/InformeControlador.nx": "use orm;\n\n// Informe para dirección: valor del inventario por familia\nclass InformeControlador {\n    // GET /informe\n    fn indice(self, req) {\n        let cx = orm.conexion();\n        let filas = cx.consultar(\"SELECT categoria, COUNT(*) AS articulos, SUM(precio * stock) AS valor FROM medicamentos GROUP BY categoria ORDER BY valor DESC\");\n        return respuesta.vista(\"informe\", {\"filas\": filas, \"total\": cx.valor(\"SELECT SUM(precio * stock) FROM medicamentos\")});\n    }\n}\n",
+   "rutas/web.nx": "// Web de Farmacias Lumen\nRuta.get(\"/\", fn(req) => respuesta.redirigir(\"/medicamentos\"));\nRuta.get(\"/salud\", fn(req) => respuesta.json({\"estado\": \"ok\"}));\nRuta.get(\"/medicamentos\", \"CatalogoControlador@indice\");\nRuta.get(\"/medicamentos/buscar\", \"CatalogoControlador@buscar\");\nRuta.get(\"/api/medicamentos\", \"ApiControlador@catalogo\");\nRuta.post(\"/api/medicamentos\", \"ApiControlador@crear\").middleware(\"ClaveInterna\");\nRuta.get(\"/api/pedidos/{codigo}\", \"ApiControlador@pedido\").middleware(\"Token\");\nRuta.post(\"/login\", \"SesionControlador@entrar\").middleware(\"limite\", 5, 60);\nRuta.get(\"/informe\", \"InformeControlador@indice\");\n",
+   "rutas/estado.nx": "Ruta.get(\"/estado\", fn(req) => respuesta.json({\"web\": \"Farmacias Lumen\", \"version\": \"3.0\"}));\n"
+  },
+  "solucion_consola": [
+   "git pull",
+   "@archivos",
+   "git add .",
+   "git commit -m \"Informe de inventario y arreglo de /estado\"",
+   "git push",
+   "forja desplegar"
+  ],
+  "permitidos": [
+   "fs",
+   "json",
+   "log",
+   "tiempo",
+   "mates",
+   "const",
+   "lambda",
+   "db",
+   "csv",
+   "try",
+   "match",
+   "class",
+   "static",
+   "extends",
+   "interface",
+   "seguridad",
+   "forja",
+   "orm",
+   "http",
+   "redis"
+  ],
+  "desbloquea": [],
+  "entrada": "",
+  "entrada_estandar": [],
+  "conexiones": {},
+  "conexiones_caidas": [],
+  "proyecto": "red-lumen",
+  "motor_nexo": "sqlite",
+  "servidor_red": "lumen",
+  "dificultad": 5,
+  "repositorio": {
+   "autor_inicial": "Óscar Rubio",
+   "mensaje_inicial": "Estado de la web de Farmacias Lumen al abrir el ticket",
+   "remotos": [
+    {
+     "autor": "Marisa León",
+     "mensaje": "Preguntas frecuentes para soporte",
+     "cambios": [
+      {
+       "archivo": "docs/faq.md",
+       "contenido": "# Preguntas frecuentes de Farmacias Lumen\n\n- ¿Cómo busco? Con el buscador de la web.\n"
+      }
+     ]
+    },
+    {
+     "autor": "Óscar Rubio",
+     "mensaje": "Ruta /estado para el monitor",
+     "cambios": [
+      {
+       "archivo": "rutas/estado.nx",
+       "contenido": "Ruta.get(\"/estado\", fn(req) => respuesta.json({\"web\": \"Farmacias Lumen\", \"version\": \"3.0\"});\n"
+      }
+     ]
+    }
+   ]
+  },
+  "produccion": {
+   "desplegada": true,
+   "trafico": [
+    {
+     "metodo": "GET",
+     "ruta": "/medicamentos",
+     "ip": "88.20.31.4"
+    },
+    {
+     "metodo": "GET",
+     "ruta": "/",
+     "ip": "91.12.7.80"
+    }
+   ]
+  },
+  "tickets": [
+   {
+    "codigo": "LUM-10",
+    "de": "Alberto Navas",
+    "rol": "gerente",
+    "prioridad": "alta",
+    "plazo_min": 45,
+    "asunto": "Informe para la reunión de mañana",
+    "texto": "Necesito ver en la web cuánto vale el inventario de Farmacias Lumen por familia. Y que esté en producción hoy."
+   }
+  ]
+ }
+]

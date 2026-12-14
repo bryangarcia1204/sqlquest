@@ -53,8 +53,17 @@ public sealed class RespuestaHttp
     public string Salida { get; set; } = "";
     /// <summary>Errores no capturados (respuesta 500) o de carga.</summary>
     public List<NexoErrorInfo> Errores { get; set; } = new();
+    /// <summary>Cuerpo binario (imágenes, fuentes… de publico/). Si no es null, manda sobre <see cref="Cuerpo"/>.</summary>
+    public byte[]? CuerpoBytes { get; set; }
+    /// <summary>true si la sirvió un archivo de publico/ (sin pasar por rutas ni middlewares).</summary>
+    public bool Estatico { get; set; }
+    /// <summary>Tiempo que tardó la app en atender la solicitud.</summary>
+    public TimeSpan Duracion { get; set; }
 
-    public override string ToString() => $"HTTP {Estado} ({TipoContenido})\n{Cuerpo}";
+    /// <summary>Bytes del cuerpo tal como viajan por la red (texto en UTF-8).</summary>
+    public byte[] Bytes() => CuerpoBytes ?? System.Text.Encoding.UTF8.GetBytes(Cuerpo);
+
+    public override string ToString() => $"HTTP {Estado} ({TipoContenido})\n" + (CuerpoBytes != null ? $"(binario, {CuerpoBytes.Length} bytes)" : Cuerpo);
 }
 
 /// <summary>Módulo <c>http</c>: clases Solicitud/Respuesta y el ayudante <c>respuesta</c>.</summary>
@@ -162,6 +171,14 @@ internal static class ModuloHttp
         m.Fn("json", (it2, _, a) => NuevaRespuesta(it2, Stdlib.AJson(it2, a.Get(0, "datos")), a.IntOpt(1, "estado", 200), "application/json"));
         m.Fn("texto", (it2, _, a) => NuevaRespuesta(it2, it2.ATexto(a.Get(0, "texto", "")), a.IntOpt(1, "estado", 200), "text/plain"));
         m.Fn("html", (it2, _, a) => NuevaRespuesta(it2, it2.ATexto(a.Get(0, "html", "")), a.IntOpt(1, "estado", 200), "text/html"));
+        m.Fn("vista", (it2, _, a) =>
+        {
+            var datos = a.Get(1, "datos");
+            if (datos is not (null or NxDict))
+                throw it2.Error("ErrorTipo", $"respuesta.vista(): los datos van en un diccionario, p. ej. {{\"clientes\": clientes}}, pero se recibió {Interprete.TipoDe(datos)}.");
+            var html = Plantillas.Renderizar(it2, a.Str(0, "nombre"), datos as NxDict);
+            return NuevaRespuesta(it2, html, a.IntOpt(2, "estado", 200), "text/html");
+        });
         m.Fn("error", (it2, _, a) =>
         {
             var d = new NxDict();

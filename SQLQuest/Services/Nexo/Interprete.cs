@@ -13,6 +13,8 @@ public sealed class Marco
     public int Linea;
     public object? Self;
     public NxClase? Clase;
+    /// <summary>true mientras se pinta una plantilla de Forja: ahí <c>fila.nombre</c> también lee la clave de un diccionario.</summary>
+    public bool EsPlantilla;
 }
 
 /// <summary>Origen de un error lanzado (se conserva al relanzarlo).</summary>
@@ -500,6 +502,8 @@ public sealed partial class Interprete
                     throw Error("ErrorNombre", $"El módulo «{mod.Nombre}» no tiene «{nombre}».");
                 }
         }
+        // en las plantillas, {{ fila.nombre }} lee la clave de un diccionario (las filas de db lo son)
+        if (Actual.EsPlantilla && obj is NxDict dp && dp.Items.TryGetValue(nombre, out var vp)) return vp;
         var nat = Metodos.Buscar(obj, nombre);
         if (nat != null) return new NxLigado(obj, nat);
         if (obj is NxDict)
