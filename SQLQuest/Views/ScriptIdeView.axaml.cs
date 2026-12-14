@@ -202,7 +202,10 @@ public partial class ScriptIdeView : UserControl
     {
         if (DataContext is not ScriptIdeViewModel vm) return;
         var d = _nav?.Direccion ?? "";
-        if (SQLQuest.Services.Navegador.NavegadorWeb.EsLocal(d) && d.StartsWith("http", System.StringComparison.Ordinal)) SQLQuest.Services.Creditos.AbrirEnlace(d);
+        if (SQLQuest.Services.Navegador.NavegadorWeb.EsLocal(d) && d.StartsWith("http", System.StringComparison.Ordinal))
+        {
+            if (!SQLQuest.Services.Creditos.AbrirLocal(d)) vm.LineaNavegador($"🧭 No he podido abrir tu navegador. Copia esta dirección en él: {d}", "error");
+        }
         else vm.AbrirNavegadorCommand.Execute(null);
     }
 
