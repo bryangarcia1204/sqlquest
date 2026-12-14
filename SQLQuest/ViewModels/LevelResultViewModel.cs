@@ -26,6 +26,10 @@ public class LevelResultViewModel : ViewModelBase
             {
                 _main.MostrarVictoria();
             }
+            else if (_main.Misiones.DeNivel(sesion.Nivel) is { EsDeRed: true } red)
+            {
+                _main.MostrarRedRetos(red.ServidorRed);
+            }
             else if (sesion.Etapa.Length > 0)
             {
                 _main.MostrarEtapa(sesion.Etapa, contexto?.Pestana());
@@ -85,5 +89,6 @@ public class LevelResultViewModel : ViewModelBase
 
     public string TextoContinuar => Resumen.Aprobado && Resumen.EsUltimoNivel
         ? "Ver victoria final"
+        : _main.Misiones.DeNivel(Resumen.Nivel) is { EsDeRed: true } ? "Volver al mapa de red"
         : Resumen.Etapa.Length > 0 ? "Volver a la etapa" : "Volver al inicio";
 }

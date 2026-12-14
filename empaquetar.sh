@@ -98,6 +98,11 @@ MÚSICA Y SONIDO
   Atajos: Ctrl+M silencia/activa la música · Ctrl+Shift+M los efectos.
   Si el equipo no tiene sonido, el juego funciona igual en silencio.
 
+NAVEGADOR INTEGRADO
+  La carpeta navegador/ trae Chromium para ver tus webs de Nexo/Forja dentro
+  del juego (botón 🧭 Navegador del IDE). Solo abre tu servidor local
+  (127.0.0.1). Si no arrancara, el juego abre la página en tu navegador.
+
 MANUAL
   Dentro del juego: botón 📖 Manual. También en la carpeta Docs/Manual/.
 
@@ -169,6 +174,19 @@ EOF
 windows() {
   local D=$SAL/SQLQuest-windows-x64
   rm -rf "$D"; publicar_juego win-x64 "$D"
+  # Chromium relanza SQLQuest.exe para sus procesos de render: necesitan la pila de 8 MiB de Chrome (el apphost de
+  # .NET trae 1,5 MiB y V8 se quedaría corto). Es lo que haría «editbin /STACK», aquí sin Visual Studio.
+  python3 - "$D/SQLQuest.exe" <<'PY'
+import struct, sys
+ruta = sys.argv[1]
+with open(ruta, 'r+b') as f:
+    f.seek(0x3C); pe = struct.unpack('<I', f.read(4))[0]
+    f.seek(pe); assert f.read(4) == b'PE\0\0', 'no es un ejecutable PE'
+    opc = pe + 24
+    f.seek(opc); assert struct.unpack('<H', f.read(2))[0] == 0x20B, 'se esperaba PE32+ (64 bits)'
+    f.seek(opc + 72); f.write(struct.pack('<Q', 8 * 1024 * 1024))
+print('    pila del ejecutable: 8 MiB (procesos de Chromium)')
+PY
   echo "==> Servidores para Windows…"
   extraer "$DESC/pg-windows.tar.gz" "$TRAB/pgw"
   extraer "$DESC/mysql-windows.zip" "$TRAB/myw"

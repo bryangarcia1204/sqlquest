@@ -38,7 +38,7 @@ public static class Carrera
         new EtapaInfo("mysql", "MySQL", "🐬", "#FBBF24",
             "La fintech adquirida: InnoDB, JSON, procedimientos, eventos, usuarios, mysqldump y recuperación."),
         new EtapaInfo("scripting", "Scripting · Nexo", "⌨", "#A78BFA",
-            "Programación con bases de datos en el lenguaje Nexo: scripts, apps con el framework Forja, ORM y la web del banco bajo ataque."),
+            "Programación con bases de datos en el lenguaje Nexo: scripts, apps con Forja, ORM, Redis y la web de BANCOMAX en producción, con git, despliegues e incidentes."),
     };
 
     public static readonly string[] NombresSubetapa =
@@ -46,8 +46,8 @@ public static class Carrera
         "",
         "1 · Scripts y memoria persistente",
         "2 · Apps de escritorio y framework Forja",
-        "3 · ORM y repoblación desde archivos",
-        "4 · La web del banco bajo ataque"
+        "3 · ORM, web con Redis y el proyecto BANCOMAX",
+        "4 · Ingeniero de software: la web en producción"
     };
 
     public static EtapaInfo Info(string clave) => Etapas.FirstOrDefault(e => e.Clave == clave) ?? Etapas[0];
@@ -163,6 +163,7 @@ public static class Carrera
     /// </summary>
     public static string Ambito(Mission m)
     {
+        if (m.EsDeRed) return "scripting:4";   // retos de red: viven en la sub-etapa 4
         if (!m.EsDeEtapa) return "sqlite";
         return m.EsScripting && m.Subetapa > 0 ? $"scripting:{m.Subetapa}" : m.Etapa;
     }
@@ -237,6 +238,7 @@ public static class Carrera
         ContextoJuego contexto = ContextoJuego.Campana)
     {
         if (perfil.ModoDebug) return true;
+        if (m.EsDeRed) return RedRetos.MisionAbierta(m, banco, perfil);   // mapa de red: sus propias reglas
         var etapa = m.EsDeEtapa ? m.Etapa : "sqlite";
         if (!EtapaDesbloqueada(etapa, banco, perfil)) return false;
         if (EsReto(m))

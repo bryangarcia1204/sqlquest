@@ -31,6 +31,7 @@ internal static class Sintetizador
             Efecto.Monedas => (Monedas(), 0.20),
             Efecto.Victoria => (Victoria(), 0.32),
             Efecto.Arranque => (Arranque(), 0.35),
+            Efecto.Alarma => (Alarma(), 0.20),
             _ => (new float[1], 0.0),
         };
         if (reverb > 0) b = Reverb(b, reverb);
@@ -139,6 +140,19 @@ internal static class Sintetizador
         var b = Buffer(1.4);
         Campana(b, 0.00, 81, 0.5, 0.7); // A5
         Campana(b, 0.11, 88, 0.45, 0.8); // E6
+        return b;
+    }
+
+    /// <summary>Alarma de evento en vivo: dos campanas en tritono que se repiten (urgente, pero en la paleta del juego).</summary>
+    private static float[] Alarma()
+    {
+        var b = Buffer(2.2);
+        for (var i = 0; i < 3; i++)
+        {
+            Campana(b, i * 0.42, 84, 0.55, 0.35);        // C6
+            Campana(b, i * 0.42 + 0.21, 78, 0.50, 0.35); // F#5
+        }
+        Contrabajo(b, 0.0, 36, 1.2, 0.7);                // C2 de fondo
         return b;
     }
 

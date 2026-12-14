@@ -84,12 +84,15 @@ public static class BaseConocimiento
 
             if (banco is not null)
             {
+                // las misiones de los retos de red repiten clase y ayudas en cada servidor: cada texto entra una sola vez
+                var vistos = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var m in banco.Misiones)
                 {
-                    if (m.Clase is { Contenido.Length: > 0 } c)
+                    if (m.Clase is { Contenido.Length: > 0 } c && vistos.Add(c.Contenido))
                         lista.AddRange(DividirMarkdown(c.Contenido, $"Clase · {c.Titulo}"));
                     foreach (var a in m.Ayuda)
-                        lista.Add(Crear($"Ayuda · {m.Titulo}", a.Pregunta, a.Respuesta));
+                        if (vistos.Add(a.Pregunta + "\n" + a.Respuesta))
+                            lista.Add(Crear($"Ayuda · {m.Titulo}", a.Pregunta, a.Respuesta));
                 }
             }
 

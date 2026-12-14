@@ -26,13 +26,15 @@ public static class ProyectoNexo
 
     /// <summary>Motor de la base de la misión: "sqlite" o el preferido del jugador (postgres por defecto) desde la sub-etapa 3.</summary>
     public static string Motor(Mission m, string? preferido) =>
-        m.EsScripting && m.Subetapa >= 3 && !EsTopologia(m) ? (preferido == MySql ? MySql : Postgres) : Sqlite;
+        m.EsScripting && m.Subetapa >= 3 && !EsTopologia(m) && m.MotorNexo != Sqlite ? (preferido == MySql ? MySql : Postgres) : Sqlite;
 
     /// <summary>Misiones de réplicas / failover / reporting: simulan varios servidores con archivos SQLite separados.</summary>
     public static bool EsTopologia(Mission m) => m.Conexiones.Count > 0;
 
     public static bool UsaServidor(Mission m, string? preferido) => Motor(m, preferido) != Sqlite;
-    public static bool UsaRedisReal(Mission m) => m.EsScripting && m.Subetapa >= 4;
+    /// <summary>Redis real (REDIS_URL en el .env): sub-etapa 4, o la misión que presenta Redis y las que lo usan en su código.</summary>
+    public static bool UsaRedisReal(Mission m) => m.EsScripting && (m.Subetapa >= 4 || m.Desbloquea.Contains("redis")
+        || m.Archivos.Values.Concat(m.SolucionArchivos.Values).Any(v => v.Contains("redis.conectar", StringComparison.Ordinal)));
 
     public static string NombreBd(Mission m) => $"nexo_m{m.Id}";
 

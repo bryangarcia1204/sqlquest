@@ -10,6 +10,13 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        // Chromium (el navegador del IDE) relanza este mismo ejecutable con --type=… para sus procesos de render,
+        // GPU, red…: esos procesos solo hacen de Chromium y terminan aquí, sin bloqueo de instancia ni ventana.
+        if (Services.Navegador.NavegadorWeb.EsSubproceso(args))
+        {
+            Services.Navegador.NavegadorWeb.EjecutarSubproceso(args);
+            return;
+        }
         // si cierran el juego con una señal (terminal cerrada, Ctrl+C, apagado), se paran también
         // los servidores incluidos para no dejar PostgreSQL/MySQL corriendo en segundo plano
         var señales = new System.Collections.Generic.List<System.Runtime.InteropServices.PosixSignalRegistration>();

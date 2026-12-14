@@ -65,7 +65,7 @@ public static class CatalogoNexo
         ["Ruta.get"] = "RutaRegistrada", ["Ruta.post"] = "RutaRegistrada", ["Ruta.put"] = "RutaRegistrada", ["Ruta.patch"] = "RutaRegistrada",
         ["Ruta.delete"] = "RutaRegistrada", ["Ruta.borrar"] = "RutaRegistrada", ["Ruta.lista"] = "list[str]",
         ["RutaRegistrada.middleware"] = "RutaRegistrada",
-        ["respuesta.json"] = "Respuesta", ["respuesta.texto"] = "Respuesta", ["respuesta.html"] = "Respuesta", ["respuesta.error"] = "Respuesta",
+        ["respuesta.json"] = "Respuesta", ["respuesta.texto"] = "Respuesta", ["respuesta.html"] = "Respuesta", ["respuesta.vista"] = "Respuesta", ["respuesta.error"] = "Respuesta",
         ["respuesta.vacia"] = "Respuesta", ["respuesta.redirigir"] = "Respuesta", ["Respuesta.con_cabecera"] = "Respuesta",
         ["Solicitud.todo"] = "dict", ["Solicitud.tiene"] = "bool",
         // migraciones: esquema.crear("tabla", fn(t) { t.texto("x").unico(); })
@@ -365,6 +365,9 @@ public static class CatalogoNexo
         ["respuesta.json"] = new("respuesta.json(datos, estado=200) -> Respuesta", "Respuesta JSON (dict, lista u objetos del ORM).", "return respuesta.json(c, 201);", "Respuesta"),
         ["respuesta.texto"] = new("respuesta.texto(txt, estado=200) -> Respuesta", "Respuesta de texto plano.", "return respuesta.texto(\"ok\");", "Respuesta"),
         ["respuesta.html"] = new("respuesta.html(html, estado=200) -> Respuesta", "Respuesta HTML.", "return respuesta.html(\"<h1>Hola</h1>\");", "Respuesta"),
+        ["respuesta.vista"] = new("respuesta.vista(nombre, datos={}, estado=200) -> Respuesta",
+            "Pinta la plantilla vistas/<nombre>.html con los datos y responde HTML. {{ x }} escapa el HTML (protege del XSS); {{ x | crudo }} no escapa. Etiquetas: {% if %}, {% for %}, {% let %}, {% extiende %}, {% bloque %}, {% incluye %} y {% fin %}. Filtros: mayus, moneda, fecha, json…",
+            "return respuesta.vista(\"clientes/indice\", {\"clientes\": Cliente.todos()});", "Respuesta"),
         ["respuesta.error"] = new("respuesta.error(mensaje, estado=400) -> Respuesta", "Respuesta de error con su código HTTP (400, 403, 404…).", "return respuesta.error(\"No existe\", 404);", "Respuesta"),
         ["respuesta.vacia"] = new("respuesta.vacia(estado=204) -> Respuesta", "Respuesta sin cuerpo.", "return respuesta.vacia();", "Respuesta"),
         ["respuesta.redirigir"] = new("respuesta.redirigir(url) -> Respuesta", "Redirección (302).", "return respuesta.redirigir(\"/login\");", "Respuesta"),

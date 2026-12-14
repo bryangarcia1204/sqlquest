@@ -224,6 +224,16 @@ public sealed class ForjaApp : IDisposable
     /// <summary>Atiende una solicitud HTTP simulada: enruta, ejecuta los middlewares y el controlador.</summary>
     public RespuestaHttp Despachar(SolicitudHttp req)
     {
+        var reloj = System.Diagnostics.Stopwatch.StartNew();
+        var r = DespacharSinMedir(req);
+        r.Duracion = reloj.Elapsed;
+        return r;
+    }
+
+    private RespuestaHttp DespacharSinMedir(SolicitudHttp req)
+    {
+        // publico/: los archivos estáticos se sirven antes que las rutas (como haría el servidor web), aunque la app no cargue
+        if (Estaticos.Servir(_raiz, req) is { } estatico) return estatico;
         if (!Valida)
             return new RespuestaHttp { Estado = 500, Cuerpo = "{\"error\":\"La aplicación no cargó\"}", TipoContenido = "application/json", Errores = new(ErroresCarga) };
         _it.Salida = new StringBuilder();
@@ -264,6 +274,8 @@ public sealed class ForjaApp : IDisposable
         }
         if (encontrada == null)
         {
+            // sin ruta para «/» o para una carpeta: su index.html de publico/, si existe
+            if (!otroMetodo && Estaticos.Servir(_raiz, req, indice: true) is { } indice) return indice;
             var err = new NxDict();
             err.Items["error"] = otroMetodo ? $"Método {metodo} no permitido en {ruta}" : $"Ruta no encontrada: {metodo} {ruta}";
             return ModuloHttp.ACSharp(it, ModuloHttp.NuevaRespuesta(it, Stdlib.AJson(it, err), otroMetodo ? 405 : 404, "application/json"));

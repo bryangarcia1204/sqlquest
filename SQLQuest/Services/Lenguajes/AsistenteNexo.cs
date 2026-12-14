@@ -2040,6 +2040,7 @@ public sealed class AsistenteNexo : IAsistenteCodigo
         var t = Escanear(texto);
         var a = AnalizarTodo(t, texto);
         foreach (var (tok, msg) in a.ErroresImport) res.Add(new Diagnostico(tok.Ini, tok.Len, Gravedad.Error, msg));
+        AvisosVistas(t, res);
         var profundidad = 0;
 
         var globales = Globales();
@@ -2380,6 +2381,25 @@ public sealed class AsistenteNexo : IAsistenteCodigo
     }
 
     // =====================================================================
+
+    /// <summary>respuesta.vista("nombre", …): la plantilla tiene que existir dentro de vistas/ (igual que la busca Forja).</summary>
+    private void AvisosVistas(List<T> t, List<Diagnostico> res)
+    {
+        IReadOnlyDictionary<string, string>? p;
+        try { p = _proyecto(); } catch { p = null; }
+        for (var i = 0; i + 4 < t.Count; i++)
+        {
+            if (t[i].Texto != "respuesta" || t[i + 1].Texto != "." || t[i + 2].Texto != "vista" || t[i + 3].Texto != "(" || t[i + 4].Tipo != K.Str) continue;
+            var lit = t[i + 4].Texto;
+            if (lit.Length < 2 || lit[0] is not ('"' or '\'') || lit.StartsWith("\"\"\"", StringComparison.Ordinal)) continue;
+            var nombre = lit[1..^1];
+            var rel = Nexo.Plantillas.RutaVista(nombre, out var error);
+            if (rel is null) res.Add(new Diagnostico(t[i + 4].Ini, t[i + 4].Len, Gravedad.Error, error!));
+            else if (p is not null && !p.ContainsKey(rel))
+                res.Add(new Diagnostico(t[i + 4].Ini, t[i + 4].Len, Gravedad.Aviso,
+                    $"No existe la plantilla {rel}: créala (el nombre va sin «vistas/» y sin «.html») o corrige el nombre."));
+        }
+    }
 
     private static List<int> InicioLineas(string s)
     {

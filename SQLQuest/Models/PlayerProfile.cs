@@ -42,6 +42,10 @@ public class PlayerProfile : IJsonOnDeserializing
     public List<string> CompletadasEntrenamiento { get; set; } = new();
 
     public int Monedas { get; set; } = 30;
+    /// <summary>Reputación como ingeniero (0–100): baja con los eventos en vivo que se resuelven tarde o se dejan pasar.</summary>
+    public int Reputacion { get; set; } = 100;
+    /// <summary>Eventos en vivo resueltos (ataques y caídas en producción).</summary>
+    public int EventosResueltos { get; set; }
     public int NivelDesbloqueado { get; set; } = 1;
     /// <summary>Misiones completadas en la campaña o como reto (desafío). Las de entrenamiento van en <see cref="CompletadasEntrenamiento"/>.</summary>
     public List<int> NivelesCompletados { get; set; } = new();

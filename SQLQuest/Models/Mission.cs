@@ -53,8 +53,35 @@ public class MissionObjective
     /// <summary>"http": el simulador envía Peticion a la app Forja del jugador.</summary>
     public bool EsHttp => Tipo == "http";
 
-    /// <summary>Petición simulada para objetivos "http" (etapa web).</summary>
+    /// <summary>
+    /// "pagina": se pide <see cref="Peticion"/> a la app Forja y se comprueba el HTML: <see cref="Contiene"/>,
+    /// <see cref="NoContiene"/> y, opcionalmente, <see cref="Selector"/> con <see cref="Cantidad"/>, <see cref="Minimo"/> o <see cref="Texto"/>.
+    /// </summary>
+    public bool EsPagina => Tipo == "pagina";
+
+    /// <summary>Objetivos que envían una petición a la app Forja ("http" y "pagina").</summary>
+    public bool EsPeticion => EsHttp || EsPagina;
+
+    /// <summary>Petición simulada para objetivos "http" y "pagina" (etapa web).</summary>
     public PeticionSimulada? Peticion { get; set; }
+
+    /// <summary>"pagina": textos que deben aparecer en el HTML, tal cual (sin normalizar: «&amp;lt;b&amp;gt;» no es «&lt;b&gt;»).</summary>
+    public List<string> Contiene { get; set; } = new();
+
+    /// <summary>"pagina": textos que NO deben aparecer en el HTML (p. ej. «&lt;script&gt;» sin escapar).</summary>
+    public List<string> NoContiene { get; set; } = new();
+
+    /// <summary>"pagina": selector CSS sencillo (etiqueta, .clase, #id, [atributo=valor], descendiente y «&gt;»).</summary>
+    public string Selector { get; set; } = string.Empty;
+
+    /// <summary>"pagina": número exacto de elementos que casan con <see cref="Selector"/>.</summary>
+    public int? Cantidad { get; set; }
+
+    /// <summary>"pagina": número mínimo de elementos que casan con <see cref="Selector"/>.</summary>
+    public int? Minimo { get; set; }
+
+    /// <summary>"pagina": texto que debe tener alguno de los elementos del <see cref="Selector"/>.</summary>
+    public string Texto { get; set; } = string.Empty;
 
     /// <summary>Estado HTTP esperado en objetivos "http" (las celdas de FilasEsperadas deben aparecer en el cuerpo).</summary>
     public int EstadoEsperado { get; set; } = 200;
@@ -74,6 +101,43 @@ public class MissionObjective
 
     /// <summary>Objetivo que solo existe si la misión corre en ese motor ("sqlite", "postgres", "mysql"); vacío = siempre.</summary>
     public string SoloMotor { get; set; } = string.Empty;
+
+    // ---- trabajo en equipo (misiones de Nexo con repositorio y producción) ----
+
+    /// <summary>"git": estado del repositorio simulado (<see cref="Limpio"/>, <see cref="Subido"/>, <see cref="NoEnHistorial"/>…).</summary>
+    public bool EsGit => Tipo == "git";
+
+    /// <summary>"despliegue": producción en línea y, si hay <see cref="Peticion"/>, su respuesta (estado y filas_esperadas en el cuerpo).</summary>
+    public bool EsDespliegue => Tipo == "despliegue";
+
+    /// <summary>"servidor": estado del servidor de producción (<see cref="EnLinea"/>, <see cref="IpBloqueada"/>, <see cref="SecretoRotado"/>).</summary>
+    public bool EsServidor => Tipo == "servidor";
+
+    /// <summary>Objetivos que se comprueban contra el repositorio o producción, no contra la app de desarrollo.</summary>
+    public bool EsEquipo => EsGit || EsDespliegue || EsServidor;
+
+    /// <summary>"git": sin cambios pendientes de commit (archivos sin seguimiento aparte).</summary>
+    public bool Limpio { get; set; }
+    /// <summary>"git": todos tus commits están subidos (git push).</summary>
+    public bool Subido { get; set; }
+    /// <summary>"git": ya has bajado los commits de tus compañeros (git pull).</summary>
+    public bool SinPendientes { get; set; }
+    /// <summary>"git": commits tuyos como mínimo (hechos en esta misión).</summary>
+    public int? CommitsMinimos { get; set; }
+    /// <summary>"git": alguno de tus commits tiene este texto en el mensaje (sin distinguir mayúsculas).</summary>
+    public string MensajeContiene { get; set; } = string.Empty;
+    /// <summary>"git": estos archivos no están en ningún commit de la historia actual (p. ej. .env).</summary>
+    public List<string> NoEnHistorial { get; set; } = new();
+    /// <summary>"git": estos archivos no están en el último commit (dejaron de estar en el repositorio).</summary>
+    public List<string> NoEnHead { get; set; } = new();
+    /// <summary>"servidor"/"despliegue": producción en línea (pasa la comprobación de salud).</summary>
+    public bool EnLinea { get; set; }
+    /// <summary>"despliegue": producción ejecuta tu último commit subido.</summary>
+    public bool DesplegadoUltimo { get; set; }
+    /// <summary>"servidor": IPs bloqueadas en el firewall de producción.</summary>
+    public List<string> IpBloqueada { get; set; } = new();
+    /// <summary>"servidor": secretos del .env de producción que se han rotado (secretos rotar CLAVE).</summary>
+    public List<string> SecretoRotado { get; set; } = new();
 }
 
 /// <summary>Petición HTTP simulada que el juego envía al backend Forja del jugador.</summary>
@@ -222,6 +286,31 @@ public class Mission
     /// <summary>Posición dentro de su sub-etapa (para intercalar misiones nuevas); null = el id.</summary>
     public double? Orden { get; set; }
 
+    /// <summary>Repositorio git simulado del proyecto (commits iniciales y de compañeros); null = sin repositorio (hasta «git init»).</summary>
+    public RepositorioMision? Repositorio { get; set; }
+
+    /// <summary>Servidor de producción de la misión (versión desplegada, caída inicial, tráfico); null = sin producción hasta el primer despliegue.</summary>
+    public ProduccionMision? Produccion { get; set; }
+
+    /// <summary>Tickets de la bandeja (quién lo pide, prioridad y plazo).</summary>
+    public List<TicketMision> Tickets { get; set; } = new();
+
+    /// <summary>
+    /// Proyecto compartido de la campaña (p. ej. "bancomax"): las misiones con el mismo proyecto trabajan sobre la
+    /// misma carpeta y la misma historia de git. Vacío = carpeta propia de la misión.
+    /// </summary>
+    public string Proyecto { get; set; } = string.Empty;
+
+    /// <summary>"sqlite": la base de la misión es SQLite aunque sea de la sub-etapa 3 o 4 (vacío = la de su sub-etapa).</summary>
+    public string MotorNexo { get; set; } = string.Empty;
+
+    /// <summary>Misión del mapa de red de retos: id del servidor (empresa de ficción) al que pertenece. Vacío = misión normal.</summary>
+    public string ServidorRed { get; set; } = string.Empty;
+    public bool EsDeRed => ServidorRed.Length > 0;
+
+    /// <summary>Dificultad de 1 a 5 estrellas (retos de red y eventos). 0 = sin indicar.</summary>
+    public int Dificultad { get; set; }
+
     /// <summary>Incidente sorpresa (ciberataque o evento de empresa) que dispara esta misión; null = misión normal.</summary>
     public IncidenteMision? Incidente { get; set; }
     public bool EsIncidente => Incidente is not null;
@@ -246,7 +335,7 @@ public class MissionBank
 {
     private const string NombreRecurso = "SQLQuest.Data.Missions.json";
 
-    private static readonly JsonSerializerOptions OpcionesJson = new()
+    internal static readonly JsonSerializerOptions OpcionesJson = new()
     {
         // CAUSA DEL BUG "la validacion no hace nada": el JSON usa claves
         // snake_case ("setup_sql", "check_sql", "filas_esperadas"...) y el
@@ -300,6 +389,23 @@ public class MissionBank
             }
         }
 
+        // Retos de red (sub-etapa 4): Data/Retos/<servidor>.json, fuera de la campaña y del entrenamiento
+        foreach (var recurso in assembly.GetManifestResourceNames()
+                     .Where(n => n.StartsWith("SQLQuest.Data.Retos.", StringComparison.Ordinal) && n.EndsWith(".json", StringComparison.Ordinal)
+                                 && !n.EndsWith(".servidores.json", StringComparison.Ordinal))
+                     .OrderBy(n => n, StringComparer.Ordinal))
+        {
+            using var st = assembly.GetManifestResourceStream(recurso)!;
+            using var rd = new StreamReader(st);
+            foreach (var m in JsonSerializer.Deserialize<List<Mission>>(ConClave(rd.ReadToEnd()), OpcionesJson) ?? new List<Mission>())
+            {
+                m.Campana = "red";
+                if (misiones.Any(x => x.Id == m.Id))
+                    throw new InvalidOperationException($"Id de misión duplicado {m.Id} en {recurso}.");
+                misiones.Add(m);
+            }
+        }
+
         banco.Misiones = misiones.OrderBy(m => m.Id).ToList();
 
         if (banco.Misiones.Count == 0)
@@ -321,7 +427,7 @@ public class MissionBank
         var descartadas = new List<Mission>();
         foreach (var m in banco.Misiones)
         {
-            if (m.EsDeEtapa)
+            if (m.EsDeEtapa || m.EsDeRed)
             {
                 // Una misión de etapa defectuosa se descarta (y se avisa) en vez de impedir arrancar el juego.
                 var problema = ValidarEtapa(m);
@@ -375,10 +481,19 @@ public class MissionBank
             return $"La misión {m.Id} (etapa {m.Etapa}) no tiene objetivos.";
         foreach (var o in m.Objetivos)
         {
-            if (o.EsHttp && o.Peticion is null)
-                return $"Objetivo http sin peticion en la misión {m.Id}: '{o.Descripcion}'.";
+            if (o.EsPeticion && o.Peticion is null)
+                return $"Objetivo {o.Tipo} sin peticion en la misión {m.Id}: '{o.Descripcion}'.";
+            if (o.EsPagina && o.Contiene.Count == 0 && o.NoContiene.Count == 0 && string.IsNullOrWhiteSpace(o.Selector))
+                return $"Objetivo pagina sin contiene, no_contiene ni selector en la misión {m.Id}: '{o.Descripcion}'.";
             if ((o.Tipo == "verificacion" || o.EsConsola) && string.IsNullOrWhiteSpace(o.CheckSql))
                 return $"Objetivo sin check_sql en la misión {m.Id}: '{o.Descripcion}'.";
+            if (o.EsGit && !o.Limpio && !o.Subido && !o.SinPendientes && o.CommitsMinimos is null && o.MensajeContiene.Length == 0
+                && o.NoEnHistorial.Count == 0 && o.NoEnHead.Count == 0)
+                return $"Objetivo git sin condiciones en la misión {m.Id}: '{o.Descripcion}'.";
+            if (o.EsServidor && !o.EnLinea && o.IpBloqueada.Count == 0 && o.SecretoRotado.Count == 0)
+                return $"Objetivo servidor sin condiciones en la misión {m.Id}: '{o.Descripcion}'.";
+            if (o.EsEquipo && m.Repositorio is null && m.Produccion is null && m.Proyecto.Length == 0)
+                return $"Objetivo {o.Tipo} en la misión {m.Id} sin repositorio ni produccion: '{o.Descripcion}'.";
         }
         return null;
     }

@@ -82,6 +82,7 @@ public class StartViewModel : ViewModelBase
         ManualCommand = new RelayCommand(() => _main.MostrarManual());
         CreditosCommand = new RelayCommand(() => _main.MostrarManual("13-creditos"));
         LaboratorioCommand = new RelayCommand(_main.MostrarLaboratorio);
+        RedRetosCommand = new RelayCommand(() => _main.MostrarRedRetos());
         ContinuarCommand = new RelayCommand(Continuar);
         ReiniciarPerfilCommand = new RelayCommand(ReiniciarPerfil);
     }
@@ -148,6 +149,9 @@ public class StartViewModel : ViewModelBase
     public bool PestanaEstudiante => _pestana == "estudiante";
     public bool PestanaEmpresa => _pestana == "empresa";
     public bool PestanaDesafios => _pestana == "desafios";
+    public RelayCommand RedRetosCommand { get; }
+    /// <summary>El mapa de red de retos solo aparece en Scripting y a partir de la sub-etapa 4.</summary>
+    public bool RedRetosVisible => _etapa?.Clave == "scripting" && RedRetos.Visible(_main.Misiones, _main.Perfil);
     public bool EtapaBloqueada => _etapa is { Desbloqueada: false };
     public string TextoBloqueo => _etapa is null ? "" : Carrera.ComoSeAbre(_etapa.Clave, _main.Misiones, _main.Perfil);
     /// <summary>Aviso visible mientras el modo debug (beta) está activo.</summary>
@@ -230,6 +234,7 @@ public class StartViewModel : ViewModelBase
         if (_pestana is not ("campana" or "estudiante" or "empresa" or "desafios")) _pestana = "campana";
         ReconstruirEtapa();
         OnPropertyChanged(nameof(EtapaSeleccionada));
+        OnPropertyChanged(nameof(RedRetosVisible));
         OnPropertyChanged(nameof(EsEtapaSqlite));
         OnPropertyChanged(nameof(EtapaBloqueada));
         OnPropertyChanged(nameof(TextoBloqueo));

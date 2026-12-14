@@ -198,8 +198,14 @@ public class MainWindowViewModel : ViewModelBase
     public void MostrarEtapa(string etapa, string? pestana = null) => PaginaActual = new StartViewModel(this, etapa, pestana);
 
     /// <summary>Vuelve a la pantalla de la etapa de una misión, en la pestaña desde la que se jugó.</summary>
-    public void VolverAEtapa(Mission mision, ContextoJuego contexto) =>
+    public void VolverAEtapa(Mission mision, ContextoJuego contexto)
+    {
+        if (mision.EsDeRed) { MostrarRedRetos(mision.ServidorRed); return; }
         MostrarEtapa(mision.EsDeEtapa ? mision.Etapa : "sqlite", contexto.Pestana());
+    }
+
+    /// <summary>Mapa de red de retos (sub-etapa 4), con el servidor indicado seleccionado.</summary>
+    public void MostrarRedRetos(string? servidor = null) => PaginaActual = new RedRetosViewModel(this, servidor);
 
     /// <summary>Abre la guía visual conservando la pantalla y el estado de trabajo anteriores.</summary>
     public void MostrarGuia()

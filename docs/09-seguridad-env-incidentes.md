@@ -110,4 +110,8 @@ de la **jefa de seguridad** (o del **jefe de guardia de sistemas**) en la oficin
 
 Si en la investigación rompes la base, **♻ Restablecer BD** la deja como al empezar el incidente.
 
+Además de estos incidentes fijos, en la sub-etapa 4 y en la red de retos pueden saltar **eventos en vivo** en
+cualquier momento (un escáner, fuerza bruta, una avalancha, el disco lleno, una clave filtrada, una botnet…), con su
+nivel de amenaza y la dificultad de la solución. Están explicados en el capítulo 08, «Eventos en vivo».
+
 Los incidentes son simulaciones dentro de los contenedores del juego: nadie ataca tu ordenador de verdad.

@@ -44,7 +44,7 @@ catch (Exception ex)
     return 1;
 }
 
-foreach (var m in misiones) if (m.Campana != "banco") m.Campana = "etapa";   // las misiones Banco conservan su campaña (rol sin privilegios)
+foreach (var m in misiones) if (m.Campana != "banco") m.Campana = m.EsDeRed ? "red" : "etapa";   // las misiones Banco conservan su campaña (rol sin privilegios)
 
 var fallos = 0;
 void Fallo(Mission m, string msg)
@@ -64,19 +64,24 @@ foreach (var m in misiones)
     if (m.Objetivos.Count == 0) Fallo(m, "sin objetivos");
     if (MissionBank.ValidarEtapa(m) is { } invalida) Fallo(m, "EL JUEGO LA DESCARTARÍA AL CARGAR: " + invalida);
     if (m.Pistas.Count < 2) Fallo(m, "menos de 2 pistas");
-    if (m.Etapa == "scripting" && m.Objetivos.Any(o => o.EsHttp && o.Peticion is null)) Fallo(m, "objetivo http sin peticion");
+    if (m.Etapa == "scripting" && m.Objetivos.Any(o => o.EsPeticion && o.Peticion is null)) Fallo(m, "objetivo http/pagina sin peticion");
     if (m.Clase is null || m.Clase.Contenido.Length < 200) Fallo(m, "falta 'clase' o su contenido es muy corto (<200 caracteres)");
     if (m.Ayuda.Count < 2) Fallo(m, "menos de 2 entradas de 'ayuda'");
     if (m.TipoMision is not ("tutorial" or "principal" or "desafio")) Fallo(m, "tipo_mision inválido: " + m.TipoMision);
     if (m.Etapa is not ("postgres" or "redis" or "mysql" or "scripting")) Fallo(m, "etapa inválida: " + m.Etapa);
-    if (m.Etapa == "scripting" && m.Objetivos.Any(o => o.EsConsulta || o.EsConsola)) Fallo(m, "scripting solo admite objetivos verificacion, salida o http");
+    if (m.Etapa == "scripting" && m.Objetivos.Any(o => o.EsConsulta)) Fallo(m, "scripting no admite objetivos consulta");
+    if (m.Etapa == "scripting" && m.Objetivos.Any(o => o.EsConsola || o.EsEquipo) && m.Repositorio is null && m.Produccion is null)
+        Fallo(m, "los objetivos consola/git/despliegue/servidor necesitan «repositorio» o «produccion» en la misión");
     if (m.Etapa != "scripting" && Dialectos.Normalizar(m.Motor) != (m.Etapa == "postgres" ? Dialectos.Postgres : m.Etapa == "mysql" ? Dialectos.MySql : Dialectos.Redis))
         Fallo(m, $"motor '{m.Motor}' no corresponde con la etapa '{m.Etapa}'");
     foreach (var o in m.Objetivos)
     {
-        if (o.Tipo is not ("consulta" or "verificacion" or "consola" or "salida" or "http" or "archivo")) Fallo(m, "tipo de objetivo inválido: " + o.Tipo);
+        if (o.Tipo is not ("consulta" or "verificacion" or "consola" or "salida" or "http" or "archivo" or "pagina" or "git" or "despliegue" or "servidor"))
+            Fallo(m, "tipo de objetivo inválido: " + o.Tipo);
         if ((o.Tipo is "verificacion" or "consola") && string.IsNullOrWhiteSpace(o.CheckSql)) Fallo(m, "objetivo sin check_sql: " + o.Descripcion);
-        if (o.Tipo != "http" && o.FilasEsperadas.Count == 0 && !o.Negado) Fallo(m, "objetivo sin filas_esperadas: " + o.Descripcion);
+        // http, pagina y los de equipo comprueban otras cosas (estado, selectores, git, producción): las filas son opcionales
+        if (o.Tipo is not ("http" or "pagina" or "git" or "despliegue" or "servidor") && o.FilasEsperadas.Count == 0 && !o.Negado)
+            Fallo(m, "objetivo sin filas_esperadas: " + o.Descripcion);
     }
 }
 var porEtapa = misiones.GroupBy(m => m.Etapa);
@@ -86,7 +91,8 @@ foreach (var g in porEtapa)
 }
 
 // ---------- entorno ----------
-var necesitaDocker = misiones.Any(m => Dialectos.Normalizar(m.Motor) is Dialectos.Postgres or Dialectos.MySql or Dialectos.Redis || m.EsScripting && m.Subetapa >= 3);
+var necesitaDocker = misiones.Where(m => filtro.Count == 0 || filtro.Contains(m.Id))
+    .Any(m => Dialectos.Normalizar(m.Motor) is Dialectos.Postgres or Dialectos.MySql or Dialectos.Redis || m.EsScripting && ProyectoNexo.Motor(m, "postgres") != ProyectoNexo.Sqlite);
 if (necesitaDocker)
 {
     Console.WriteLine("Preparando entorno Docker…");
@@ -107,7 +113,9 @@ foreach (var m in misiones.Where(x => filtro.Count == 0 || filtro.Contains(x.Id)
         {
             if (m.Subetapa is < 1 or > 4) Fallo(m, "subetapa debe ser 1..4");
             if (m.Archivos.Count == 0) Fallo(m, "sin archivos iniciales");
-            if (m.SolucionArchivos.Count == 0) Fallo(m, "sin solucion_archivos");
+            if (m.SolucionArchivos.Count == 0 && m.SolucionConsola.Count == 0) Fallo(m, "sin solucion_archivos ni solucion_consola");
+            if (m.SolucionConsola.Count > 0 && m.Repositorio is null && m.Produccion is null)
+                Fallo(m, "solucion_consola en una misión de Nexo sin repositorio ni produccion");
             foreach (var f in m.Permitidos.Concat(m.Desbloquea))
                 if (NexoCaracteristicas.Todas.All(c => c.Id != f)) Fallo(m, "característica Nexo desconocida: " + f);
             // 1) proyecto inicial: no debe cumplir todos los objetivos
@@ -213,25 +221,53 @@ static (List<bool> Ok, List<string> Detalle, List<string> Errores) EjecutarNexo(
     var raiz = Path.Combine(carpeta, $"nx{m.Id}_{(conSolucion ? "sol" : "ini")}");
     if (Directory.Exists(raiz)) Directory.Delete(raiz, true);
     Directory.CreateDirectory(raiz);
-    foreach (var (k, v) in ProyectoNexo.Archivos(m, motor, conSolucion))
+    // con repositorio/producción: primero el proyecto inicial (lo que se versiona y se despliega al empezar) y luego
+    // la solución, en el punto que marque «@archivos» dentro de solucion_consola (o antes de las órdenes)
+    var conEquipo = m.Repositorio is not null || m.Produccion is not null;
+    void EscribirArchivos(bool solucion)
     {
-        var d = Path.Combine(raiz, k);
-        Directory.CreateDirectory(Path.GetDirectoryName(d)!);
-        File.WriteAllText(d, v);
+        var iniciales = ProyectoNexo.Archivos(m, motor, false);
+        foreach (var (k, v) in ProyectoNexo.Archivos(m, motor, solucion))
+        {
+            if (conEquipo && solucion && iniciales.TryGetValue(k, out var ini) && ini == v) continue;
+            var d = Path.Combine(raiz, k);
+            Directory.CreateDirectory(Path.GetDirectoryName(d)!);
+            File.WriteAllText(d, v);
+        }
     }
+    EscribirArchivos(conSolucion && !conEquipo);
     ProyectoNexo.PrepararBd(m, motor, raiz);
     var permitidos = ProyectoNexo.Permitidos(m, motor);
-
-    NexoHost Host()
+    var errores = new List<string>();
+    using var equipo = conEquipo ? new SQLQuest.Services.Nexo.Equipo.EntornoEquipo(raiz, m, (r, ct) => Host(r), "Tú") : null;
+    if (equipo is not null)
     {
-        var h = new NexoHost { RaizSandbox = raiz, Permitidos = permitidos, Semilla = 42, Redis = () => new SQLQuest.Services.Redis.RedisEmulador() };
+        equipo.Preparar();
+        if (conSolucion)
+        {
+            var ordenes = m.SolucionConsola;
+            if (!ordenes.Contains(SQLQuest.Services.Nexo.Equipo.EntornoEquipo.MarcaArchivos)) EscribirArchivos(true);
+            foreach (var orden in ordenes)
+            {
+                if (orden == SQLQuest.Services.Nexo.Equipo.EntornoEquipo.MarcaArchivos) { EscribirArchivos(true); continue; }
+                var lineas = equipo.Ejecutar(orden);
+                if (Environment.GetEnvironmentVariable("VERIFICADOR_DETALLE") == "1")
+                    foreach (var l in lineas) Console.WriteLine($"      {orden} │ {l.Texto}");
+                if (lineas.Any(l => l.Texto.StartsWith("Error:") || l.Texto.Contains("no entiendo", StringComparison.OrdinalIgnoreCase)))
+                    errores.Add($"orden «{orden}»: " + string.Join(" | ", lineas.Select(l => l.Texto)));
+            }
+        }
+    }
+
+    NexoHost Host(string? r = null)
+    {
+        var h = new NexoHost { RaizSandbox = r ?? raiz, Permitidos = permitidos, Semilla = 42, Redis = () => new SQLQuest.Services.Redis.RedisEmulador() };
         foreach (var (k, v) in m.Conexiones) h.Conexiones[k] = v;
         foreach (var c in m.ConexionesCaidas) h.ConexionesCaidas.Add(c);
         foreach (var e in m.EntradaEstandar) h.Entrada.Enqueue(e);
         return h;
     }
     SQLQuest.Services.Redis.RedisEmulador.Reiniciar();
-    var errores = new List<string>();
     var salida = "";
     if (File.Exists(Path.Combine(raiz, m.Entrada)))
     {
@@ -240,13 +276,13 @@ static (List<bool> Ok, List<string> Detalle, List<string> Errores) EjecutarNexo(
         errores.AddRange(r.Errores.Select(e => $"{e.Archivo}:{e.Linea} {e.Tipo}: {e.Mensaje}"));
     }
     var respuestas = new Dictionary<MissionObjective, RespuestaHttp>();
-    if (m.Objetivos.Any(o => o.EsHttp))
+    if (m.Objetivos.Any(o => o.EsPeticion))
     {
         using var app = ForjaApp.Cargar(raiz, Host());
         errores.AddRange(app.ErroresCarga.Select(e => $"carga {e.Archivo}:{e.Linea} {e.Mensaje}"));
         var mig = app.Migrar(); errores.AddRange(mig.Errores.Select(e => "migrar: " + e.Mensaje));
         var sem = app.Sembrar(); errores.AddRange(sem.Errores.Select(e => "sembrar: " + e.Mensaje));
-        foreach (var o in m.Objetivos.Where(o => o.EsHttp))
+        foreach (var o in m.Objetivos.Where(o => o.EsPeticion))
         {
             var p = o.Peticion!;
             RespuestaHttp? ultima = null;
@@ -277,6 +313,17 @@ static (List<bool> Ok, List<string> Detalle, List<string> Errores) EjecutarNexo(
             var texto = File.Exists(ruta) ? File.ReadAllText(ruta) : null;
             var cont = texto is not null && o.FilasEsperadas.SelectMany(f => f).All(t => TextoFlexible.Contiene(texto, t));
             c = texto is not null && (o.Negado ? !cont : cont); d = texto is null ? "archivo inexistente" : "archivo: " + (texto.Length > 200 ? texto[..200] : texto);
+        }
+        else if (o.EsPagina)
+        {
+            var r = respuestas.GetValueOrDefault(o);
+            c = ObjetivoPagina.Evaluar(o, r, out var detalle);
+            d = detalle + (r is null ? "" : $" · {(r.Cuerpo.Length > 300 ? r.Cuerpo[..300] : r.Cuerpo)} {string.Join(" | ", r.Errores.Select(e => e.Mensaje))}");
+        }
+        else if (o.EsEquipo || o.EsConsola)
+        {
+            if (equipo is null) { c = false; d = "objetivo de equipo sin repositorio ni produccion"; }
+            else { c = equipo.Evaluar(o, out var detalle); d = detalle; }
         }
         else if (o.EsHttp)
         {
@@ -315,7 +362,7 @@ static async Task<List<bool>> Evaluar(IMotorSql motor, Mission m, List<Resultado
                 ok = o.Negado ? !contiene : contiene;
             }
         }
-        else if (o.EsSalida || o.EsHttp) ok = false;
+        else if (o.EsSalida || o.EsPeticion) ok = false;
         else ok = MotorSql.Coincide(motor.Consultar(o.CheckSql), o.FilasEsperadas, o.OrdenExacto);
         res.Add(ok);
     }

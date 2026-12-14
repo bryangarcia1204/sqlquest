@@ -1,0 +1,317 @@
+[
+ {
+  "id": "lumen",
+  "nombre": "Farmacias Lumen",
+  "sector": "Farmacia online",
+  "descripcion": "Cadena de farmacias de barrio con tienda online. La web la hizo un sobrino del dueño hace años y nadie se atreve a tocarla.",
+  "padre": null,
+  "ip": "10.13.1.10",
+  "icono": "🖥",
+  "misiones": [
+   700,
+   701,
+   702,
+   703,
+   704,
+   705,
+   706,
+   707,
+   708,
+   709
+  ]
+ },
+ {
+  "id": "brisa",
+  "nombre": "Hotel Brisa Marina",
+  "sector": "Hotel de costa",
+  "descripcion": "Hotel familiar de cuarenta habitaciones frente al mar. Su motor de reservas propio es su orgullo… y su mayor riesgo.",
+  "padre": null,
+  "ip": "10.13.2.10",
+  "icono": "🖥",
+  "misiones": [
+   710,
+   711,
+   712,
+   713,
+   714,
+   715,
+   716,
+   717,
+   718,
+   719
+  ]
+ },
+ {
+  "id": "alcor",
+  "nombre": "Biblioteca Municipal Alcor",
+  "sector": "Biblioteca pública",
+  "descripcion": "La biblioteca del pueblo estrena catálogo en línea y préstamos por internet, hechos por un voluntario con más ganas que experiencia.",
+  "padre": null,
+  "ip": "10.13.3.10",
+  "icono": "🖥",
+  "misiones": [
+   720,
+   721,
+   722,
+   723,
+   724,
+   725,
+   726,
+   727,
+   728,
+   729
+  ]
+ },
+ {
+  "id": "huellas",
+  "nombre": "Clínica Veterinaria Huellas",
+  "sector": "Clínica veterinaria",
+  "descripcion": "Clínica veterinaria con cita en línea. Desde que la web enseña los huecos libres, el teléfono ya no suena… cuando funciona.",
+  "padre": null,
+  "ip": "10.13.4.10",
+  "icono": "🖥",
+  "misiones": [
+   730,
+   731,
+   732,
+   733,
+   734,
+   735,
+   736,
+   737,
+   738,
+   739
+  ]
+ },
+ {
+  "id": "verde",
+  "nombre": "Mercado Verde",
+  "sector": "Frutería online",
+  "descripcion": "Frutería de barrio que reparte a domicilio. Empezó con un formulario y ahora vende trescientos pedidos a la semana.",
+  "padre": null,
+  "ip": "10.13.5.10",
+  "icono": "🖥",
+  "misiones": [
+   740,
+   741,
+   742,
+   743,
+   744,
+   745,
+   746,
+   747,
+   748,
+   749
+  ]
+ },
+ {
+  "id": "anfora",
+  "nombre": "Laboratorio Ánfora",
+  "sector": "Distribución farmacéutica",
+  "descripcion": "El proveedor de Farmacias Lumen. Su portal para farmacias tiene precios de mayorista, albaranes… y la misma prisa por publicar.",
+  "padre": "lumen",
+  "ip": "10.13.11.10",
+  "icono": "🖥",
+  "misiones": [
+   750,
+   751,
+   752,
+   753,
+   754,
+   755,
+   756,
+   757,
+   758,
+   759
+  ]
+ },
+ {
+  "id": "prisma",
+  "nombre": "Óptica Prisma",
+  "sector": "Óptica",
+  "descripcion": "Óptica de centro comercial con tienda en línea de monturas y lentillas. Comparte informático con Farmacias Lumen (y se nota).",
+  "padre": "lumen",
+  "ip": "10.13.12.10",
+  "icono": "🖥",
+  "misiones": [
+   760,
+   761,
+   762,
+   763,
+   764,
+   765,
+   766,
+   767,
+   768,
+   769
+  ]
+ },
+ {
+  "id": "rumbo",
+  "nombre": "Viajes Rumbo Sur",
+  "sector": "Agencia de viajes",
+  "descripcion": "Agencia de viajes que vende escapadas al Hotel Brisa Marina y a medio Mediterráneo. Su web de paquetes es nueva y frágil.",
+  "padre": "brisa",
+  "ip": "10.13.21.10",
+  "icono": "🖥",
+  "misiones": [
+   770,
+   771,
+   772,
+   773,
+   774,
+   775,
+   776,
+   777,
+   778,
+   779
+  ]
+ },
+ {
+  "id": "brasa",
+  "nombre": "Restaurante La Brasa",
+  "sector": "Restaurante",
+  "descripcion": "Asador junto al Hotel Brisa Marina con pedidos para llevar en su web. El viernes por la noche es su Black Friday semanal.",
+  "padre": "brisa",
+  "ip": "10.13.22.10",
+  "icono": "🖥",
+  "misiones": [
+   780,
+   781,
+   782,
+   783,
+   784,
+   785,
+   786,
+   787,
+   788,
+   789
+  ]
+ },
+ {
+  "id": "pizarra",
+  "nombre": "Academia Pizarra",
+  "sector": "Academia de formación",
+  "descripcion": "Academia que da cursos en la Biblioteca Alcor. Matrícula en línea, pagos y notas: todo en una web que creció sin plan.",
+  "padre": "alcor",
+  "ip": "10.13.31.10",
+  "icono": "🖥",
+  "misiones": [
+   790,
+   791,
+   792,
+   793,
+   794,
+   795,
+   796,
+   797,
+   798,
+   799
+  ]
+ },
+ {
+  "id": "marcapaginas",
+  "nombre": "Librería El Marcapáginas",
+  "sector": "Librería",
+  "descripcion": "Librería independiente que vende por internet y organiza presentaciones con la Biblioteca Alcor. Pocos medios, mucho cariño.",
+  "padre": "alcor",
+  "ip": "10.13.32.10",
+  "icono": "🖥",
+  "misiones": [
+   800,
+   801,
+   802,
+   803,
+   804,
+   805,
+   806,
+   807,
+   808,
+   809
+  ]
+ },
+ {
+  "id": "cuatropatas",
+  "nombre": "Protectora Cuatro Patas",
+  "sector": "Protectora de animales",
+  "descripcion": "Protectora que trabaja con la Clínica Huellas. Su web de adopciones la mantienen voluntarios los fines de semana.",
+  "padre": "huellas",
+  "ip": "10.13.41.10",
+  "icono": "🖥",
+  "misiones": [
+   810,
+   811,
+   812,
+   813,
+   814,
+   815,
+   816,
+   817,
+   818,
+   819
+  ]
+ },
+ {
+  "id": "pelusa",
+  "nombre": "Peluquería canina Pelusa",
+  "sector": "Peluquería canina",
+  "descripcion": "Peluquería canina recomendada por la Clínica Huellas. Cita en línea, fotos del antes y el después… y una web muy expuesta.",
+  "padre": "huellas",
+  "ip": "10.13.42.10",
+  "icono": "🖥",
+  "misiones": [
+   820,
+   821,
+   822,
+   823,
+   824,
+   825,
+   826,
+   827,
+   828,
+   829
+  ]
+ },
+ {
+  "id": "huerta",
+  "nombre": "Cooperativa Huerta Alta",
+  "sector": "Cooperativa agrícola",
+  "descripcion": "La cooperativa que abastece a Mercado Verde. Vende cajas de temporada por suscripción y tiene más socios que informáticos.",
+  "padre": "verde",
+  "ip": "10.13.51.10",
+  "icono": "🖥",
+  "misiones": [
+   830,
+   831,
+   832,
+   833,
+   834,
+   835,
+   836,
+   837,
+   838,
+   839
+  ]
+ },
+ {
+  "id": "trigo",
+  "nombre": "Panadería Trigo Dorado",
+  "sector": "Panadería",
+  "descripcion": "Panadería de masa madre que reparte con Mercado Verde. Encargos en línea hasta las 20:00 para recoger por la mañana.",
+  "padre": "verde",
+  "ip": "10.13.52.10",
+  "icono": "🖥",
+  "misiones": [
+   840,
+   841,
+   842,
+   843,
+   844,
+   845,
+   846,
+   847,
+   848,
+   849
+  ]
+ }
+]

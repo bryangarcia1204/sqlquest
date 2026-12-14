@@ -24,9 +24,24 @@ los derechos que estas licencias te dan sobre cada componente.
 | OpenAL Soft (Silk.NET.OpenAL.Soft.Native, biblioteca dinámica) | 1.23.1 | LGPL-2.0-or-later | `licencias/OpenAL-Soft.txt` · fuente: <https://github.com/kcat/openal-soft/tree/1.23.1> |
 | NLayer (decodificador MP3) | 3.0.1 | MIT | `licencias/NLayer.txt` |
 | Tmds.DBus.Protocol, MicroCom.Runtime | 0.21.3 / 0.11.0 | MIT | `licencias/dotnet.txt` (texto MIT equivalente) |
+| CefGlue (CefGlue.Next.Avalonia, Common, Core, BrowserProcess.Core): enlace .NET de CEF para el navegador del IDE | 156.8078.80 | MIT | `licencias/CefGlue.txt` |
+| ReactiveUI, ReactiveUI.Avalonia, Splat, DynamicData, System.Reactive (dependencias de CefGlue) | 23.2.28 / 11.4.13 / 19.4.1 / 9.4.31 / 6.1.0 | MIT | `licencias/ReactiveUI.txt` |
 
 OpenAL Soft se carga como biblioteca dinámica separada (`libopenal.so` / `soft_oal.dll`): puedes sustituirla por tu
 propia versión compilada, como permite la LGPL.
+
+## Navegador integrado (`navegador/`)
+
+El navegador del IDE de Nexo (panel «🧭 Navegador», para ver tu web Forja con JavaScript) es **Chromium Embedded
+Framework (CEF)** incluido en la carpeta `navegador/` de los paquetes: `libcef.so` / `libcef.dll` y sus recursos
+(`*.pak`, `icudtl.dat`, `v8_context_snapshot.bin`, SwiftShader/Vulkan y los idiomas es, es-419 y en-US). Son los
+binarios oficiales sin modificar de los paquetes NuGet `cef.runtime.linux-x64` / `cef.runtime.win-x64` 156.0.15.
+Solo abre el servidor local del juego (127.0.0.1).
+
+| Componente | Versión | Licencia | Texto | Código fuente |
+|---|---|---|---|---|
+| Chromium Embedded Framework (CEF) | 156.0.15 | BSD-3-Clause | `licencias/CEF.txt` | <https://github.com/chromiumembedded/cef> |
+| Chromium | 156.0.8078.80 | BSD-3-Clause, más las licencias de sus componentes de terceros | `licencias/Chromium.txt`; la lista completa de componentes y licencias se ve en el propio navegador integrado escribiendo `chrome://credits` en su barra de dirección | <https://chromium.googlesource.com/chromium/src/+/refs/tags/156.0.8078.80> |
 
 ## Servidores incluidos en los paquetes (`servidores/`)
 

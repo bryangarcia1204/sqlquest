@@ -14,6 +14,7 @@ using SQLQuest.Services.Oficina;
 using SQLQuest.Models;
 using SQLQuest.Services;
 using SQLQuest.Services.Nexo;
+using SQLQuest.Services.Nexo.Equipo;
 using SQLQuest.Services.Redis;
 using SQLQuest.Services.Sandbox;
 
@@ -105,7 +106,7 @@ public sealed record CaracteristicaVm(string Id, string Tipo, string Descripcion
 /// editor de código Nexo, terminal, problemas, SQL ejecutado, explorador de la base de datos
 /// y simulador de tráfico HTTP para la web del banco. Todo corre en el sandbox de la misión.
 /// </summary>
-public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
+public sealed partial class ScriptIdeViewModel : ViewModelBase, IDisposable
 {
     private readonly MainWindowViewModel _main;
     private readonly string _raiz;
@@ -201,9 +202,14 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
         EsLaboratorio = Laboratorio.Es(mision);
         _raiz = EsLaboratorio
             ? Laboratorio.CarpetaNexo
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SQLQuest", "nexo", $"mision{mision.Id}");
+            : mision.Proyecto.Length > 0
+                // proyecto compartido de la campaña: todas sus misiones trabajan sobre la misma carpeta e historia
+                ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SQLQuest", "nexo", "proyectos",
+                    System.Text.RegularExpressions.Regex.Replace(mision.Proyecto.ToLowerInvariant(), "[^a-z0-9_-]", ""))
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SQLQuest", "nexo", $"mision{mision.Id}");
         // laboratorio: SQLite por defecto; la base NUNCA se reinicia sola (el trabajo se conserva)
         _motor = EsLaboratorio ? MotorDisponible(main.Perfil.MotorLaboratorioNexo) : MotorDisponible(ProyectoNexo.Motor(mision, main.Perfil.MotorScripting));
+        _equipo = NuevoEquipo();
         if (EsLaboratorio) _reiniciarBd = false;
 
         EjecutarCommand = new RelayCommand(async () => await Ejecutar(), () => !_ejecutando && !_finalizada);
@@ -227,6 +233,7 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
             RestablecerBd();
         }, () => !_ejecutando);
         EnviarForjaCommand = new RelayCommand(async () => await EnviarForja(), () => !_ejecutando);
+        AbrirNavegadorCommand = new RelayCommand(AbrirEnNavegador);
         UsarPostgresCommand = new RelayCommand(() => CambiarMotor(ProyectoNexo.Postgres));
         UsarMysqlCommand = new RelayCommand(() => CambiarMotor(ProyectoNexo.MySql));
         NuevoArchivoCommand = new RelayCommand(CrearArchivo);
@@ -244,6 +251,9 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
         {
             _cts?.Cancel();
             GuardarTodo(false);
+            DetenerServidor();
+            _timerEquipo?.Stop();
+            _equipo.Dispose();
             if (EsLaboratorio)
             {
                 Laboratorio.AlSalir(_main.Perfil, Mision);
@@ -271,6 +281,7 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
             // anterior (del superusuario), AsegurarBd se la entrega al usuario de Nexo
             if (_motor != ProyectoNexo.Sqlite)
                 try { ProyectoNexo.AsegurarBd(Mision, _motor, _raiz); } catch (Exception ex) { Linea("No se pudo abrir la base: " + ex.Message, "error"); }
+            PrepararEquipo();
             RefrescarArbol();
             AbrirInicial();
             RefrescarBd();
@@ -307,7 +318,8 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
             Linea($"Nexo · proyecto de la misión en {Creditos.RutaVisible(_raiz)}", "info");
             Linea("Los archivos y la base de datos de esta carpeta SOBREVIVEN al cerrar el juego: eso es la memoria persistente.", "info");
         }
-        Linea("Pulsa ▶ Ejecutar (F5) para correr " + Mision.Entrada + (EsWeb ? " y lanzar el tráfico simulado contra tu backend." : "."), "sql");
+        Linea(Mision.Entrada.Length == 0 ? "Pulsa ▶ Ejecutar (F5) para cargar tu app Forja en local y lanzar el tráfico simulado contra ella."
+            : "Pulsa ▶ Ejecutar (F5) para correr " + Mision.Entrada + (EsWeb ? " y lanzar el tráfico simulado contra tu backend." : "."), "sql");
         if (Mision.Subetapa >= 3 && !EsLaboratorio)
         {
             var preferido = ProyectoNexo.Motor(Mision, _main.Perfil.MotorScripting);
@@ -322,6 +334,13 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
             Linea($"🚨 ALERTA {alarma.Codigo} · severidad {alarma.Severidad} · {(alarma.EsCiberataque ? "ciberataque en curso" : "incidencia de sistemas")}", "error");
             foreach (var t in alarma.Trafico) Linea("   " + t, "error");
         }
+        var abierto = DateTime.Now;
+        foreach (var t in Mision.Tickets) Tickets.Add(new TicketVm(t, abierto));
+        if (_equipo.Repo is not null || _equipo.ConProduccion)
+            Linea("👥 Trabajo en equipo: git status · git log --oneline · git pull · forja desplegar · servidor estado (escribe «ayuda» en la consola de Forja).", "sql");
+        ActualizarProduccion();
+        _timerEquipo = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => TicEquipo());
+        if (!EsLaboratorio && (Tickets.Any(t => t.TienePlazo) || _equipo.ConProduccion)) _timerEquipo.Start();
     }
 
     // ---------------- 🧪 laboratorio ----------------
@@ -331,6 +350,7 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
     /// <summary>La pestaña de tráfico HTTP también está en el laboratorio (peticiones a tu app Forja).</summary>
     public bool MostrarTrafico => EsWeb || EsLaboratorio;
     public RelayCommand EnviarForjaCommand { get; }
+    public RelayCommand AbrirNavegadorCommand { get; }
     public RelayCommand UsarSqliteCommand => _usarSqlite ??= new RelayCommand(() => CambiarMotor(ProyectoNexo.Sqlite));
     private RelayCommand? _usarSqlite;
     private string _entradaForja = "";
@@ -379,7 +399,7 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
             // Mientras tanto no se puede ejecutar (F5 lanzaría el programa contra una base a medio crear).
             _ejecutando = true;
             NotificarEjecucion();
-            await Espera.EnSegundoPlano($"Abriendo tu base en {NombreServidor}…", () => ProyectoNexo.AsegurarBd(Mision, _motor, _raiz));
+            await Espera.EnSegundoPlano($"Abriendo tu base en {NombreServidor}…", () => SinServidor(() => ProyectoNexo.AsegurarBd(Mision, _motor, _raiz)));
             Linea($"Motor de la base: {EtiquetaMotor}. DB_URL del .env actualizada; tus datos de cada motor se conservan.", "exito");
         }
         catch (Exception ex) { Linea("No se pudo preparar la base: " + ex.Message, "error"); }
@@ -397,132 +417,422 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
         ArchivoActivoCambio?.Invoke();
     }
 
+    // ------------------------------------------------------------------
+    //  Servidor web real (127.0.0.1) y consola de peticiones
+    // ------------------------------------------------------------------
+
+    private ServidorForja? _servidor;
+    private readonly List<string> _historialForja = new();
+    private int _posHistorial;
+
+    /// <summary>La consola de Forja (peticiones y órdenes) se ve en las misiones web y en el laboratorio.</summary>
+    public bool MuestraConsolaForja => MostrarTrafico;
+
+    /// <summary>Dirección de la web del proyecto mientras el servidor está arrancado.</summary>
+    public string UrlWeb => _servidor is { Activo: true } s ? s.Url : "";
+    public bool ServidorActivo => _servidor is { Activo: true };
+
+    /// <summary>El servidor del proyecto, arrancándolo si hace falta (en 127.0.0.1 y en un puerto libre).</summary>
+    private ServidorForja Servidor()
+    {
+        if (_servidor is { Activo: true } activo) return activo;
+        _servidor?.Dispose();
+        var s = new ServidorForja(_raiz, CrearHost);
+        s.Atendida += AlAtenderPeticion;
+        s.Iniciar();
+        _servidor = s;
+        Despachar(() =>
+        {
+            Linea($"🌐 Servidor Forja escuchando en {s.Url} (solo en tu equipo; se para al salir de la misión).", "info");
+            OnPropertyChanged(nameof(UrlWeb));
+            OnPropertyChanged(nameof(ServidorActivo));
+        });
+        return s;
+    }
+
+    private void DetenerServidor()
+    {
+        if (_servidor is null) return;
+        _servidor.Atendida -= AlAtenderPeticion;
+        _servidor.Dispose();
+        _servidor = null;
+        OnPropertyChanged(nameof(UrlWeb));
+        OnPropertyChanged(nameof(ServidorActivo));
+    }
+
+    /// <summary>Recrear o borrar la base con la app del servidor cerrada y sus peticiones esperando.</summary>
+    private void SinServidor(Action accion)
+    {
+        if (_servidor is { } s) s.SinApp(accion);
+        else accion();
+    }
+
+    /// <summary>Cada petición que atiende el servidor (navegador o consola) queda en TRÁFICO HTTP y en SQL EJECUTADO.</summary>
+    private void AlAtenderPeticion(SolicitudHttp req, RespuestaHttp r)
+    {
+        var desdeConsola = req.Cabeceras.TryGetValue("User-Agent", out var ua) && ua == "consola-forja";
+        Despachar(() =>
+        {
+            Trafico.Add(new LogLineaVm(new LineaSalida(
+                $"{(desdeConsola ? "›" : "🌐")} {req.Ip,-14} {req,-46} {r.Estado}  ({r.SqlEjecutado.Count} SQL · {r.Duracion.TotalMilliseconds:0} ms)",
+                r.Estado >= 500 ? "error" : r.Estado >= 400 ? "info" : "exito")));
+            foreach (var sql in r.SqlEjecutado) SqlEjecutado.Add(sql);
+            // los errores de las peticiones del navegador también se ven en la terminal (los de la consola ya salen con su respuesta)
+            if (!desdeConsola)
+                foreach (var e in r.Errores) Linea($"🌐 {req} → {r.Estado} · {e.Archivo}:{e.Linea} {e.Tipo}: {e.Mensaje}", "error");
+        });
+    }
+
+    /// <summary>Los archivos de la web cambiaron (guardado o ejecución): el navegador integrado recarga la página.</summary>
+    public event Action? WebActualizada;
+
     /// <summary>
-    /// Terminal de Forja del laboratorio: «forja migrar|sembrar|rutas|comandos|&lt;firma&gt; args» y peticiones
-    /// «GET /ruta», «POST /ruta {json}», PUT, PATCH, DELETE contra la app del proyecto.
+    /// Para el navegador integrado: guarda, arranca el servidor de la misión y devuelve su dirección (null si no
+    /// arranca; el motivo sale en la terminal).
+    /// </summary>
+    public string? PrepararNavegador()
+    {
+        try
+        {
+            GuardarTodo(false);
+            return Servidor().Url;
+        }
+        catch (Exception ex)
+        {
+            Linea("No se pudo arrancar el servidor web: " + ex.Message, "error");
+            return null;
+        }
+    }
+
+    /// <summary>Mensajes del navegador integrado (console.log de la página, bloqueos, errores de carga) en la terminal.</summary>
+    public void LineaNavegador(string texto, string estilo) => Linea(texto, estilo);
+
+    /// <summary>Abre la web del proyecto en el navegador del sistema (la alternativa que siempre funciona).</summary>
+    private void AbrirEnNavegador()
+    {
+        try
+        {
+            GuardarTodo(false);
+            var s = Servidor();
+            Creditos.AbrirEnlace(s.Url);
+            Linea($"🌐 Abriendo {s.Url} en tu navegador. Cada cambio que guardes se ve al recargar la página.", "info");
+        }
+        catch (Exception ex) { Linea("No se pudo arrancar el servidor web: " + ex.Message, "error"); }
+    }
+
+    /// <summary>↑/↓ en la consola de Forja: órdenes anteriores.</summary>
+    public void HistorialForja(int direccion)
+    {
+        if (_historialForja.Count == 0) return;
+        _posHistorial = Math.Clamp(_posHistorial + direccion, 0, _historialForja.Count);
+        EntradaForja = _posHistorial < _historialForja.Count ? _historialForja[_posHistorial] : "";
+    }
+
+    /// <summary>
+    /// Consola de Forja (misiones web y laboratorio): peticiones «GET /ruta», «POST /ruta {json}», «-H», «curl …» y
+    /// órdenes «forja migrar|sembrar|rutas|comandos|&lt;firma&gt; args». Todas van a la misma app que ve el navegador.
     /// </summary>
     private async Task EnviarForja()
     {
         var linea = _entradaForja.Trim();
         if (linea.Length == 0 || _ejecutando) return;
         EntradaForja = "";
+        if (_historialForja.Count == 0 || _historialForja[^1] != linea) _historialForja.Add(linea);
+        _posHistorial = _historialForja.Count;
         GuardarTodo(false);
         Linea("forja> " + linea, "sql");
         var partes = linea.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
-        var orden = partes[0].ToUpperInvariant();
+        var orden = partes[0].ToLowerInvariant();
         var resto = partes.Length > 1 ? partes[1].Trim() : "";
+        if (orden is "ayuda" or "help" or "?")
+        {
+            Linea(ConsolaPeticiones.Ayuda, "pista");
+            Linea("Órdenes: forja migrar · forja sembrar · forja rutas · forja comandos · forja <firma> [args] · web (abre la página en el navegador)", "pista");
+            Linea(EntornoEquipo.Ayuda, "pista");
+            return;
+        }
+        if (orden == "web") { AbrirEnNavegador(); return; }
+        if (EntornoEquipo.EsOrden(linea))
+        {
+            _ejecutando = true;
+            NotificarEjecucion();
+            try
+            {
+                var lineas = await Task.Run(() => _equipo.Ejecutar(linea));
+                foreach (var l in lineas) Linea(l.Texto, l.Estilo);
+                if (_equipo.ArchivosCambiados)
+                {
+                    RecargarPestanas();
+                    _servidor?.Recargar();
+                    WebActualizada?.Invoke();
+                }
+            }
+            catch (Exception ex) { Linea("Error: " + ex.Message, "error"); }
+            finally
+            {
+                _ejecutando = false;
+                NotificarEjecucion();
+                RefrescarArbol();
+                if (_equipo.ConProduccion && _timerEquipo is { IsEnabled: false } && !_finalizada) _timerEquipo.Start();
+                ActualizarProduccion();
+                EvaluarObjetivosEquipo();
+            }
+            return;
+        }
+        OrdenPeticion? peticion = null;
+        var aProduccion = false;
+        if (orden != "forja")
+        {
+            if (!ConsolaPeticiones.EsPeticion(linea))
+            {
+                Linea("No entiendo esa orden. Escribe «ayuda». " + ConsolaPeticiones.Ayuda, "pista");
+                return;
+            }
+            // «--prod»: la petición va al servidor de producción (la versión desplegada), no a tu app de desarrollo
+            var marca = System.Text.RegularExpressions.Regex.Match(linea, @"\s--(prod|produccion)\b");
+            var lineaPeticion = linea;
+            if (marca.Success) { aProduccion = true; lineaPeticion = linea.Remove(marca.Index, marca.Length); }
+            peticion = ConsolaPeticiones.Interpretar(lineaPeticion, out var error);
+            if (peticion is null)
+            {
+                Linea(error ?? "Petición no válida.", "error");
+                return;
+            }
+        }
         _ejecutando = true;
         NotificarEjecucion();
-        _cts = new CancellationTokenSource();
-        var ct = _cts.Token;
         try
         {
+            var srv = Servidor();
             await Task.Run(() =>
             {
-                using var app = ForjaApp.Cargar(_raiz, CrearHost(ct));
-                if (app.ErroresCarga.Count > 0)
+                if (peticion is not null)
                 {
+                    var req = peticion.Solicitud();
+                    var resp = aProduccion ? _equipo.Produccion.Atender(req) : srv.Atender(req);
+                    var lineas = ConsolaPeticiones.Formatear(req, resp);
                     Despachar(() =>
                     {
-                        Linea("La app Forja no carga (config/, app/, rutas/):", "error");
-                        foreach (var e in app.ErroresCarga) Linea($"{e.Archivo}:{e.Linea} {e.Tipo}: {e.Mensaje}", "error");
+                        if (aProduccion)
+                        {
+                            Linea("🏭 producción:", "info");
+                            Trafico.Add(new LogLineaVm(new LineaSalida($"🏭 {req.Ip,-14} {req,-46} {resp.Estado}  (producción)", resp.Estado >= 500 ? "error" : "exito")));
+                            ActualizarProduccion();
+                        }
+                        foreach (var l in lineas) Linea(l.Texto, l.Estilo);
                     });
                     return;
                 }
-                if (orden == "FORJA")
+                var sub = resto.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+                var cmd = sub.Length > 0 ? sub[0].ToLowerInvariant() : "rutas";
+                srv.ConApp(app =>
                 {
-                    var sub = resto.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
-                    var cmd = sub.Length > 0 ? sub[0].ToLowerInvariant() : "rutas";
+                    if (app.ErroresCarga.Count > 0)
+                    {
+                        Despachar(() =>
+                        {
+                            Linea("La app Forja no carga (config/, app/, rutas/):", "error");
+                            foreach (var e in app.ErroresCarga) Linea($"{e.Archivo}:{e.Linea} {e.Tipo}: {e.Mensaje}", "error");
+                        });
+                        return 0;
+                    }
                     switch (cmd)
                     {
                         case "migrar": { var r = app.Migrar(); Despachar(() => { MostrarResultado(r, "migraciones"); foreach (var s in r.SqlEjecutado) SqlEjecutado.Add(s); }); break; }
                         case "sembrar": { var r = app.Sembrar(); Despachar(() => { MostrarResultado(r, "semillas"); foreach (var s in r.SqlEjecutado) SqlEjecutado.Add(s); }); break; }
                         case "rutas":
-                        {
-                            var rutas = app.Rutas;
-                            Despachar(() =>
                             {
-                                if (rutas.Count == 0) Linea("No hay rutas: defínelas en rutas/*.nx con Ruta.get(\"/ruta\", \"Controlador@metodo\").", "pista");
-                                foreach (var r in rutas) Linea($"  {r.Metodo,-7} {r.Patron,-30} → {r.Accion}", "tabla");
-                            });
-                            break;
-                        }
+                                var rutas = app.Rutas;
+                                Despachar(() =>
+                                {
+                                    if (rutas.Count == 0) Linea("No hay rutas: defínelas en rutas/*.nx con Ruta.get(\"/ruta\", \"Controlador@metodo\").", "pista");
+                                    foreach (var r in rutas) Linea($"  {r.Metodo,-7} {r.Patron,-30} → {r.Accion}", "tabla");
+                                });
+                                break;
+                            }
                         case "comandos":
-                        {
-                            var cs = app.Comandos;
-                            Despachar(() =>
                             {
-                                if (cs.Count == 0) Linea("No hay comandos: crea una clase que extienda Comando con static firma = \"grupo:nombre\".", "pista");
-                                foreach (var c in cs) Linea("  forja " + c, "tabla");
-                            });
-                            break;
-                        }
+                                var cs = app.Comandos;
+                                Despachar(() =>
+                                {
+                                    if (cs.Count == 0) Linea("No hay comandos: crea una clase que extienda Comando con static firma = \"grupo:nombre\".", "pista");
+                                    foreach (var c in cs) Linea("  forja " + c, "tabla");
+                                });
+                                break;
+                            }
                         default:
-                        {
-                            var args = sub.Length > 1 ? sub[1].Split(' ', StringSplitOptions.RemoveEmptyEntries) : Array.Empty<string>();
-                            var r = app.EjecutarComando(cmd, args);
-                            Despachar(() => { MostrarResultado(r, cmd); foreach (var s in r.SqlEjecutado) SqlEjecutado.Add(s); });
-                            break;
-                        }
+                            {
+                                var args = sub.Length > 1 ? sub[1].Split(' ', StringSplitOptions.RemoveEmptyEntries) : Array.Empty<string>();
+                                var r = app.EjecutarComando(cmd, args);
+                                Despachar(() => { MostrarResultado(r, cmd); foreach (var s in r.SqlEjecutado) SqlEjecutado.Add(s); });
+                                break;
+                            }
                     }
-                    return;
-                }
-                if (orden is not ("GET" or "POST" or "PUT" or "PATCH" or "DELETE"))
-                {
-                    Despachar(() => Linea("Órdenes: forja migrar · forja sembrar · forja rutas · forja comandos · forja <firma> [args] · GET|POST|PUT|PATCH|DELETE /ruta [{json}]", "pista"));
-                    return;
-                }
-                var (ruta, cuerpo) = SepararCuerpo(resto);
-                if (!ruta.StartsWith('/')) ruta = "/" + ruta;
-                var req = SolicitudHttp.Crear(orden, ruta, cuerpo);
-                var resp = app.Despachar(req);
-                Despachar(() =>
-                {
-                    Trafico.Add(new LogLineaVm(new LineaSalida($"→ {req,-46} {resp.Estado}  ({resp.SqlEjecutado.Count} SQL)",
-                        resp.Estado >= 500 ? "error" : resp.Estado >= 400 ? "info" : "exito")));
-                    Linea($"HTTP {resp.Estado} · {resp.TipoContenido}", resp.Estado >= 500 ? "error" : resp.Estado >= 400 ? "pista" : "exito");
-                    foreach (var l in resp.Salida.Replace("\r", "").Split('\n')) if (l.Length > 0) Linea(l, "tabla");
-                    foreach (var l in resp.Cuerpo.Replace("\r", "").Split('\n').Take(80)) Linea(l, "info");
-                    foreach (var s in resp.SqlEjecutado) SqlEjecutado.Add(s);
-                    foreach (var e in resp.Errores) Linea($"500 · {e.Archivo}:{e.Linea} {e.Mensaje}", "error");
+                    return 0;
                 });
-            }, ct);
+            });
         }
-        catch (OperationCanceledException) { Linea("Detenido.", "pista"); }
         catch (Exception ex) { Linea("Error: " + ex.Message, "error"); }
         finally
         {
             _ejecutando = false;
-            LiberarCancelacion();
             NotificarEjecucion();
             RefrescarBd();
             RefrescarArbol();
         }
     }
 
-    /// <summary>«/ruta {json}» → ruta y cuerpo (valores simples; objetos/listas anidados se pasan como texto JSON).</summary>
-    private static (string Ruta, Dictionary<string, object?> Cuerpo) SepararCuerpo(string texto)
+    // ------------------------------------------------------------------
+    //  👥 Trabajo en equipo: repositorio git, producción y tickets
+    // ------------------------------------------------------------------
+
+    private EntornoEquipo _equipo;
+    private DispatcherTimer? _timerEquipo;
+    private int _ticks;
+    private bool _traficoEnCurso;
+    private const string MarcaArchivos = EntornoEquipo.MarcaArchivos;
+
+    public ObservableCollection<TicketVm> Tickets { get; } = new();
+    public bool HayTickets => Tickets.Count > 0;
+
+    private EntornoEquipo NuevoEquipo()
     {
-        var cuerpo = new Dictionary<string, object?>();
-        var i = texto.IndexOf('{');
-        if (i < 0) return (texto.Trim(), cuerpo);
-        var ruta = texto[..i].Trim();
+        var e = new EntornoEquipo(_raiz, Mision, (r, ct) => CrearHost(ct, r), "Tú");
+        if (Mision.Proyecto.Length > 0) e.ArchivosMision = ProyectoNexo.Archivos(Mision, _motor, false);
+        e.Produccion.LineaLog += l => { if (e.SeguirLogs) Linea("📜 " + l, l.Contains(" ERROR ") || l.Contains(" CRIT ") ? "error" : "info"); };
+        e.Eventos.Cambio += ev => Despachar(() => CambioEvento(ev));
+        return e;
+    }
+
+    /// <summary>Repositorio y producción de la misión (o, en un proyecto compartido, los commits nuevos de esta misión).</summary>
+    private void PrepararEquipo()
+    {
+        if (EsLaboratorio) return;
         try
         {
-            using var doc = System.Text.Json.JsonDocument.Parse(texto[i..]);
-            foreach (var p in doc.RootElement.EnumerateObject())
-                cuerpo[p.Name] = p.Value.ValueKind switch
-                {
-                    System.Text.Json.JsonValueKind.String => p.Value.GetString(),
-                    System.Text.Json.JsonValueKind.Number => p.Value.TryGetInt64(out var l) ? l : p.Value.GetDouble(),
-                    System.Text.Json.JsonValueKind.True => true,
-                    System.Text.Json.JsonValueKind.False => false,
-                    System.Text.Json.JsonValueKind.Null => null,
-                    _ => p.Value.GetRawText(),
-                };
+            // proyecto compartido y ticket nuevo: la base de desarrollo pasa a la del ticket antes de mover el código
+            if (_equipo.CambiaDeTicket) PrepararBd();
+            foreach (var l in _equipo.Preparar()) Linea(l.Texto, l.Estilo);
         }
-        catch (System.Text.Json.JsonException) { cuerpo["_cuerpo"] = texto[i..]; }
-        return (ruta, cuerpo);
+        catch (Exception ex) { Linea("No se pudo preparar el repositorio de la misión: " + ex.Message, "error"); }
+    }
+
+    /// <summary>«Restaurar proyecto» en un proyecto compartido: los archivos de la misión, en un commit (la historia se conserva).</summary>
+    private void VolverAReferencia()
+    {
+        try
+        {
+            _servidor?.Soltar();
+            foreach (var (ruta, contenido) in ProyectoNexo.Archivos(Mision, _motor, false))
+            {
+                var destino = RutaSegura(ruta);
+                Directory.CreateDirectory(Path.GetDirectoryName(destino)!);
+                File.WriteAllText(destino, contenido);
+            }
+            _equipo.Ejecutar("git add .");
+            foreach (var l in _equipo.Ejecutar($"git commit -m \"Vuelta a la referencia de la misión {Mision.Id}\"")) Linea(l.Texto, l.Estilo);
+            PrepararBd();
+        }
+        catch (Exception ex) { Linea("No se pudo volver a la referencia: " + ex.Message, "error"); }
+        RecargarPestanas();
+        RefrescarArbol();
+        RefrescarBd();
+    }
+
+    private bool EnCarpetaOculta(string ruta) =>
+        Path.GetRelativePath(_raiz, ruta).Replace('\\', '/').Split('/') is var seg && seg.Length > 1 && seg[..^1].Any(x => x.StartsWith('.'));
+
+    /// <summary>Tras un git que tocó archivos: las pestañas abiertas releen el disco (las borradas se cierran).</summary>
+    private void RecargarPestanas()
+    {
+        foreach (var t in Pestanas.ToList())
+        {
+            var ruta = Path.Combine(_raiz, t.Ruta);
+            if (!File.Exists(ruta)) { Pestanas.Remove(t); if (ReferenceEquals(Actual, t)) Actual = Pestanas.FirstOrDefault(); continue; }
+            var texto = File.ReadAllText(ruta);
+            if (texto != t.Contenido) { t.Contenido = texto; t.Modificado = false; }
+        }
+        _cacheProyecto = null;
+        ArchivoActivoCambio?.Invoke();
+        Analizar();
+    }
+
+    public bool ConProduccion => !EsLaboratorio && _equipo.ConProduccion;
+    private string _estadoProduccion = "";
+    public string EstadoProduccionTexto { get => _estadoProduccion; private set => SetProperty(ref _estadoProduccion, value); }
+    private string _colorProduccion = "#94A3B8";
+    public IBrush ColorProduccion => new SolidColorBrush(Color.Parse(_colorProduccion));
+    public IBrush FondoProduccion => new SolidColorBrush(Color.Parse(_colorProduccion == "#F43F5E" ? "#3B0A14" : "#0B1222"));
+
+    private void ActualizarProduccion()
+    {
+        if (EsLaboratorio || !_equipo.ConProduccion) return;
+        var p = _equipo.Produccion;
+        var e = p.Estado;
+        string texto, color;
+        if (!p.Desplegada) { texto = "⚪ PROD sin desplegar"; color = "#94A3B8"; }
+        else if (e.Caida) { texto = $"🔴 CAÍDA {p.SegundosCaida:0} s · {e.UsuariosAfectados} afectados"; color = "#F43F5E"; }
+        else { texto = $"🟢 PROD {e.Version![..7]}"; color = "#34D399"; }
+        EstadoProduccionTexto = texto;
+        if (color != _colorProduccion) { _colorProduccion = color; OnPropertyChanged(nameof(ColorProduccion)); OnPropertyChanged(nameof(FondoProduccion)); }
+        OnPropertyChanged(nameof(ConProduccion));
+    }
+
+    /// <summary>Cada segundo: plazos de los tickets y estado de producción; cada 3 s, un usuario (o bot) visita producción.</summary>
+    private void TicEquipo()
+    {
+        foreach (var t in Tickets) t.Refrescar();
+        if (!_equipo.ConProduccion) return;
+        ActualizarProduccion();
+        TicEvento();
+        if (++_ticks % 3 != 0 || _traficoEnCurso || !_equipo.Produccion.Desplegada) return;
+        _traficoEnCurso = true;
+        Task.Run(() =>
+        {
+            try
+            {
+                if (_equipo.Produccion.TraficoUsuario() is { } t)
+                    Despachar(() =>
+                    {
+                        Trafico.Add(new LogLineaVm(new LineaSalida($"👥 {t.Req.Ip,-14} {t.Req,-46} {t.Resp.Estado}  (producción)",
+                            t.Resp.Estado >= 500 ? "error" : t.Resp.Estado >= 400 ? "info" : "exito")));
+                        while (Trafico.Count > 400) Trafico.RemoveAt(0);
+                    });
+            }
+            catch { /* producción a medio desplegar: el siguiente tic lo intenta */ }
+            finally { _traficoEnCurso = false; }
+        });
+    }
+
+    private bool ObjetivoArchivo(MissionObjective o)
+    {
+        var ruta = Path.Combine(_raiz, o.Archivo);
+        var texto = File.Exists(ruta) ? File.ReadAllText(ruta) : null;
+        var contiene = texto is not null && o.FilasEsperadas.SelectMany(f => f).All(t => TextoFlexible.Contiene(texto, t));
+        return texto is not null && (o.Negado ? !contiene : contiene);
+    }
+
+    /// <summary>
+    /// Tras una orden de consola: objetivos git / despliegue / servidor / consola y los de archivo (un commit o un
+    /// pull cambian archivos). Los que necesitan ejecutar la app esperan a ▶ Ejecutar.
+    /// </summary>
+    private void EvaluarObjetivosEquipo()
+    {
+        if (_finalizada || EsLaboratorio) return;
+        var hubo = false;
+        for (var i = 0; i < Mision.Objetivos.Count; i++)
+        {
+            var o = Mision.Objetivos[i];
+            if (!(o.EsEquipo || o.EsConsola || o.EsArchivo)) continue;
+            hubo = true;
+            var ok = o.EsArchivo ? ObjetivoArchivo(o) : _equipo.Evaluar(o, out _);
+            var antes = Objetivos[i].Completado;
+            Objetivos[i].Completado = ok;
+            if (ok && !antes) Linea("✔ OBJETIVO CUMPLIDO: " + o.Descripcion, "exito");
+        }
+        if (!hubo) return;
+        OnPropertyChanged(nameof(ProgresoObjetivos));
+        IntentarFinalizar();
     }
 
     // ---------------- incidentes ----------------
@@ -554,7 +864,8 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
                                 $"{(_contexto.EsEntrenamiento() ? "entrenamiento" : "campaña")} · +{Mision.MonedasRecompensa} 🪙";
     public string Desbloquea => Mision.Desbloquea.Count == 0 ? "" : "Al completarla desbloqueas: " + string.Join(", ", Mision.Desbloquea);
     public bool HayDesbloqueos => Mision.Desbloquea.Count > 0;
-    public bool EsWeb => Mision.Objetivos.Any(o => o.EsHttp);
+    /// <summary>Misiones web: peticiones a la app, o trabajo en equipo (repositorio, producción) que se maneja desde la consola de Forja.</summary>
+    public bool EsWeb => Mision.Objetivos.Any(o => o.EsPeticion || o.EsEquipo) || Mision.Repositorio is not null || Mision.Produccion is not null;
     public string EjemploReal => Mision.EjemploReal;
     public string EjemploLenguaje => Mision.EjemploLenguaje.Length > 0 ? Mision.EjemploLenguaje : "python";
     public bool HayEjemplo => Mision.EjemploReal.Length > 0;
@@ -567,7 +878,10 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
     public RelayCommand UsarPostgresCommand { get; }
     public RelayCommand UsarMysqlCommand { get; }
     /// <summary>El selector de motor solo existe desde la sub-etapa 3.</summary>
-    public bool EligeMotor => Mision.Subetapa >= 3 && !ProyectoNexo.EsTopologia(Mision);
+    public bool EligeMotor => Mision.Subetapa >= 3 && !ProyectoNexo.EsTopologia(Mision) && Mision.MotorNexo != ProyectoNexo.Sqlite;
+    public string PistasIncidente => Mision.Produccion is not null
+        ? "Pistas: «servidor estado», «servidor logs» y «git log --oneline» en la consola de Forja (abajo)."
+        : "Pistas del ataque: carpeta logs/ del proyecto y las líneas rojas de la terminal.";
     public bool MotorEsSqlite => _motor == ProyectoNexo.Sqlite;
     public bool MotorEsPostgres => _motor == ProyectoNexo.Postgres;
     public bool MotorEsMysql => _motor == ProyectoNexo.MySql;
@@ -628,7 +942,7 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
         NotificarEjecucion();
         try
         {
-            await Espera.EnSegundoPlano($"Restableciendo la base de la misión en {NombreServidor}…", () => ProyectoNexo.PrepararBd(Mision, _motor, _raiz));
+            await Espera.EnSegundoPlano($"Restableciendo la base de la misión en {NombreServidor}…", () => SinServidor(() => ProyectoNexo.PrepararBd(Mision, _motor, _raiz)));
             Linea($"♻ Base restablecida al estado inicial de la misión ({EtiquetaMotor}).", "exito");
             DirectorHabla?.Invoke("Base restablecida: todos los datos vuelven a estar como al empezar el ticket. Tu código sigue intacto.", false);
         }
@@ -660,8 +974,15 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
             try
             {
                 if (Directory.Exists(_raiz))
-                    foreach (var f in Directory.EnumerateFiles(_raiz, "*.nx", SearchOption.AllDirectories).Take(300))
+                {
+                    foreach (var f in Directory.EnumerateFiles(_raiz, "*.nx", SearchOption.AllDirectories).Where(f => !EnCarpetaOculta(f)).Take(300))
                         d[Path.GetRelativePath(_raiz, f).Replace('\\', '/')] = File.ReadAllText(f);
+                    // las plantillas: el linter avisa si respuesta.vista("x") o {% incluye %} apuntan a una que no existe
+                    var vistas = Path.Combine(_raiz, SQLQuest.Services.Nexo.Plantillas.Carpeta);
+                    if (Directory.Exists(vistas))
+                        foreach (var f in Directory.EnumerateFiles(vistas, "*.html", SearchOption.AllDirectories).Take(300))
+                            d[Path.GetRelativePath(_raiz, f).Replace('\\', '/')] = File.ReadAllText(f);
+                }
             }
             catch { /* proyecto a medio restaurar */ }
             _cacheProyecto = d;
@@ -714,8 +1035,18 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
 
     private void RestaurarProyecto()
     {
+        // proyecto compartido de la campaña: no se borra (su historia y producción siguen); los archivos vuelven a la
+        // referencia de esta misión en un commit nuevo
+        if (Mision.Proyecto.Length > 0 && _equipo.Repo is not null && Directory.Exists(_raiz))
+        {
+            VolverAReferencia();
+            return;
+        }
         try
         {
+            _servidor?.Soltar();
+            _equipo.Soltar();
+            _equipo.Dispose();
             if (Directory.Exists(_raiz)) Directory.Delete(_raiz, true);
             Directory.CreateDirectory(_raiz);
             foreach (var (ruta, contenido) in ProyectoNexo.Archivos(Mision, _motor, false))
@@ -724,13 +1055,15 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
                 Directory.CreateDirectory(Path.GetDirectoryName(destino)!);
                 File.WriteAllText(destino, contenido);
             }
-            if (!Mision.Archivos.ContainsKey(Mision.Entrada))
+            if (Mision.Entrada.Length > 0 && !Mision.Archivos.ContainsKey(Mision.Entrada))
             {
                 var e = RutaSegura(Mision.Entrada);
                 Directory.CreateDirectory(Path.GetDirectoryName(e)!);
                 if (!File.Exists(e)) File.WriteAllText(e, "// " + Mision.Titulo + "\n");
             }
             PrepararBd();
+            _equipo = NuevoEquipo();
+            PrepararEquipo();
         }
         catch (Exception ex)
         {
@@ -749,13 +1082,13 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
     /// <summary>Igual que PrepararBd pero sin congelar la ventana (pantalla de carga mientras responde el servidor).</summary>
     private async Task PrepararBdAsync()
     {
-        try { await Espera.EnSegundoPlano($"Recreando la base de la misión en {NombreServidor}…", () => ProyectoNexo.PrepararBd(Mision, _motor, _raiz)); }
+        try { await Espera.EnSegundoPlano($"Recreando la base de la misión en {NombreServidor}…", () => SinServidor(() => ProyectoNexo.PrepararBd(Mision, _motor, _raiz))); }
         catch (Exception ex) { Linea("No se pudo preparar la base: " + ex.Message, "error"); }
     }
 
     private void PrepararBd()
     {
-        try { ProyectoNexo.PrepararBd(Mision, _motor, _raiz); }
+        try { SinServidor(() => ProyectoNexo.PrepararBd(Mision, _motor, _raiz)); }
         catch (Exception ex) { Linea("No se pudo preparar la base: " + ex.Message, "error"); }
     }
 
@@ -772,7 +1105,7 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
         if (!Directory.Exists(_raiz)) return;
         void Recorrer(string dir, int nivel)
         {
-            foreach (var d in Directory.GetDirectories(dir).OrderBy(x => x, StringComparer.Ordinal))
+            foreach (var d in Directory.GetDirectories(dir).Where(d => !Path.GetFileName(d).StartsWith('.')).OrderBy(x => x, StringComparer.Ordinal))
             {
                 Archivos.Add(new ArchivoNodoVm(Path.GetRelativePath(_raiz, d).Replace('\\', '/') + "/", true, nivel));
                 Recorrer(d, nivel + 1);
@@ -834,6 +1167,7 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
             Directory.CreateDirectory(Path.GetDirectoryName(destino)!);
             File.WriteAllText(destino, t.Contenido);
             t.Modificado = false;
+            _servidor?.Recargar();
         }
         catch (Exception ex)
         {
@@ -846,6 +1180,7 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
         var n = 0;
         foreach (var t in Pestanas.Where(p => p.Modificado).ToList()) { Guardar(t); n++; }
         if (avisar) Estado = n == 0 ? "Nada que guardar" : $"{n} archivo(s) guardado(s)";
+        if (n > 0 || avisar) WebActualizada?.Invoke();
     }
 
     private void CrearArchivo()
@@ -888,10 +1223,13 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
     private void Analizar()
     {
         Problemas.Clear();
-        if (_actual is null || !_actual.Ruta.EndsWith(".nx", StringComparison.Ordinal)) { OnPropertyChanged(nameof(ConteoProblemas)); return; }
+        var esPlantilla = _actual is not null && _actual.Ruta.StartsWith(Plantillas.Carpeta + "/", StringComparison.Ordinal)
+                          && _actual.Ruta.EndsWith(".html", StringComparison.OrdinalIgnoreCase);
+        if (_actual is null || (!_actual.Ruta.EndsWith(".nx", StringComparison.Ordinal) && !esPlantilla)) { OnPropertyChanged(nameof(ConteoProblemas)); return; }
         try
         {
-            foreach (var e in Nexo.Analizar(_actual.Contenido, Permitidos, _actual.Ruta))
+            var errores = esPlantilla ? Plantillas.Diagnosticar(_actual.Contenido, _actual.Ruta, Permitidos) : Nexo.Analizar(_actual.Contenido, Permitidos, _actual.Ruta);
+            foreach (var e in errores)
                 Problemas.Add(new ProblemaVm(_actual.Ruta, e.Linea, e.Columna, e.Mensaje, e.Tipo));
         }
         catch
@@ -905,11 +1243,13 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
     //  Ejecución
     // ------------------------------------------------------------------
 
-    private NexoHost CrearHost(CancellationToken ct)
+    private NexoHost CrearHost(CancellationToken ct) => CrearHost(ct, _raiz);
+
+    private NexoHost CrearHost(CancellationToken ct, string raiz)
     {
         var host = new NexoHost
         {
-            RaizSandbox = _raiz,
+            RaizSandbox = raiz,
             Permitidos = Permitidos,
             Semilla = 42,
             Cancelacion = ct,
@@ -999,7 +1339,7 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
                     Despachar(() => MostrarResultado(sem, "semillas"));
                     Despachar(() => Linea("Servidor Forja escuchando · el simulador envía tráfico real y ataques…", "info"));
 
-                    foreach (var o in Mision.Objetivos.Where(x => x.EsHttp))
+                    foreach (var o in Mision.Objetivos.Where(x => x.EsPeticion))
                     {
                         if (ct.IsCancellationRequested) break;
                         var p = o.Peticion!;
@@ -1043,6 +1383,8 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
             RefrescarArbol();
             RefrescarBd();
             Estado = EsLaboratorio ? $"Ejecución #{_ejecuciones} terminada" : $"Ejecución #{_ejecuciones} terminada · objetivos {ProgresoObjetivos}";
+            _servidor?.Recargar();
+            WebActualizada?.Invoke();
             OficinaTrasEjecutar(copiaAntes, fotoAntes, completadosAntes);
         }
         IntentarFinalizar();
@@ -1123,17 +1465,16 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
                 var o = Mision.Objetivos[i];
                 bool ok;
                 if (!ProyectoNexo.Aplica(o, _motor)) ok = true;
-                else if (o.EsArchivo)
-                {
-                    var ruta = Path.Combine(_raiz, o.Archivo);
-                    var texto = File.Exists(ruta) ? File.ReadAllText(ruta) : null;
-                    var contiene = texto is not null && o.FilasEsperadas.SelectMany(f => f).All(t => TextoFlexible.Contiene(texto, t));
-                    ok = texto is not null && (o.Negado ? !contiene : contiene);
-                }
+                else if (o.EsArchivo) ok = ObjetivoArchivo(o);
                 else if (o.EsSalida)
                 {
                     var contiene = o.FilasEsperadas.SelectMany(f => f).All(t => TextoFlexible.Contiene(salida, t));
                     ok = o.Negado ? !contiene : contiene;
+                }
+                else if (o.EsPagina)
+                {
+                    ok = ObjetivoPagina.Evaluar(o, respuestas.FirstOrDefault(x => ReferenceEquals(x.Obj, o)).Resp, out var detalle);
+                    if (!ok) Linea($"· {o.Descripcion}: {detalle}", "info");
                 }
                 else if (o.EsHttp)
                 {
@@ -1144,6 +1485,11 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
                         var contiene = o.FilasEsperadas.SelectMany(f => f).All(t => TextoFlexible.Contiene(r.Cuerpo, t));
                         ok = r.Estado == o.EstadoEsperado && (o.Negado ? !contiene || o.FilasEsperadas.Count == 0 : contiene);
                     }
+                }
+                else if (o.EsEquipo || o.EsConsola)
+                {
+                    ok = _equipo.Evaluar(o, out var detalle);
+                    if (!ok && detalle.Length > 0) Linea($"· {o.Descripcion}: {detalle}", "info");
                 }
                 else if (o.EsConsulta) ok = false;
                 else ok = bd is not null && ProyectoNexo.Coincide(bd.Consultar(ProyectoNexo.CheckSql(o, _motor)), o.FilasEsperadas, o.OrdenExacto);
@@ -1165,12 +1511,22 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
     private void IntentarFinalizar()
     {
         if (_finalizada || Objetivos.Count == 0 || !Objetivos.All(o => o.Completado)) return;
+        if (EventoBloqueaCierre()) return;
         _finalizada = true;
         NotificarEjecucion();
 
         var perfil = _main.Perfil;
         var xpCalculada = Math.Max((int)(Mision.XpRecompensa * 0.4), Mision.XpRecompensa - 10 * _pistas);
         if (EsEstudiante) xpCalculada = Mision.XpRecompensa / 2;
+        // tickets con plazo: cerrarlos a tiempo da un 10 % más
+        if (Tickets.Any(t => t.TienePlazo))
+        {
+            var aTiempo = Tickets.Where(t => t.TienePlazo).All(t => t.EnPlazo);
+            foreach (var t in Tickets) t.Cerrar();
+            if (aTiempo) { xpCalculada += Math.Max(1, xpCalculada / 10); Linea("⏱ Ticket cerrado dentro de plazo: +10 % de XP.", "exito"); }
+            else Linea("⏰ Ticket cerrado fuera de plazo (sin el 10 % extra). La próxima vez, prioriza lo urgente.", "pista");
+        }
+        _timerEquipo?.Stop();
         var etapasAntes = _main.EtapasAbiertas();
         var premio = Recompensas.Aplicar(perfil, Mision, xpCalculada, _ejecuciones, _contexto);
         var (xp, monedas, rangoAntes) = (premio.Xp, premio.Monedas, premio.RangoAntes);
@@ -1324,7 +1680,12 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
         if (!_solucionVista) return;
         var archivos = Mision.SolucionArchivos.ToDictionary(a => a.Key, a => a.Value);
         if (archivos.Count == 0 && Mision.Solucion.Length > 0 && Mision.Entrada.Length > 0) archivos[Mision.Entrada] = Mision.Solucion;
-        if (archivos.Count == 0) { Linea("Esta misión no trae código de solución para copiar.", "info"); return; }
+        if (archivos.Count == 0)
+        {
+            Linea(Mision.SolucionConsola.Count > 0 ? "Esta misión se resuelve en la consola: " + string.Join(" · ", Mision.SolucionConsola.Where(c => c != MarcaArchivos))
+                : "Esta misión no trae código de solución para copiar.", "info");
+            return;
+        }
         foreach (var (ruta, codigo) in archivos)
         {
             var abierta = Pestanas.FirstOrDefault(p => p.Ruta == ruta);
@@ -1343,6 +1704,8 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
         Analizar();
         SolucionAbierta = false;
         Linea($"⇄ Tu código se ha cambiado por la solución ({string.Join(", ", archivos.Keys)}). Léela con calma antes de ejecutarla.", "info");
+        if (Mision.SolucionConsola.Count > 0)
+            Linea("Te falta lo de la consola: " + string.Join(" · ", Mision.SolucionConsola.Where(c => c != MarcaArchivos)), "pista");
     }
 
     private void VerSolucion()
@@ -1362,6 +1725,11 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
             foreach (var l in codigo.Split('\n')) Linea(l, "tabla");
         }
         if (Mision.Solucion.Length > 0) foreach (var l in Mision.Solucion.Split('\n')) Linea(l, "tabla");
+        if (Mision.EsScripting && Mision.SolucionConsola.Count > 0)
+        {
+            Linea("── órdenes en la consola de Forja (en este orden)", "sql");
+            foreach (var c in Mision.SolucionConsola) Linea(c == MarcaArchivos ? "   (aquí: los cambios de código de arriba)" : "forja> " + c, "tabla");
+        }
         MostrarAyudaComprada(true);
         OnPropertyChanged(nameof(MonedasTexto));
     }
@@ -1398,7 +1766,10 @@ public sealed class ScriptIdeViewModel : ViewModelBase, IDisposable
     {
         _cts?.Cancel();
         _timerAnalisis?.Stop();
+        _timerEquipo?.Stop();
         GuardarTodo(false);
+        DetenerServidor();
+        _equipo.Dispose();
     }
 
     // ------------------------------------------------------------------
