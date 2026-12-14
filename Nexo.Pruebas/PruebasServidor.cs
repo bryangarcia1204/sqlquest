@@ -38,6 +38,13 @@ public static partial class Pruebas
     {
         Seccion("Forja: archivos estáticos (publico/) y servidor HTTP real");
         if (!Activa("servidor") && !Activa("estatico")) return;
+        // «🌐 Web» abre tu servidor local en el navegador del sistema, pero nada que no sea de este equipo
+        Check("web: el navegador del sistema solo abre direcciones de este equipo",
+            !SQLQuest.Services.Creditos.AbrirLocal("http://example.com/") && !SQLQuest.Services.Creditos.AbrirLocal("http://10.0.0.5:8080/")
+            && !SQLQuest.Services.Creditos.AbrirLocal("file:///etc/passwd") && !SQLQuest.Services.Creditos.AbrirLocal("no es una url"));
+        Check("web: 127.0.0.1 y localhost son locales (la dirección que da el servidor de la misión)",
+            Uri.TryCreate("http://127.0.0.1:51234/", UriKind.Absolute, out var u1) && u1.IsLoopback
+            && Uri.TryCreate("http://localhost:51234/", UriKind.Absolute, out var u2) && u2.IsLoopback);
         var raiz = ProyectoWeb();
 
         // ── estáticos, sin red ──

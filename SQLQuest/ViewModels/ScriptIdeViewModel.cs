@@ -514,8 +514,10 @@ public sealed partial class ScriptIdeViewModel : ViewModelBase, IDisposable
         {
             GuardarTodo(false);
             var s = Servidor();
-            Creditos.AbrirEnlace(s.Url);
-            Linea($"🌐 Abriendo {s.Url} en tu navegador. Cada cambio que guardes se ve al recargar la página.", "info");
+            if (Creditos.AbrirLocal(s.Url))
+                Linea($"🌐 Abriendo {s.Url} en tu navegador. Cada cambio que guardes se ve al recargar la página.", "info");
+            else
+                Linea($"🌐 No he podido abrir tu navegador. Copia esta dirección en él: {s.Url}", "error");
         }
         catch (Exception ex) { Linea("No se pudo arrancar el servidor web: " + ex.Message, "error"); }
     }

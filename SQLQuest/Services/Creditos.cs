@@ -43,17 +43,33 @@ public static class Creditos
     public static void AbrirEnlace(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps) return;
+        Lanzar(uri);
+    }
+
+    /// <summary>
+    /// Abre en el navegador del sistema una página del servidor local del juego (http://127.0.0.1:puerto). Solo admite
+    /// direcciones de este equipo. false si no es local o no hay navegador que la abra.
+    /// </summary>
+    public static bool AbrirLocal(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") || !uri.IsLoopback) return false;
+        return Lanzar(uri);
+    }
+
+    private static bool Lanzar(Uri uri)
+    {
         try
         {
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-                Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+                Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true })?.Dispose();
             else
             {
                 var psi = new ProcessStartInfo(RuntimeInformation.IsOSPlatform(OSPlatform.OSX) ? "open" : "xdg-open") { UseShellExecute = false };
                 psi.ArgumentList.Add(uri.AbsoluteUri);
                 Process.Start(psi)?.Dispose();
             }
+            return true;
         }
-        catch { /* sin navegador: el enlace sigue visible en Créditos */ }
+        catch { return false; /* sin navegador del sistema */ }
     }
 }

@@ -113,6 +113,10 @@ Todas las versiones de **SQLQuest** — © 2026 Florat Estudios · Brayan Garcia
 - Consola del servidor: `servidor disco` (espacio libre) y `servidor logs rotar` (archiva los registros antiguos).
 
 ### Corregido
+- **🌐 Web no abría tu navegador**. El botón decía «Abriendo http://127.0.0.1:… en tu navegador» pero no pasaba
+  nada, y el «↗» del navegador del juego tampoco: solo se dejaban abrir direcciones `https://` y tu web local es
+  `http://`. Ahora tu página se abre en tu navegador de siempre (solo las de tu propio equipo); si no hay navegador
+  que la abra, la terminal te da la dirección para copiarla.
 - Tras `Ruta.get(…).` el editor ofrecía `get`, `post`… como si fuera la clase `Ruta`; ahora ofrece lo que tiene la
   ruta creada (`.middleware(…)`), y la ayuda de `Ruta.middleware` explica que, escrito así, es global.
 
